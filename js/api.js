@@ -274,6 +274,8 @@ TP.API = (function () {
     local.session.loggedIn = true;
     local.user.phone = cleanPhone;
     local.user.name = local.user.name || `PLAYER${cleanPhone.slice(-4)}`;
+    local.user.lastLogin = TP.Fmt.dateTime();
+    ensureAccount();
     saveLocal();
     return local.user;
   }
@@ -295,8 +297,10 @@ TP.API = (function () {
       phone: cleanPhone,
       name: cleanName,
       uid: String(Math.floor(1000000 + Math.random() * 8999999)),
-      balance: TP_CONFIG.START_BALANCE
+      balance: TP_CONFIG.START_BALANCE,
+      lastLogin: TP.Fmt.dateTime()
     };
+    ensureAccount();
     saveLocal();
     return local.user;
   }
@@ -416,39 +420,87 @@ TP.API = (function () {
     return { bet, balance: local.user.balance };
   }
 
-  async function addDemoCoins(amount, note) {
+  function makeOrderNo(prefix) {
+    const d = new Date();
+    const p = (v) => String(v).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    const tail = Math.random().toString(16).slice(2, 8);
+    return `${prefix}${stamp}${tail}`;
+  }
+
+  async function addDemoCoins(amount, note, opts) {
     const val = Math.round(Number(amount) * 100) / 100;
     if (!Number.isFinite(val) || val < 10 || val > 50000) throw new Error('Enter ₹10 – ₹50,000 demo coins.');
+    const method = (opts && opts.method) || (note ? String(note) : 'Quick Demo');
+    const bonusPct = opts && Number(opts.bonusPct) > 0 ? Number(opts.bonusPct) : 0;
     if (isLive) {
-      const data = await http('/api/wallet/demo-topup', { method: 'POST', body: JSON.stringify({ amount: val, note }) });
+      const data = await http('/api/wallet/demo-topup', { method: 'POST', body: JSON.stringify({ amount: val, note: note || method }) });
       local.user.balance = data.balance;
       saveLocal();
       emit('wallet', local.user.balance);
       return data;
     }
+    ensureAccount();
     local.user.balance = Math.round((local.user.balance + val) * 100) / 100;
-    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'deposit', label: note ? `Demo Top-Up (${note})` : 'Virtual Demo Top-Up', amount: val, balanceAfter: local.user.balance, ts: Date.now() });
+    const ts = Date.now();
+    const orderNo = makeOrderNo('TP');
+    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'deposit', label: note ? `Demo Top-Up (${note})` : `Virtual Top-Up (${method})`, amount: val, balanceAfter: local.user.balance, ts });
+    if (local.transactions.length > 300) local.transactions.length = 300;
+    let bonus = 0;
+    if (bonusPct > 0) {
+      bonus = Math.round(val * (bonusPct / 100) * 100) / 100;
+      if (bonus > 0) recordBonus('topup_bonus', `Top-Up Bonus (${bonusPct}% · ${method})`, bonus);
+    }
+    local.depositHistory.unshift({
+      id: TP.Fmt.uid('dp'),
+      orderNo,
+      amount: val,
+      bonus,
+      total: Math.round((val + bonus) * 100) / 100,
+      method,
+      note: note || '',
+      status: 'completed',
+      ts
+    });
+    if (local.depositHistory.length > 100) local.depositHistory.length = 100;
     saveLocal();
     emit('wallet', local.user.balance);
-    return { balance: local.user.balance };
+    return { balance: local.user.balance, bonus, orderNo };
   }
 
   async function moveDemoVault(amount, label) {
     const val = Math.round(Number(amount) * 100) / 100;
     if (!Number.isFinite(val) || val < 10) throw new Error('Minimum amount is ₹10.');
+    const dest = String(label || 'Demo Vault').trim() || 'Demo Vault';
     if (isLive) {
-      const data = await http('/api/wallet/demo-vault', { method: 'POST', body: JSON.stringify({ amount: val, label }) });
+      const data = await http('/api/wallet/demo-vault', { method: 'POST', body: JSON.stringify({ amount: val, label: dest }) });
       local.user.balance = data.balance;
       saveLocal();
       emit('wallet', local.user.balance);
       return data;
     }
     if (val > local.user.balance) throw new Error('Insufficient virtual balance.');
+    ensureAccount();
     local.user.balance = Math.round((local.user.balance - val) * 100) / 100;
-    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'withdraw', label: `Demo Vault (${label || 'Saved'})`, amount: -val, balanceAfter: local.user.balance, ts: Date.now() });
+    const ts = Date.now();
+    const orderNo = makeOrderNo('VL');
+    const ref = String(Math.floor(100000000000 + Math.random() * 899999999999));
+    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'withdraw', label: `Demo Vault (${dest})`, amount: -val, balanceAfter: local.user.balance, ts });
+    if (local.transactions.length > 300) local.transactions.length = 300;
+    local.vaultHistory.unshift({
+      id: TP.Fmt.uid('vl'),
+      orderNo,
+      amount: val,
+      dest,
+      ref,
+      status: 'completed',
+      remarks: 'Virtual demo vault transfer',
+      ts
+    });
+    if (local.vaultHistory.length > 100) local.vaultHistory.length = 100;
     saveLocal();
     emit('wallet', local.user.balance);
-    return { balance: local.user.balance };
+    return { balance: local.user.balance, orderNo, ref };
   }
 
   const DAILY_MISSIONS = [
@@ -582,7 +634,8 @@ TP.API = (function () {
   function getRebateInfo() {
     const a = ensureActivity();
     const tv = getTurnoverStats();
-    const rate = 0.001 + Math.min(4, Math.max(0, (local.user.vip || 1) - 1)) * 0.0005; // 0.1% - 0.3%
+    const vip = getCurrentVipTier(tv.total);
+    const rate = vip.rebateRate;
     const pendingTurnover = Math.max(0, Math.round((tv.total - a.rebatedTurnover) * 100) / 100);
     const claimable = Math.round(pendingTurnover * rate * 100) / 100;
     const today = TP.Fmt.dateStamp();
@@ -748,14 +801,363 @@ TP.API = (function () {
 
   // Wrap addDemoCoins to record first virtual top-up for First Gift bonus unlock
   const origAddDemoCoins = addDemoCoins;
-  async function addDemoCoinsTracked(amount, note) {
-    const res = await origAddDemoCoins(amount, note);
+  async function addDemoCoinsTracked(amount, note, opts) {
+    const res = await origAddDemoCoins(amount, note, opts);
     const a = ensureActivity();
     if (a.firstTopupAmount === 0) {
       a.firstTopupAmount = Number(amount) || 0;
       saveLocal();
     }
     return res;
+  }
+
+  // ---------- Account Hub, VIP, Safe, Logs & Settings ----------
+  const VIP_TIERS = [
+    { level: 1, name: 'Silver', minExp: 0, maintExp: 1000, levelReward: 60, depositBonusPct: 3, safeRate: 0.1, rebateRate: 0.001 },
+    { level: 2, name: 'Gold', minExp: 1000, maintExp: 1000, levelReward: 180, depositBonusPct: 3, safeRate: 0.12, rebateRate: 0.0015 },
+    { level: 3, name: 'Rose', minExp: 5000, maintExp: 2500, levelReward: 500, depositBonusPct: 3.5, safeRate: 0.15, rebateRate: 0.002 },
+    { level: 4, name: 'Royal', minExp: 20000, maintExp: 8000, levelReward: 1200, depositBonusPct: 4, safeRate: 0.2, rebateRate: 0.003 },
+    { level: 5, name: 'Diamond', minExp: 50000, maintExp: 20000, levelReward: 3000, depositBonusPct: 5, safeRate: 0.25, rebateRate: 0.005 }
+  ];
+
+  function ensureAccount() {
+    if (!local.user.lastLogin) local.user.lastLogin = TP.Fmt.dateTime();
+    if (!local.settings || typeof local.settings !== 'object') local.settings = { sound: true };
+    if (!local.settings.language) local.settings.language = 'English';
+    if (typeof local.safeBalance !== 'number' || !Number.isFinite(local.safeBalance)) local.safeBalance = 0;
+    if (typeof local.safePendingInterest !== 'number' || !Number.isFinite(local.safePendingInterest)) local.safePendingInterest = 0;
+    if (typeof local.safeLastTs !== 'number' || !local.safeLastTs) local.safeLastTs = Date.now();
+    if (typeof local.safeTotalEarned !== 'number') local.safeTotalEarned = 0;
+    if (!Array.isArray(local.depositHistory)) local.depositHistory = [];
+    if (!Array.isArray(local.vaultHistory)) local.vaultHistory = [];
+    if (!Array.isArray(local.claimedVipRewards)) local.claimedVipRewards = [];
+    if (!Array.isArray(local.feedback)) local.feedback = [];
+    const exp = Math.floor(getTurnoverStats().total);
+    let tier = VIP_TIERS[0];
+    for (const t of VIP_TIERS) {
+      if (exp >= t.minExp) tier = t;
+    }
+    local.user.vip = tier.level;
+    return local;
+  }
+
+  function getCurrentVipTier(totalTurnover) {
+    const exp = Math.floor(typeof totalTurnover === 'number' ? totalTurnover : getTurnoverStats().total);
+    let tier = VIP_TIERS[0];
+    for (const t of VIP_TIERS) {
+      if (exp >= t.minExp) tier = t;
+    }
+    local.user.vip = tier.level;
+    return tier;
+  }
+
+  function daysUntilNextMonth() {
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    return Math.max(1, Math.ceil((next.getTime() - now.getTime()) / 86400000));
+  }
+
+  function getVipInfo() {
+    ensureAccount();
+    const exp = Math.floor(getTurnoverStats().total);
+    const curTier = getCurrentVipTier(exp);
+    const expLog = [
+      ...(local.bets || []).map((b) => ({
+        id: b.id,
+        game: `WinGo ${TP.Fmt.modeInfo(b.mode).short}`,
+        exp: Math.max(1, Math.round(Number(b.stake) || 0)),
+        ts: b.createdAt
+      })),
+      ...(local.aviatorBets || []).map((b) => ({
+        id: b.id,
+        game: `Aviator #${b.roundId}`,
+        exp: Math.max(1, Math.round(Number(b.stake) || 0)),
+        ts: b.createdAt
+      }))
+    ].sort((a, b) => b.ts - a.ts).slice(0, 50);
+
+    return {
+      exp,
+      currentLevel: curTier.level,
+      currentTier: curTier,
+      payoutDays: daysUntilNextMonth(),
+      tiers: VIP_TIERS.map((t, idx) => {
+        const nextMin = t.minExp > 0 ? t.minExp : 1000;
+        const unlocked = exp >= t.minExp;
+        const claimed = local.claimedVipRewards.includes(t.level);
+        const pct = t.level === 1
+          ? Math.min(100, Math.round((exp / t.maintExp) * 100))
+          : Math.min(100, Math.round((exp / nextMin) * 100));
+        return {
+          ...t,
+          unlocked,
+          claimed,
+          canClaim: unlocked && !claimed,
+          remaining: Math.max(0, t.minExp - exp),
+          pct,
+          rebatePct: `${(t.rebateRate * 100).toFixed(2).replace(/\.?0+$/, '')}%`,
+          prevLevel: idx > 0 ? VIP_TIERS[idx - 1].level : 0
+        };
+      }),
+      expLog
+    };
+  }
+
+  function claimVipLevelReward(level) {
+    ensureAccount();
+    const lv = Number(level);
+    const info = getVipInfo();
+    const tier = info.tiers.find((t) => t.level === lv);
+    if (!tier) throw new Error('VIP level not found.');
+    if (!tier.unlocked) throw new Error(`Need ${tier.remaining} more EXP to unlock VIP${lv}.`);
+    if (tier.claimed) throw new Error(`VIP${lv} level-up reward already received.`);
+    local.claimedVipRewards.push(lv);
+    return recordBonus('vip', `VIP${lv} Level Up Reward`, tier.levelReward);
+  }
+
+  function accrueSafePending() {
+    ensureAccount();
+    const now = Date.now();
+    const elapsedMin = Math.max(0, (now - local.safeLastTs) / 60000);
+    const tier = getCurrentVipTier();
+    if (local.safeBalance > 0 && elapsedMin > 0) {
+      const add = local.safeBalance * (tier.safeRate / 100) * (elapsedMin / 1440);
+      local.safePendingInterest += add;
+    }
+    local.safeLastTs = now;
+    return tier;
+  }
+
+  function getSafeInfo() {
+    const tier = accrueSafePending();
+    const accruedExact = local.safePendingInterest;
+    const accrued = Math.floor(accruedExact * 100) / 100;
+    const perDay = Math.round(local.safeBalance * (tier.safeRate / 100) * 100) / 100;
+    return {
+      safeBalance: Math.round(local.safeBalance * 100) / 100,
+      mainBalance: Math.round(local.user.balance * 100) / 100,
+      dailyRatePct: `${tier.safeRate}%`,
+      dailyRate: tier.safeRate,
+      perDay,
+      accrued,
+      accruedExact,
+      totalEarned: Math.round(local.safeTotalEarned * 100) / 100,
+      vipLevel: tier.level
+    };
+  }
+
+  function safeTransferIn(amount) {
+    accrueSafePending();
+    const val = Math.round(Number(amount) * 100) / 100;
+    if (!Number.isFinite(val) || val < 10) throw new Error('Minimum Safe transfer is ₹10.');
+    if (val > local.user.balance) throw new Error('Insufficient main virtual balance.');
+    local.user.balance = Math.round((local.user.balance - val) * 100) / 100;
+    local.safeBalance = Math.round((local.safeBalance + val) * 100) / 100;
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'safe',
+      label: 'Transfer to Safe (Demo)',
+      amount: -val,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    if (local.transactions.length > 300) local.transactions.length = 300;
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return getSafeInfo();
+  }
+
+  function safeTransferOut(amount) {
+    accrueSafePending();
+    const val = Math.round(Number(amount) * 100) / 100;
+    if (!Number.isFinite(val) || val < 10) throw new Error('Minimum Safe withdrawal is ₹10.');
+    if (val > local.safeBalance) throw new Error('Insufficient Safe balance.');
+    local.safeBalance = Math.round((local.safeBalance - val) * 100) / 100;
+    local.user.balance = Math.round((local.user.balance + val) * 100) / 100;
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'safe',
+      label: 'Transfer from Safe (Demo)',
+      amount: val,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    if (local.transactions.length > 300) local.transactions.length = 300;
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return getSafeInfo();
+  }
+
+  function claimSafeInterest() {
+    accrueSafePending();
+    const claim = Math.floor(local.safePendingInterest * 100) / 100;
+    if (claim < 0.01) throw new Error('Keep coins in Safe longer to accrue at least ₹0.01 demo interest.');
+    local.safePendingInterest = Math.max(0, local.safePendingInterest - claim);
+    local.safeTotalEarned = Math.round((local.safeTotalEarned + claim) * 100) / 100;
+    return recordBonus('safe_interest', 'Safe Daily Demo Interest', claim);
+  }
+
+  function getDepositHistory() {
+    ensureAccount();
+    return local.depositHistory.slice(0, 80);
+  }
+
+  function getVaultHistory() {
+    ensureAccount();
+    return local.vaultHistory.slice(0, 80);
+  }
+
+  function getUnifiedGameHistory() {
+    const wg = (local.bets || []).map((b) => ({
+      id: b.id,
+      game: 'wingo',
+      title: `WinGo ${TP.Fmt.modeInfo(b.mode).short}`,
+      period: b.period,
+      detail: `${b.type} · ${b.selection}`,
+      stake: Number(b.stake) || 0,
+      payout: Number(b.payout) || 0,
+      status: b.status,
+      resultText: b.resultNumber !== null && b.resultNumber !== undefined ? `Result: ${b.resultNumber} (${b.resultSize || ''})` : 'Pending draw',
+      ts: b.createdAt
+    }));
+    const av = (local.aviatorBets || []).map((b) => ({
+      id: b.id,
+      game: 'aviator',
+      title: `Aviator #${b.roundId}`,
+      period: `R${b.roundId}`,
+      detail: `Panel ${b.panel}${b.cashedAt ? ` · Out ${Number(b.cashedAt).toFixed(2)}×` : ''}`,
+      stake: Number(b.stake) || 0,
+      payout: Number(b.payout) || 0,
+      status: b.status,
+      resultText: b.crashAt ? `Flew @ ${Number(b.crashAt).toFixed(2)}×` : 'In flight',
+      ts: b.createdAt
+    }));
+    return [...wg, ...av].sort((a, b) => b.ts - a.ts).slice(0, 120);
+  }
+
+  function calcStats(list) {
+    let totalBets = 0;
+    let wins = 0;
+    let losses = 0;
+    let pending = 0;
+    let turnover = 0;
+    let totalPayout = 0;
+    for (const b of list) {
+      totalBets++;
+      turnover += Number(b.stake) || 0;
+      totalPayout += Number(b.payout) || 0;
+      if (b.status === 'win') wins++;
+      else if (b.status === 'loss') losses++;
+      else pending++;
+    }
+    return {
+      totalBets,
+      wins,
+      losses,
+      pending,
+      turnover: Math.round(turnover * 100) / 100,
+      totalPayout: Math.round(totalPayout * 100) / 100,
+      netPnl: Math.round((totalPayout - turnover) * 100) / 100
+    };
+  }
+
+  function getGameStats() {
+    const wg = calcStats(local.bets || []);
+    const av = calcStats(local.aviatorBets || []);
+    return {
+      all: calcStats([...(local.bets || []), ...(local.aviatorBets || [])]),
+      wingo: wg,
+      aviator: av
+    };
+  }
+
+  function getNotifications() {
+    ensureAccount();
+    const vip = getCurrentVipTier();
+    return [
+      { id: 'n1', title: 'Virtual Demo Sync Active', body: 'Win Go (30s / 1m / 3m / 5m) and Aviator run continuously on demo coins only. Zero real-money payments.', ts: Date.now() - 600000 },
+      { id: 'n2', title: `VIP${vip.level} ${vip.name} Benefits Unlocked`, body: `Top-Up demo bonus: +${vip.depositBonusPct}% · Safe rate: ${vip.safeRate}%/day · Betting rebate: ${(vip.rebateRate * 100).toFixed(2).replace(/\.?0+$/, '')}%.`, ts: Date.now() - 3600000 },
+      { id: 'n3', title: 'Redeem Demo Gift Codes', body: 'Visit Activity → Gifts and redeem WELCOME500, WINGO100, TIRANGA50, or BONUS25 for virtual coins.', ts: Date.now() - 86400000 }
+    ];
+  }
+
+  function getCoupons() {
+    const a = ensureActivity();
+    const codes = [
+      { code: 'WELCOME500', amount: 500, desc: 'Welcome virtual coin pack' },
+      { code: 'WINGO100', amount: 100, desc: 'Win Go starter bonus' },
+      { code: 'TIRANGA50', amount: 50, desc: 'Daily community demo gift' },
+      { code: 'BONUS25', amount: 25, desc: 'Quick demo coin booster' }
+    ];
+    return codes.map((c) => ({ ...c, redeemed: a.redeemedCodes.includes(c.code) }));
+  }
+
+  function updateProfileName(name) {
+    ensureAccount();
+    const clean = String(name || '').trim().slice(0, 20);
+    if (clean.length < 2) throw new Error('Nickname must be 2–20 characters.');
+    local.user.name = clean;
+    saveLocal();
+    return local.user;
+  }
+
+  function getLanguage() {
+    ensureAccount();
+    return local.settings.language || 'English';
+  }
+
+  function setLanguage(lang) {
+    ensureAccount();
+    const allowed = ['English', 'Hinglish'];
+    local.settings.language = allowed.includes(lang) ? lang : 'English';
+    saveLocal();
+    return local.settings.language;
+  }
+
+  function submitFeedback(message) {
+    ensureAccount();
+    const msg = String(message || '').trim();
+    if (msg.length < 4) throw new Error('Please enter at least 4 characters.');
+    local.feedback.unshift({ id: TP.Fmt.uid('fb'), message: msg.slice(0, 300), ts: Date.now() });
+    if (local.feedback.length > 20) local.feedback.length = 20;
+    saveLocal();
+    return local.feedback[0];
+  }
+
+  function resetDemoAccount() {
+    const keepSession = local.session;
+    const keepHistory = local.history;
+    const keepAvHistory = local.aviatorHistory;
+    local = {
+      session: keepSession,
+      user: {
+        ...local.user,
+        balance: TP_CONFIG.START_BALANCE,
+        vip: 1,
+        lastLogin: TP.Fmt.dateTime()
+      },
+      ticker: local.ticker,
+      settings: { sound: local.settings.sound !== false, language: local.settings.language || 'English' },
+      activity: { lastCheckIn: '', checkIns: [], redeemedCodes: [] },
+      bets: [],
+      aviatorBets: [],
+      aviatorHistory: keepAvHistory || [],
+      transactions: [
+        { id: TP.Fmt.uid('tx'), type: 'bonus', label: 'Demo Account Reset', amount: TP_CONFIG.START_BALANCE, balanceAfter: TP_CONFIG.START_BALANCE, ts: Date.now() }
+      ],
+      history: keepHistory || {},
+      safeBalance: 0,
+      safePendingInterest: 0,
+      safeLastTs: Date.now(),
+      safeTotalEarned: 0,
+      depositHistory: [],
+      vaultHistory: [],
+      claimedVipRewards: [],
+      feedback: []
+    };
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return local.user;
   }
 
   // ---------- Aviator Virtual Persistence ----------
@@ -855,7 +1257,7 @@ TP.API = (function () {
 
   return {
     isLive,
-    getUser: () => local.user,
+    getUser: () => { ensureAccount(); return local.user; },
     isLoggedIn: () => Boolean(local.session.loggedIn),
     getTicker: () => local.ticker,
     getTransactions: () => local.transactions,
@@ -889,6 +1291,24 @@ TP.API = (function () {
     spinInviteWheel,
     redeemCode,
     getGiftHistory,
+    VIP_TIERS,
+    getVipInfo,
+    claimVipLevelReward,
+    getSafeInfo,
+    safeTransferIn,
+    safeTransferOut,
+    claimSafeInterest,
+    getDepositHistory,
+    getVaultHistory,
+    getUnifiedGameHistory,
+    getGameStats,
+    getNotifications,
+    getCoupons,
+    updateProfileName,
+    getLanguage,
+    setLanguage,
+    submitFeedback,
+    resetDemoAccount,
     getAviatorHistory,
     setAviatorHistory,
     getAviatorBets,

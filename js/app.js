@@ -366,59 +366,6 @@ TP.App = (function () {
     });
   }
 
-  function renderAccount(root) {
-    const u = TP.API.getUser();
-    const txs = TP.API.getTransactions();
-    const soundOn = TP.API.getSound();
-    root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'Account', back: 'home', rightBadge: true })}
-        <div class="card flex items-center gap-3">
-          <img src="assets/avatar-user.jpg" alt="Player avatar" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--orange)">
-          <div>
-            <strong>${TP.Fmt.esc(u.name)} <span class="badge badge-blue">VIP${u.vip || 1}</span></strong>
-            <div class="text-xs text-muted">UID ${TP.Fmt.esc(u.uid)} · ${TP.Fmt.esc(u.phone)}</div>
-            <div class="text-gold font-black tabular" style="font-size:20px" data-bal>${TP.Fmt.money(u.balance)}</div>
-          </div>
-        </div>
-        <div class="acct-grid">
-          <button type="button" class="btn btn-green" id="acAdd">Add Coins</button>
-          <button type="button" class="btn btn-orange" id="acVault">Demo Vault</button>
-        </div>
-        <div class="mt-3">
-          <button type="button" class="list-tile" data-go="wingo/30"><span class="tile-icon">🎯</span><span class="tile-text"><strong>Play Win Go</strong><span>30s · 1m · 3m · 5m live rounds</span></span></button>
-          <button type="button" class="list-tile" id="acTxs"><span class="tile-icon green">₹</span><span class="tile-text"><strong>Transactions</strong><span>${txs.length} entries</span></span></button>
-          <button type="button" class="list-tile" id="acRules"><span class="tile-icon orange">ℹ</span><span class="tile-text"><strong>Rules & Sync Status</strong><span>${TP.API.isLive ? 'Live Render + Neon Server' : 'Continuous Wall-Clock Demo'}</span></span></button>
-          <button type="button" class="list-tile" id="acSound"><span class="tile-icon violet">🔊</span><span class="tile-text"><strong>Sound Effects</strong><span>${soundOn ? 'Enabled' : 'Muted'}</span></span></button>
-          <button type="button" class="list-tile" id="acLogout"><span class="tile-icon red">↪</span><span class="tile-text"><strong>Log Out</strong><span>Return to login</span></span></button>
-        </div>
-      </div>
-    `;
-    TP.UI.bindTopBar(root);
-    root.querySelector('#acAdd').addEventListener('click', TP.UI.openAddCoinsDialog);
-    root.querySelector('#acVault').addEventListener('click', TP.UI.openVaultDialog);
-    root.querySelector('#acRules').addEventListener('click', TP.WinGoUI.openRulesModal);
-    root.querySelector('#acTxs').addEventListener('click', () => {
-      TP.UI.openDialog({
-        title: 'Transactions',
-        body: txs.slice(0, 40).map((t) => `
-          <div class="ledger-row">
-            <div><strong class="text-sm">${TP.Fmt.esc(t.label)}</strong><div class="text-xs text-muted">${TP.Fmt.dateTime(t.ts)}</div></div>
-            <strong class="${t.amount >= 0 ? 'text-green' : 'text-red'} tabular">${t.amount >= 0 ? '+' : ''}${TP.Fmt.money(t.amount)}</strong>
-          </div>
-        `).join('') || '<div class="text-muted text-center">No transactions yet.</div>'
-      });
-    });
-    root.querySelector('#acSound').addEventListener('click', () => {
-      TP.API.setSound(!soundOn);
-      renderAccount(root);
-    });
-    root.querySelector('#acLogout').addEventListener('click', () => {
-      TP.API.logout();
-      go('login');
-    });
-  }
-
   function render() {
     const route = parseHash();
     const isAuth = route === 'login' || route === 'register';
@@ -427,7 +374,13 @@ TP.App = (function () {
     if (TP.AviatorUI) TP.AviatorUI.unmount();
 
     nav.hidden = isAuth;
-    const navKey = route.startsWith('wingo') || route === 'aviator' ? 'wingo' : route.startsWith('activity') ? 'activity' : route;
+    const navKey = route.startsWith('wingo') || route === 'aviator'
+      ? 'wingo'
+      : route.startsWith('activity')
+        ? 'activity'
+        : route.startsWith('account')
+          ? 'account'
+          : route;
     nav.querySelectorAll('[data-nav]').forEach((el) => {
       if (el.dataset.nav === navKey) el.setAttribute('aria-current', 'page');
       else el.removeAttribute('aria-current');
@@ -444,8 +397,9 @@ TP.App = (function () {
     } else if (route === 'activity' || route.startsWith('activity/')) {
       TP.ActivityUI.render(outlet, route.split('/')[1] || '');
     } else if (route === 'promotion') renderPromotion(outlet);
-    else if (route === 'account') renderAccount(outlet);
-    else renderHome(outlet);
+    else if (route === 'account' || route.startsWith('account/')) {
+      TP.AccountUI.render(outlet, route.split('/')[1] || '');
+    } else renderHome(outlet);
 
     window.scrollTo({ top: 0, behavior: 'instant' });
   }

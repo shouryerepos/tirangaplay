@@ -112,5 +112,41 @@ const CFG = sandbox.TP_CONFIG;
   // Aviator ₹100 bet should appear in claimable rebate (0.1% -> ₹0.10)
   assert.strictEqual(TP.API.getRebateInfo().claimable, 0.1);
 
-  console.log('FRONTEND WINGO + ACTIVITY + AVIATOR TESTS PASSED!');
+  // Account Hub: depositHistory (+3% VIP bonus), vaultHistory (VL... order), Safe, VIP2 unlock & rewards, stats
+  assert.strictEqual(TP.API.getDepositHistory().length, 1);
+  assert.strictEqual(TP.API.getVaultHistory().length, 1);
+  assert.ok(TP.API.getVaultHistory()[0].orderNo.startsWith('VL'));
+
+  const balBeforeTop = TP.API.getUser().balance;
+  const dpRes = await TP.API.addDemoCoins(500, 'Instant', { method: 'Instant', bonusPct: 3 });
+  assert.strictEqual(dpRes.bonus, 15);
+  assert.strictEqual(TP.API.getUser().balance, balBeforeTop + 515);
+  assert.strictEqual(TP.API.getDepositHistory()[0].orderNo.startsWith('TP'), true);
+
+  // Safe transfer in / out
+  const sfIn = TP.API.safeTransferIn(200);
+  assert.strictEqual(sfIn.safeBalance, 200);
+  const sfOut = TP.API.safeTransferOut(50);
+  assert.strictEqual(sfOut.safeBalance, 150);
+
+  // Place ₹500 Win Go bet to push total EXP >= 1000 (500 Win Go + 100 Aviator + 500 Win Go = 1100 EXP -> VIP2!)
+  await TP.API.placeBet({ mode: 30, type: 'color', selection: 'red', unit: 100, qty: 5, mult: 1 });
+  const vip = TP.API.getVipInfo();
+  assert.ok(vip.exp >= 1100, `Expected EXP >= 1100, got ${vip.exp}`);
+  assert.strictEqual(vip.currentLevel, 2);
+  assert.strictEqual(vip.tiers[1].canClaim, true);
+  assert.strictEqual(TP.API.claimVipLevelReward(2), 180);
+  assert.strictEqual(TP.API.getRebateInfo().rate, 0.0015);
+  assert.ok(vip.expLog.length >= 3);
+
+  // Unified game history & stats
+  assert.strictEqual(TP.API.getUnifiedGameHistory().length, 3);
+  const st = TP.API.getGameStats();
+  assert.strictEqual(st.all.totalBets, 3);
+  assert.strictEqual(st.wingo.totalBets, 2);
+  assert.strictEqual(st.aviator.totalBets, 1);
+  assert.strictEqual(TP.API.getNotifications().length, 3);
+  assert.strictEqual(TP.API.getCoupons().length, 4);
+
+  console.log('FRONTEND WINGO + ACTIVITY + AVIATOR + ACCOUNT TESTS PASSED!');
 })().catch((e) => { console.error(e); process.exit(1); });
