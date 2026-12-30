@@ -153,18 +153,97 @@ TP.RNG = (function () {
 TP.Sound = (function () {
   let ctx = null;
   let enabled = true;
+  let bgmTimer = null;
+  let bgmMode = '';
+  let bgmStep = 0;
+  let bgmGain = null;
+  let unlockBound = false;
+
   function ac() {
     if (!ctx && typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
     }
+    if (ctx && ctx.state === 'suspended' && enabled) {
+      ctx.resume().catch(() => {});
+    }
     return ctx;
   }
+
+  function bindUnlock() {
+    if (unlockBound || typeof document === 'undefined') return;
+    unlockBound = true;
+    const unlock = () => {
+      if (enabled && ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      if (enabled && bgmMode && !bgmTimer) startBgm(bgmMode);
+    };
+    ['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+      document.addEventListener(evt, unlock, { passive: true });
+    });
+  }
+
+  function getBgmMaster(c) {
+    if (!bgmGain) {
+      bgmGain = c.createGain();
+      bgmGain.gain.value = 0.22;
+      bgmGain.connect(c.destination);
+    }
+    return bgmGain;
+  }
+
+  function playNote(c, dest, freq, startOffset, dur, type, vol, cutoff) {
+    const t0 = c.currentTime + startOffset;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    let node = osc;
+    if (cutoff) {
+      const filt = c.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(cutoff, t0);
+      node.connect(filt);
+      node = filt;
+    }
+    node.connect(g);
+    g.connect(dest);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.04);
+  }
+
+  function playNoiseBurst(c, dest, startOffset, dur, freqStart, freqEnd, vol, q) {
+    const len = Math.max(1, Math.floor(c.sampleRate * dur));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const filt = c.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.Q.value = q || 1.2;
+    const t0 = c.currentTime + startOffset;
+    filt.frequency.setValueAtTime(freqStart, t0);
+    if (freqEnd) filt.frequency.exponentialRampToValueAtTime(Math.max(60, freqEnd), t0 + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(dest);
+    src.start(t0);
+    src.stop(t0 + dur + 0.02);
+  }
+
   function tone(freq, dur, type, vol) {
     if (!enabled) return;
     try {
       const c = ac();
       if (!c) return;
-      if (c.state === 'suspended') c.resume();
       const osc = c.createOscillator();
       const gain = c.createGain();
       osc.type = type || 'sine';
@@ -177,13 +256,145 @@ TP.Sound = (function () {
       osc.stop(c.currentTime + dur);
     } catch { /* ignore audio block */ }
   }
+
+  // Original synthesized lounge loop for Aviator (96 BPM) & space-synth beat for Lucky Jet (112 BPM)
+  const AVIATOR_CHORDS = [
+    [220.00, 261.63, 329.63, 392.00], // Am7
+    [174.61, 220.00, 261.63, 329.63], // Fmaj7
+    [130.81, 196.00, 246.94, 293.66], // Cmaj9
+    [196.00, 246.94, 293.66, 392.00]  // G
+  ];
+  const LUCKYJET_CHORDS = [
+    [164.81, 246.94, 329.63, 392.00], // Em
+    [130.81, 196.00, 261.63, 329.63], // C
+    [196.00, 246.94, 293.66, 392.00], // G
+    [146.83, 220.00, 293.66, 369.99]  // D
+  ];
+  const LUCKYJET_ARP = [329.63, 392.00, 493.88, 659.25, 493.88, 392.00, 587.33, 493.88];
+
+  function tickBgm() {
+    if (!enabled || !bgmMode) return;
+    try {
+      const c = ac();
+      if (!c || c.state !== 'running') return;
+      const dest = getBgmMaster(c);
+      const step = bgmStep++;
+      if (bgmMode === 'aviator') {
+        // Warm lounge pad + gentle bass pulse + airy hat
+        const chordIdx = Math.floor(step / 8) % AVIATOR_CHORDS.length;
+        const chord = AVIATOR_CHORDS[chordIdx];
+        if (step % 8 === 0) {
+          chord.forEach((f) => playNote(c, dest, f, 0, 2.35, 'triangle', 0.045, 900));
+        }
+        if (step % 2 === 0) {
+          playNote(c, dest, chord[0] * 0.5, 0, 0.36, 'sine', 0.14);
+        }
+        if (step % 2 === 1) {
+          playNoiseBurst(c, dest, 0, 0.055, 5200, 3200, 0.018, 2.2);
+        }
+        if (step % 4 === 2) {
+          const melody = [523.25, 493.88, 392.00, 440.00][chordIdx];
+          playNote(c, dest, melody, 0, 0.48, 'sine', 0.04, 1400);
+        }
+      } else if (bgmMode === 'luckyjet') {
+        // Energetic space-synth pulse + shimmering arpeggio + kick
+        const chordIdx = Math.floor(step / 8) % LUCKYJET_CHORDS.length;
+        const chord = LUCKYJET_CHORDS[chordIdx];
+        if (step % 8 === 0) {
+          chord.forEach((f) => playNote(c, dest, f, 0, 1.95, 'sawtooth', 0.024, 720));
+        }
+        if (step % 2 === 0) {
+          // Punchy synth kick drop
+          const kOsc = c.createOscillator();
+          const kG = c.createGain();
+          const t0 = c.currentTime;
+          kOsc.type = 'sine';
+          kOsc.frequency.setValueAtTime(128, t0);
+          kOsc.frequency.exponentialRampToValueAtTime(42, t0 + 0.12);
+          kG.gain.setValueAtTime(0.18, t0);
+          kG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+          kOsc.connect(kG);
+          kG.connect(dest);
+          kOsc.start(t0);
+          kOsc.stop(t0 + 0.2);
+        }
+        if (step % 2 === 1) {
+          playNoiseBurst(c, dest, 0, 0.045, 7600, 4800, 0.022, 2.0);
+        }
+        const arpF = LUCKYJET_ARP[step % LUCKYJET_ARP.length] * (chordIdx === 1 ? 0.9 : chordIdx === 3 ? 1.12 : 1.0);
+        playNote(c, dest, arpF, 0, 0.22, 'triangle', 0.042, 2200);
+      }
+    } catch { /* ignore */ }
+  }
+
+  function startBgm(mode) {
+    bindUnlock();
+    const target = mode === 'luckyjet' ? 'luckyjet' : 'aviator';
+    if (bgmMode === target && bgmTimer) return;
+    stopBgm();
+    bgmMode = target;
+    bgmStep = 0;
+    if (!enabled) return;
+    ac();
+    const intervalMs = target === 'luckyjet' ? 268 : 312;
+    tickBgm();
+    bgmTimer = setInterval(tickBgm, intervalMs);
+  }
+
+  function stopBgm() {
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+    bgmMode = '';
+  }
+
   return {
-    setEnabled: (v) => { enabled = !!v; },
+    setEnabled: (v) => {
+      enabled = !!v;
+      if (!enabled && bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+      else if (enabled && bgmMode && !bgmTimer) startBgm(bgmMode);
+    },
+    startBgm,
+    stopBgm,
     tap: () => tone(520, 0.045, 'triangle', 0.025),
     tick: () => tone(780, 0.05, 'sine', 0.03),
     lockTick: () => tone(940, 0.08, 'square', 0.022),
     coin: () => { tone(660, 0.08, 'sine', 0.04); setTimeout(() => tone(990, 0.14, 'sine', 0.04), 60); },
     win: () => { tone(523, 0.1, 'triangle', 0.05); setTimeout(() => tone(659, 0.1, 'triangle', 0.05), 80); setTimeout(() => tone(784, 0.22, 'triangle', 0.05), 160); },
+    cashout: () => {
+      if (!enabled) return;
+      try {
+        const c = ac();
+        if (!c) return;
+        [587.33, 783.99, 987.77, 1174.66].forEach((f, i) => playNote(c, c.destination, f, i * 0.055, 0.22, 'triangle', 0.055));
+      } catch { /* */ }
+    },
+    takeoff: () => {
+      if (!enabled) return;
+      try {
+        const c = ac();
+        if (!c) return;
+        playNoiseBurst(c, c.destination, 0, 0.42, 320, 1400, 0.06, 1.4);
+        playNote(c, c.destination, 180, 0, 0.35, 'sine', 0.04);
+      } catch { /* */ }
+    },
+    flewAway: () => {
+      if (!enabled) return;
+      try {
+        const c = ac();
+        if (!c) return;
+        playNoiseBurst(c, c.destination, 0, 0.45, 1300, 220, 0.065, 1.2);
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(340, c.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(110, c.currentTime + 0.34);
+        g.gain.setValueAtTime(0.035, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.38);
+        osc.connect(g);
+        g.connect(c.destination);
+        osc.start();
+        osc.stop(c.currentTime + 0.4);
+      } catch { /* */ }
+    },
     loss: () => { tone(280, 0.14, 'sawtooth', 0.03); setTimeout(() => tone(210, 0.2, 'sawtooth', 0.03), 100); }
   };
 })();

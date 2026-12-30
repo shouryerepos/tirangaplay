@@ -363,11 +363,18 @@ TP.LuckyJetUI = (function () {
     const pay = Math.round(p.activeStake * mult * 100) / 100;
     TP.API.settleLuckyJetBet(p.betId, pay, null, mult);
     p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.cashedAt = mult; p.state = 'idle';
-    TP.Sound.win();
+    TP.Sound.cashout();
     TP.UI.toast(`Cashed out ${TP.Fmt.money(pay)} at ${mult.toFixed(2)}×!`, 'success');
     updateWalletEls();
     refreshPanelUI(p);
     renderFeed();
+  }
+
+  // Preload festive jetpack hero sprite (guarded for headless Node VM tests)
+  let heroImg = null;
+  if (typeof Image !== 'undefined') {
+    heroImg = new Image();
+    heroImg.src = 'assets/lucky-jet-hero.png';
   }
 
   // ---------- Purple Space Canvas Renderer + Jetpack Hero ----------
@@ -375,9 +382,33 @@ TP.LuckyJetUI = (function () {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
-    ctx.scale(scale, scale);
 
-    // Animated jetpack flame exhaust
+    if (heroImg && heroImg.complete && heroImg.naturalWidth > 0) {
+      const targetH = 82 * scale;
+      const aspect = heroImg.naturalWidth / heroImg.naturalHeight;
+      const drawW = targetH * aspect;
+      const drawH = targetH;
+      // Pulsing thruster glow behind nozzle aligning right onto the curve endpoint
+      const pulse = 0.85 + Math.sin(nowT * 38) * 0.18;
+      const glow = ctx.createRadialGradient(-drawW * 0.12, drawH * 0.08, 2, -drawW * 0.12, drawH * 0.08, 34 * scale * pulse);
+      glow.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+      glow.addColorStop(0.45, 'rgba(251, 146, 60, 0.42)');
+      glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(-drawW * 0.12, drawH * 0.08, 34 * scale * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Anchor flame/boots area cleanly onto (0, 0) curve tip
+      ctx.shadowColor = 'rgba(168, 85, 247, 0.5)';
+      ctx.shadowBlur = 12;
+      ctx.drawImage(heroImg, -drawW * 0.24, -drawH * 0.74, drawW, drawH);
+      ctx.restore();
+      return;
+    }
+
+    // Fallback procedural jetpack silhouette while image loads
+    ctx.scale(scale, scale);
     const flicker = 0.85 + Math.sin(nowT * 42) * 0.22;
     const flameG = ctx.createLinearGradient(-16, 4, -46 * flicker, 14);
     flameG.addColorStop(0, '#fef08a');
@@ -391,7 +422,6 @@ TP.LuckyJetUI = (function () {
     ctx.closePath();
     ctx.fill();
 
-    // Jetpack canister on back
     ctx.fillStyle = '#4c1d95';
     ctx.strokeStyle = '#c084fc';
     ctx.lineWidth = 1.6;
@@ -400,49 +430,15 @@ TP.LuckyJetUI = (function () {
     ctx.fill();
     ctx.stroke();
 
-    // Glowing thruster ring
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(-13, 6, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Hero body (bright golden-yellow jacket)
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = '#dc2626';
     ctx.beginPath();
     ctx.roundRect(-3, -10, 17, 17, 5);
     ctx.fill();
 
-    // Dark trousers / legs angled back
-    ctx.strokeStyle = '#1e1b4b';
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
+    ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.moveTo(0, 6);
-    ctx.lineTo(-7, 15);
-    ctx.moveTo(6, 6);
-    ctx.lineTo(1, 17);
-    ctx.stroke();
-
-    // Head + cool cap + sunglasses
-    ctx.fillStyle = '#78350f';
-    ctx.beginPath();
-    ctx.arc(8, -16, 7.2, 0, Math.PI * 2);
+    ctx.arc(8, -14, 7, 0, Math.PI * 2);
     ctx.fill();
-
-    // Mask/sunglasses visor
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.roundRect(7, -19, 9, 5, 2);
-    ctx.fill();
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(9, -18, 5, 2);
-
-    // Purple cap visor
-    ctx.fillStyle = '#7c3aed';
-    ctx.beginPath();
-    ctx.arc(7, -19, 7, Math.PI, 0);
-    ctx.fill();
-    ctx.fillRect(6, -20, 11, 2.8);
 
     ctx.restore();
   }
@@ -594,6 +590,7 @@ TP.LuckyJetUI = (function () {
   function stepClock(serverNow) {
     const snap = getClockSnapshot(serverNow);
     const isNew = snap.roundId !== lastHandledRoundId;
+    const prevPhase = phase;
     roundId = snap.roundId;
     phase = snap.phase;
     phaseStartMs = snap.phaseStartMs;
@@ -602,6 +599,8 @@ TP.LuckyJetUI = (function () {
     commitHash = snap.commitHash;
     historyCache = snap.history;
     TP.API.setLuckyJetHistory(historyCache);
+
+    if (prevPhase === 'waiting' && phase === 'flying') TP.Sound.takeoff();
 
     if (isNew) {
       lastHandledRoundId = roundId;
@@ -632,6 +631,7 @@ TP.LuckyJetUI = (function () {
         refreshPanelUI(p);
       }
       if (lostAny) TP.Sound.loss();
+      else TP.Sound.flewAway();
       renderHistoryStrip();
       renderFeed();
     }
@@ -914,11 +914,13 @@ TP.LuckyJetUI = (function () {
     renderHistoryStrip();
     renderFeed();
     panels.forEach(refreshPanelUI);
+    TP.Sound.startBgm('luckyjet');
     raf = requestAnimationFrame(loop);
   }
 
   function unmount() {
     mountedRoot = null;
+    TP.Sound.stopBgm();
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     for (const p of panels) {
       if (p.state === 'queued' && p.betId) TP.API.refundLuckyJetBet(p.betId);

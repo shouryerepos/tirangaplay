@@ -615,7 +615,7 @@ TP.AviatorUI = (function () {
       try {
         const res = await TP.API.cashOutAviatorBetRemote(p.betId);
         p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.cashedAt = res.cashedAt; p.state = 'idle';
-        TP.Sound.win();
+        TP.Sound.cashout();
         TP.UI.toast(`Cashed out ${TP.Fmt.money(res.payout)} at ${Number(res.cashedAt).toFixed(2)}×!`, 'success');
         updateWalletEls();
         refreshPanelUI(p);
@@ -630,7 +630,7 @@ TP.AviatorUI = (function () {
     const payout = Math.round(p.activeStake * mult * 100) / 100;
     TP.API.settleAviatorBet(p.betId, payout, null, mult);
     p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.cashedAt = mult; p.state = 'idle';
-    TP.Sound.win();
+    TP.Sound.cashout();
     TP.UI.toast(`Cashed out ${TP.Fmt.money(payout)} at ${mult.toFixed(2)}×!`, 'success');
     updateWalletEls();
     refreshPanelUI(p);
@@ -913,6 +913,7 @@ TP.AviatorUI = (function () {
   function stepDemoClock(serverNow) {
     const snap = getDemoClockSnapshot(serverNow);
     const isNewRound = snap.roundId !== lastHandledRoundId;
+    const prevPhase = phase;
     roundId = snap.roundId;
     phase = snap.phase;
     phaseStartMs = snap.phaseStartMs;
@@ -921,6 +922,8 @@ TP.AviatorUI = (function () {
     commitHash = snap.commitHash;
     historyCache = snap.history;
     TP.API.setAviatorHistory(historyCache);
+
+    if (prevPhase === 'waiting' && phase === 'flying') TP.Sound.takeoff();
 
     if (isNewRound) {
       lastHandledRoundId = roundId;
@@ -953,6 +956,7 @@ TP.AviatorUI = (function () {
         refreshPanelUI(p);
       }
       if (hadLoss) TP.Sound.loss();
+      else TP.Sound.flewAway();
       renderHistoryStrip();
       renderFeed();
     }
@@ -1316,11 +1320,13 @@ TP.AviatorUI = (function () {
     renderFeed();
     panels.forEach(refreshPanelUI);
     updateHeaderMeta();
+    TP.Sound.startBgm('aviator');
     raf = requestAnimationFrame(loop);
   }
 
   function unmount() {
     mountedRoot = null;
+    TP.Sound.stopBgm();
     if (splashTimer) { clearInterval(splashTimer); splashTimer = null; }
     const oldSplash = document.getElementById('avSplash');
     if (oldSplash) oldSplash.remove();
