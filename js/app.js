@@ -34,23 +34,88 @@ TP.UI = (function () {
     <circle cx="18" cy="18" r="2" fill="#fff"/>
   </svg>`;
 
-  function toast(msg, kind) {
-    const el = document.createElement('div');
-    el.className = `tp-toast ${kind || 'info'}`;
-    el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-    el.innerHTML = `<span>${TP.Fmt.esc(msg)}</span><button type="button" aria-label="Close" style="color:#fff;font-size:15px">×</button>`;
-    while (toastRegion.children.length >= 3) toastRegion.firstElementChild.remove();
-    toastRegion.appendChild(el);
-    try { if (!toastRegion.matches(':popover-open')) toastRegion.showPopover(); } catch { /* fallback */ }
+  const uxToast = document.getElementById('uxToast');
+  const uxScrim = document.getElementById('uxScrim');
+  const uxSheet = document.getElementById('uxSheet');
+  const uxSheetTitle = document.getElementById('uxSheetTitle');
+  const uxSheetBody = document.getElementById('uxSheetBody');
+  let uxToastTimer = null;
+  let balAnimRaf = null;
+  let lastAnimatedBal = null;
+
+  function haptic() {
+    try {
+      if (navigator.vibrate) navigator.vibrate(10);
+    } catch { /* ignore */ }
+  }
+
+  function showToast(msg, kind) {
+    if (uxToast) {
+      uxToast.textContent = String(msg || '');
+      uxToast.className = `toast show ${kind || ''}`.trim();
+      if (uxToastTimer) clearTimeout(uxToastTimer);
+      uxToastTimer = setTimeout(() => {
+        uxToast.classList.remove('show');
+      }, 1600);
+    }
     if (live) { live.textContent = ''; setTimeout(() => { live.textContent = msg; }, 15); }
-    const rm = () => {
-      el.remove();
-      if (!toastRegion.children.length) {
-        try { if (toastRegion.matches(':popover-open')) toastRegion.hidePopover(); } catch { /* */ }
+  }
+
+  function toast(msg, kind) {
+    showToast(msg, kind);
+  }
+
+  function closeSheet() {
+    if (uxSheet) uxSheet.classList.remove('open');
+    if (uxScrim) uxScrim.classList.remove('open');
+  }
+
+  function openSheet({ title, body, onMount }) {
+    if (!uxSheet || !uxScrim) return;
+    uxSheetTitle.textContent = title || 'Tiranga Play';
+    uxSheetBody.innerHTML = body || '';
+    uxScrim.classList.add('open');
+    uxSheet.classList.add('open');
+    if (onMount) onMount(uxSheet, closeSheet);
+  }
+
+  if (uxScrim) uxScrim.addEventListener('click', closeSheet);
+  const uxSheetClose = document.getElementById('uxSheetClose');
+  if (uxSheetClose) uxSheetClose.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && uxSheet && uxSheet.classList.contains('open')) closeSheet();
+  });
+
+  function animateBalance(nextBal) {
+    const target = Number(nextBal) || 0;
+    const els = document.querySelectorAll('[data-bal]');
+    if (!els.length) { lastAnimatedBal = target; return; }
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (lastAnimatedBal === null || reduced || Math.abs(target - lastAnimatedBal) < 0.01) {
+      lastAnimatedBal = target;
+      const txt = TP.Fmt.money(target);
+      els.forEach((el) => { el.textContent = txt; });
+      return;
+    }
+    if (balAnimRaf) cancelAnimationFrame(balAnimRaf);
+    const startVal = lastAnimatedBal;
+    const diff = target - startVal;
+    const t0 = performance.now();
+    const dur = 300;
+    function step(now) {
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const cur = startVal + diff * eased;
+      const txt = TP.Fmt.money(cur);
+      document.querySelectorAll('[data-bal]').forEach((el) => { el.textContent = txt; });
+      if (p < 1) {
+        balAnimRaf = requestAnimationFrame(step);
+      } else {
+        lastAnimatedBal = target;
+        balAnimRaf = null;
       }
-    };
-    el.querySelector('button').addEventListener('click', rm);
-    setTimeout(rm, 2800);
+    }
+    balAnimRaf = requestAnimationFrame(step);
   }
 
   function openDialog({ title, body, foot, onMount }) {
@@ -64,10 +129,11 @@ TP.UI = (function () {
 
   function topBar({ title, back, rightBadge }) {
     const user = TP.API.getUser();
+    lastAnimatedBal = Number(user.balance) || 0;
     const syncCls = TP.API.isLive ? 'live' : '';
     const syncLbl = TP.API.isLive ? 'LIVE' : 'DEMO';
     const left = back
-      ? `<button type="button" class="icon-btn" data-go="${back}" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button><strong style="font-size:15.5px;white-space:nowrap">${TP.Fmt.esc(title)}</strong>`
+      ? `<button type="button" class="icon-btn" data-go="${back}" aria-label="Back" style="min-width:44px;min-height:44px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button><strong style="font-size:15.5px;white-space:nowrap">${TP.Fmt.esc(title)}</strong>`
       : `<div class="wordmark">${LOGO_SVG}<span>Tiranga<span class="wm-accent">Play</span></span></div>`;
     return `
       <header class="top-bar">
@@ -84,6 +150,7 @@ TP.UI = (function () {
     root.querySelectorAll('[data-go]').forEach((el) => {
       el.addEventListener('click', (e) => {
         e.preventDefault();
+        haptic();
         TP.Sound.tap();
         TP.App.go(el.dataset.go);
       });
@@ -91,14 +158,14 @@ TP.UI = (function () {
   }
 
   function openInfoDialog() {
-    openDialog({
+    openSheet({
       title: 'Announcements & Sync Info',
       body: `
         <p class="text-sm mb-2">${TP.Fmt.esc(TP.API.getTicker())}</p>
         <div class="ledger-row"><span>Engine Mode</span><span class="badge ${TP.API.isLive ? 'badge-green' : 'badge-blue'}">${TP.API.isLive ? 'Live Server + DB' : 'Wall-Clock Demo'}</span></div>
         <div class="ledger-row"><span>Round Timers</span><strong class="text-gold">30s · 1m · 3m · 5m</strong></div>
         <div class="ledger-row"><span>Draw Commit</span><strong class="text-green">3s before reveal</strong></div>
-        <p class="text-xs text-muted mt-2">Balls drop automatically on every UTC clock boundary without stopping. Results are computed randomly and revealed only when the countdown hits 00:00. Virtual demo coins only — no real-money payments.</p>
+        <p class="text-xs text-muted mt-2">Virtual demo coins only — no real-money payments. All server draws use fair HMAC-SHA256 randomness.</p>
       `
     });
   }
@@ -108,7 +175,7 @@ TP.UI = (function () {
       title: 'Add Virtual Coins (Demo)',
       body: `
         <p class="text-xs text-muted mb-2">Virtual, non-redeemable demo coins only. No real money or payment required.</p>
-        <div class="field"><label class="field-label" for="acAmt">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="acAmt" value="500" min="10" max="50000" autofocus></div></div>
+        <div class="field"><label class="field-label" for="acAmt">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="acAmt" inputmode="numeric" pattern="[0-9]*" value="500" min="10" max="50000" autofocus></div></div>
         <div class="field"><label class="field-label" for="acNote">Note (optional)</label><div class="input-wrap"><input type="text" id="acNote" placeholder="Demo top-up"></div></div>
       `,
       foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="acCancel">Cancel</button><button type="button" class="btn btn-green" style="flex:1.4" id="acSubmit">Add Coins</button>`,
@@ -122,10 +189,10 @@ TP.UI = (function () {
             const note = (d.querySelector('#acNote').value || '').trim();
             await TP.API.addDemoCoins(amt, note);
             TP.Sound.coin();
-            toast(`Added ${TP.Fmt.money(amt)} virtual coins!`, 'success');
+            showToast(`Added ${TP.Fmt.money(amt)} virtual coins!`, 'success');
             close();
           } catch (err) {
-            toast(err.message || 'Failed to add coins.', 'error');
+            showToast(err.message || 'Failed to add coins.', 'error');
           } finally {
             btn.disabled = false;
           }
@@ -140,7 +207,7 @@ TP.UI = (function () {
       body: `
         <p class="text-xs text-muted mb-2">Available virtual balance: <strong class="text-gold">${TP.Fmt.money(TP.API.getUser().balance)}</strong></p>
         <p class="text-xs text-muted mb-2">Moves virtual coins out of play balance into your local log (non-redeemable demo only).</p>
-        <div class="field"><label class="field-label" for="dvAmt">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="dvAmt" value="100" min="10" autofocus></div></div>
+        <div class="field"><label class="field-label" for="dvAmt">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="dvAmt" inputmode="numeric" pattern="[0-9]*" value="100" min="10" autofocus></div></div>
         <div class="field"><label class="field-label" for="dvLbl">Label</label><div class="input-wrap"><input type="text" id="dvLbl" value="Demo Vault"></div></div>
       `,
       foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="dvCancel">Cancel</button><button type="button" class="btn btn-orange" style="flex:1.4" id="dvSubmit">Move to Vault</button>`,
@@ -153,10 +220,10 @@ TP.UI = (function () {
             const amt = Number(d.querySelector('#dvAmt').value) || 0;
             const lbl = (d.querySelector('#dvLbl').value || '').trim() || 'Demo Vault';
             await TP.API.moveDemoVault(amt, lbl);
-            toast(`Moved ${TP.Fmt.money(amt)} to Demo Vault!`, 'success');
+            showToast(`Moved ${TP.Fmt.money(amt)} to Demo Vault!`, 'success');
             close();
           } catch (err) {
-            toast(err.message || 'Transfer failed.', 'error');
+            showToast(err.message || 'Transfer failed.', 'error');
           } finally {
             btn.disabled = false;
           }
@@ -165,7 +232,7 @@ TP.UI = (function () {
     });
   }
 
-  return { LOGO_SVG, toast, openDialog, topBar, bindTopBar, openInfoDialog, openAddCoinsDialog, openVaultDialog };
+  return { LOGO_SVG, toast, showToast, openSheet, closeSheet, haptic, animateBalance, openDialog, topBar, bindTopBar, openInfoDialog, openAddCoinsDialog, openVaultDialog };
 })();
 
 TP.App = (function () {
@@ -290,7 +357,7 @@ TP.App = (function () {
             <form id="loginOtpForm" novalidate>
               <label class="auth-label">${SHIELD_ICO}<span>6-Digit Verification Code</span></label>
               <div class="auth-otp-row" id="lgOtpRow">
-                ${[0, 1, 2, 3, 4, 5].map((i) => `<input type="text" inputmode="numeric" maxlength="1" class="auth-otp-box" data-otp-i="${i}" aria-label="Digit ${i + 1}">`).join('')}
+                ${[0, 1, 2, 3, 4, 5].map((i) => `<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="auth-otp-box" data-otp-i="${i}" aria-label="Digit ${i + 1}">`).join('')}
               </div>
               <div class="auth-resend-row">
                 <button type="button" class="auth-link-btn" id="lgChangeEmail">Change email</button>
@@ -449,7 +516,7 @@ TP.App = (function () {
 
           <label class="auth-label" for="rgOtp">${SHIELD_ICO}<span>Verification Code</span></label>
           <div class="auth-input-wrap">
-            <input type="text" id="rgOtp" inputmode="numeric" maxlength="6" placeholder="Please enter the confirmation code">
+            <input type="text" id="rgOtp" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Please enter the confirmation code">
             <button type="button" class="auth-send-btn" id="rgSendBtn" data-orig-label="Send">Send</button>
           </div>
 
@@ -569,99 +636,185 @@ TP.App = (function () {
     });
   }
 
+  const HOME_GAMES = [
+    { id: 'wingo', title: 'WINGO', badge: 'Lottery', img: 'assets/wingo-card.jpg', alt: 'Win Go', href: '#wingo/30', cat: 'lottery', playing: 948, rtp: '97.52%' },
+    { id: 'aviator', title: 'AVIATOR', badge: 'Crash', img: 'assets/aviator-card.jpg', alt: 'Aviator', href: '#aviator', cat: 'casino', playing: 612, rtp: '97.00%' },
+    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Space', img: 'assets/lucky-jet-card.png', alt: 'Lucky Jet', href: '#luckyjet', cat: 'casino', playing: 489, rtp: '97.00%' }
+  ];
+  let activeHomeTab = 'popular';
+  let homeSkeletonTimer = null;
+  let currentRouteKey = '';
+  const scrollPosByRoute = {};
+
+  function skeletonCardsHTML() {
+    return Array.from({ length: 6 }).map(() => `
+      <div class="gcard-wrap" aria-hidden="true">
+        <div class="skeleton"></div>
+        <div class="skeleton-row" style="width:72%"></div>
+        <div class="skeleton-row" style="width:100%;height:22px;margin-top:4px;border-radius:0 0 10px 10px"></div>
+      </div>
+    `).join('');
+  }
+
+  function filteredGames(cat) {
+    if (cat === 'popular') return HOME_GAMES;
+    return HOME_GAMES.filter((g) => g.cat === cat);
+  }
+
+  function gameCardsHTML(list) {
+    if (!list.length) {
+      return `
+        <div class="home-empty">
+          <strong>Coming soon</strong>
+          <span>More titles are being added here. Play Win Go, Aviator &amp; Lucky Jet now!</span>
+          <button type="button" class="btn btn-primary btn-sm mt-3" id="homeBackPopular">View Popular</button>
+        </div>
+      `;
+    }
+    return list.map((g) => `
+      <div class="gcard-wrap">
+        <a class="gcard" href="${g.href}" data-home-game="${g.id}">
+          <img src="${g.img}" alt="${TP.Fmt.esc(g.alt)}">
+          <span class="gbadge">${TP.Fmt.esc(g.badge)}</span>
+          <span class="gtitle">${TP.Fmt.esc(g.title)}</span>
+        </a>
+        <span class="gplay"><i></i>${g.playing} playing</span>
+        <span class="grtp"><b>RTP</b><b>${g.rtp}</b></span>
+      </div>
+    `).join('');
+  }
+
+  function renderHomeGrid(root, cat) {
+    const grid = root.querySelector('#homeGameGrid');
+    const secTitle = root.querySelector('#homeSecTitle');
+    const allBtn = root.querySelector('#homeAllBtn');
+    if (!grid) return;
+
+    const labels = { popular: 'Popular', lottery: 'Lottery', casino: 'Casino', slots: 'Slots' };
+    const list = filteredGames(cat);
+    if (secTitle) secTitle.innerHTML = `<span class="bar"></span>${labels[cat] || 'Popular'}`;
+    if (allBtn) allBtn.textContent = `All ${list.length} ›`;
+
+    if (homeSkeletonTimer) { clearTimeout(homeSkeletonTimer); homeSkeletonTimer = null; }
+    grid.innerHTML = skeletonCardsHTML();
+
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    homeSkeletonTimer = setTimeout(() => {
+      if (!homeMounted || !root.contains(grid)) return;
+      grid.innerHTML = gameCardsHTML(list);
+      grid.querySelectorAll('[data-home-game]').forEach((a) => {
+        a.addEventListener('click', () => {
+          TP.UI.haptic();
+          TP.Sound.tap();
+        });
+      });
+      const backPop = grid.querySelector('#homeBackPopular');
+      if (backPop) {
+        backPop.addEventListener('click', () => {
+          activeHomeTab = 'popular';
+          root.querySelectorAll('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.hcat === 'popular'));
+          renderHomeGrid(root, 'popular');
+        });
+      }
+    }, reduced ? 0 : 400);
+  }
+
+  function openHomeMenuSheet() {
+    TP.UI.openSheet({
+      title: 'TirangaPlay Menu',
+      body: `
+        <button type="button" class="sheet-item" data-sgo="wingo/30"><span>Win Go (30s–5m)</span><span class="text-gold">9×</span></button>
+        <button type="button" class="sheet-item" data-sgo="aviator"><span>Aviator Crash</span><span class="text-green">97% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="luckyjet"><span>Lucky Jet Space</span><span style="color:#c084fc">97% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="activity"><span>Activity &amp; Rebate</span><span>›</span></button>
+        <button type="button" class="sheet-item" data-sgo="account"><span>Account &amp; Wallet</span><span>›</span></button>
+      `,
+      onMount(el, close) {
+        el.querySelectorAll('[data-sgo]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            TP.UI.haptic();
+            close();
+            go(btn.dataset.sgo);
+          });
+        });
+      }
+    });
+  }
+
+  function openHomeFilterSheet() {
+    TP.UI.openSheet({
+      title: 'Game Categories',
+      body: [
+        ['popular', 'Popular Games', HOME_GAMES.length],
+        ['lottery', 'Lottery (Win Go)', filteredGames('lottery').length],
+        ['casino', 'Casino & Crash', filteredGames('casino').length],
+        ['slots', 'Slots (Coming soon)', 0]
+      ].map(([k, lbl, cnt]) => `
+        <button type="button" class="sheet-item" data-fcat="${k}"><span>${lbl}</span><span class="badge badge-blue">${cnt}</span></button>
+      `).join(''),
+      onMount(el, close) {
+        el.querySelectorAll('[data-fcat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            TP.UI.haptic();
+            activeHomeTab = btn.dataset.fcat;
+            outlet.querySelectorAll('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.hcat === activeHomeTab));
+            renderHomeGrid(outlet, activeHomeTab);
+            close();
+          });
+        });
+      }
+    });
+  }
+
   async function renderHome(root) {
     homeMounted = true;
     root.innerHTML = `
       <div class="screen">
-        ${TP.UI.topBar({ rightBadge: true })}
+        <header class="topbar">
+          <div class="brand">Tiranga<i>Play</i></div>
+          <div class="flag" aria-label="India"></div>
+          <button type="button" class="collapse" id="homeCollapseBtn" aria-label="Collapse">≡</button>
+        </header>
 
-        <section class="home-hero">
-          <img src="assets/banner-wingo.jpg" alt="Win Go, Aviator and Lucky Jet banner">
-          <div class="home-hero-copy">
-            <h1>WIN GO · AVIATOR<br>& LUCKY JET</h1>
-            <p>Auto-synced 30s–5m draws & dual crash flights on virtual demo coins.</p>
-            <div class="flex gap-2" style="flex-wrap:wrap">
-              <button type="button" class="btn btn-orange btn-sm" data-go="wingo/30">Win Go</button>
-              <button type="button" class="btn btn-red btn-sm" data-go="aviator">Aviator</button>
-              <button type="button" class="btn btn-purple btn-sm" data-go="luckyjet">Lucky Jet</button>
-            </div>
+        <nav class="tabs" role="tablist" aria-label="Game categories">
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'popular' ? 'active' : ''}" data-hcat="popular"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg><span>Popular</span></button>
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'lottery' ? 'active' : ''}" data-hcat="lottery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v3H4zM4 11h16v3H4zM4 16h10v3H4z"/></svg><span>Lottery</span></button>
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'casino' ? 'active' : ''}" data-hcat="casino"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v10H3zM6 8V6h4v2M14 8V6h4v2"/></svg><span>Casino</span></button>
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'slots' ? 'active' : ''}" data-hcat="slots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h3v3H8zM13 8h3v3h-3zM8 14h8v2H8z"/></svg><span>Slots</span></button>
+        </nav>
+
+        <div class="ticker">
+          <span class="spk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></span>
+          <div class="run">
+            <p>Welcome to TirangaPlay — virtual demo coins only.</p>
+            <p>Win Go (30s–5m), Aviator &amp; Lucky Jet live 24×7.</p>
           </div>
+          <button type="button" class="detail" id="homeDetailBtn">Detail</button>
+        </div>
+
+        <section class="sec">
+          <h2 id="homeSecTitle"><span class="bar"></span>Popular</h2>
+          <button type="button" class="all" id="homeAllBtn">All ${filteredGames(activeHomeTab).length} ›</button>
         </section>
 
-        <div class="notice-bar">
-          <span aria-hidden="true" style="color:var(--orange)">📢</span>
-          <div class="notice-marquee"><span class="notice-track">${TP.Fmt.esc(TP.API.getTicker())}</span></div>
-          <button type="button" class="notice-detail" id="homeDetailBtn">Detail</button>
-        </div>
-
-        <div class="sec-head">
-          <div class="sec-title"><span class="sec-bar"></span><span>Featured Games</span></div>
-          <span class="badge badge-orange">3 Live</span>
-        </div>
-
-        <section class="home-games-3">
-          <div class="home-gcard">
-            <button type="button" class="home-gcard-art" data-go="wingo/30" aria-label="Open Win Go">
-              <img src="assets/wingo-card.jpg" alt="Win Go">
-              <span class="home-gcard-tag">4 MODES</span>
-            </button>
-            <div class="home-gcard-foot">
-              <div class="home-gcard-title"><span>Win Go</span><span class="text-gold text-xs">9×</span></div>
-              <div class="home-gcard-modes">
-                ${TP_CONFIG.MODES.map((m) => `
-                  <button type="button" class="wm-pill" data-go="wingo/${m.id}">
-                    <span>${m.short}</span>
-                    <span data-hm-t="${m.id}">--:--</span>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          </div>
-
-          <div class="home-gcard av">
-            <button type="button" class="home-gcard-art" data-go="aviator" aria-label="Open Aviator">
-              <img src="assets/aviator-card.jpg" alt="Aviator">
-              <span class="home-gcard-tag red">CRASH</span>
-            </button>
-            <div class="home-gcard-foot">
-              <div class="home-gcard-title"><span>Aviator</span><span class="text-red text-xs">1000×</span></div>
-              <div class="text-xs text-muted">Last: <strong class="text-gold tabular">${TP.AviatorUI.getLatestMult().toFixed(2)}×</strong> · Dual Bet</div>
-              <button type="button" class="btn btn-red btn-sm w-full" data-go="aviator">Play Aviator</button>
-            </div>
-          </div>
-
-          <div class="home-gcard lj">
-            <button type="button" class="home-gcard-art" data-go="luckyjet" aria-label="Open Lucky Jet">
-              <img src="assets/lucky-jet-card.png" alt="Lucky Jet">
-              <span class="home-gcard-tag purple">SPACE</span>
-            </button>
-            <div class="home-gcard-foot">
-              <div class="home-gcard-title"><span>Lucky Jet</span><span style="color:#c084fc" class="text-xs">1000×</span></div>
-              <div class="text-xs text-muted">Last: <strong style="color:#d8b4fe" class="tabular">${TP.LuckyJetUI ? TP.LuckyJetUI.getLatestMult().toFixed(2) : '1.00'}×</strong> · Auto Flight</div>
-              <button type="button" class="btn btn-purple btn-sm w-full" data-go="luckyjet">Play Lucky Jet</button>
-            </div>
-          </div>
-        </section>
-
-        <div class="home-stats">
-          <div class="hstat"><strong class="text-green">2× / 4.5×</strong><span>Colour / Violet</span></div>
-          <div class="hstat"><strong class="text-gold">97% RTP</strong><span>Crash Curve</span></div>
-          <div class="hstat"><strong class="text-orange">3 Games</strong><span>Live 24/7</span></div>
-        </div>
-
-        <div class="sec-head">
-          <div class="sec-title"><span class="sec-bar"></span><span>Quick Links</span></div>
-        </div>
-        <div class="feature-list">
-          <button type="button" class="list-tile" data-go="wingo/30"><span class="tile-icon">⏱</span><span class="tile-text"><strong>Win Go · 4 Timers</strong><span>30sec · 1Min · 3Min · 5Min + Chart & Bet Slip</span></span></button>
-          <button type="button" class="list-tile" data-go="aviator"><span class="tile-icon red">✈️</span><span class="tile-text"><strong>Aviator · Moon & Clouds</strong><span>Dual bet panels, Autobet, Autowithdrawal & Top</span></span></button>
-          <button type="button" class="list-tile" data-go="luckyjet"><span class="tile-icon" style="background:linear-gradient(135deg,#a855f7,#6d28d9)">🚀</span><span class="tile-text"><strong>Lucky Jet · Space Crash</strong><span>Purple space cockpit, jetpack hero & own history</span></span></button>
-          <button type="button" class="list-tile" data-go="activity"><span class="tile-icon green">🎁</span><span class="tile-text"><strong>Activity & Rebate</strong><span>Daily missions, real-time rebate, Gifts & Wheel</span></span></button>
-        </div>
+        <div class="grid" id="homeGameGrid"></div>
       </div>
     `;
-    TP.UI.bindTopBar(root);
-    root.querySelector('#homeDetailBtn').addEventListener('click', TP.UI.openInfoDialog);
+
+    root.querySelector('#homeCollapseBtn').addEventListener('click', () => { TP.UI.haptic(); openHomeMenuSheet(); });
+    root.querySelector('#homeDetailBtn').addEventListener('click', () => { TP.UI.haptic(); TP.UI.openInfoDialog(); });
+    root.querySelector('#homeAllBtn').addEventListener('click', () => { TP.UI.haptic(); openHomeFilterSheet(); });
+    root.querySelectorAll('.tabs .tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        TP.UI.haptic();
+        TP.Sound.tap();
+        activeHomeTab = btn.dataset.hcat;
+        root.querySelectorAll('.tabs .tab').forEach((b) => b.classList.toggle('active', b.dataset.hcat === activeHomeTab));
+        renderHomeGrid(root, activeHomeTab);
+      });
+    });
+
+    renderHomeGrid(root, activeHomeTab);
   }
 
   function renderPromotion(root) {
@@ -672,7 +825,7 @@ TP.App = (function () {
         <div class="card text-center" style="background:linear-gradient(135deg,#2045b5,#6139d8)">
           <div class="text-xs" style="opacity:0.85">Demo Invite Code</div>
           <div style="font-size:26px;font-weight:900;margin:6px 0;color:var(--gold)">${TP.Fmt.esc(u.inviteCode)}</div>
-          <button type="button" class="btn btn-orange btn-sm" id="prCopy">Copy Invite Code</button>
+          <button type="button" class="btn btn-orange btn-sm" id="prCopy" style="min-height:44px;padding:0 18px">Copy Invite Code</button>
         </div>
         <div class="card mt-3">
           <strong class="text-sm">Virtual Rebate Preview</strong>
@@ -684,16 +837,35 @@ TP.App = (function () {
     `;
     TP.UI.bindTopBar(root);
     root.querySelector('#prCopy').addEventListener('click', () => {
+      TP.UI.haptic();
       try { navigator.clipboard.writeText(u.inviteCode); } catch { /* */ }
-      TP.UI.toast('Invite code copied!', 'success');
+      TP.UI.showToast('Invite code copied!', 'success');
     });
   }
 
+  function titleForRoute(route) {
+    if (route === 'login') return 'Log in — Tiranga Play';
+    if (route === 'register') return 'Register — Tiranga Play';
+    if (route === 'home') return 'Tiranga Play — Popular Games';
+    if (route.startsWith('wingo')) return 'Win Go — Tiranga Play';
+    if (route === 'aviator') return 'Aviator — Tiranga Play';
+    if (route === 'luckyjet') return 'Lucky Jet — Tiranga Play';
+    if (route.startsWith('activity')) return 'Activity — Tiranga Play';
+    if (route === 'promotion') return 'Promotion — Tiranga Play';
+    if (route.startsWith('account')) return 'Account — Tiranga Play';
+    return 'Tiranga Play';
+  }
+
   function render() {
+    if (currentRouteKey) {
+      scrollPosByRoute[currentRouteKey] = window.scrollY || 0;
+    }
     const route = parseHash();
     const isAuth = route === 'login' || route === 'register';
     homeMounted = false;
+    if (homeSkeletonTimer) { clearTimeout(homeSkeletonTimer); homeSkeletonTimer = null; }
     clearAuthTimer();
+    TP.UI.closeSheet();
     TP.WinGoUI.unmount();
     if (TP.AviatorUI) TP.AviatorUI.unmount();
     if (TP.LuckyJetUI) TP.LuckyJetUI.unmount();
@@ -717,9 +889,17 @@ TP.App = (function () {
           ? 'account'
           : route;
     nav.querySelectorAll('[data-nav]').forEach((el) => {
-      if (el.dataset.nav === navKey) el.setAttribute('aria-current', 'page');
+      const active = el.dataset.nav === navKey;
+      el.classList.toggle('active', active);
+      if (active) el.setAttribute('aria-current', 'page');
       else el.removeAttribute('aria-current');
     });
+
+    document.title = titleForRoute(route);
+
+    outlet.classList.remove('fade');
+    void outlet.offsetWidth;
+    outlet.classList.add('fade');
 
     if (route === 'login') renderLogin(outlet);
     else if (route === 'register') renderRegister(outlet);
@@ -738,7 +918,9 @@ TP.App = (function () {
       TP.AccountUI.render(outlet, route.split('/')[1] || '');
     } else renderHome(outlet);
 
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    const restoreY = scrollPosByRoute[route] || 0;
+    currentRouteKey = route;
+    requestAnimationFrame(() => window.scrollTo({ top: restoreY, behavior: 'instant' }));
   }
 
   function go(route) {
@@ -749,16 +931,16 @@ TP.App = (function () {
 
   function init() {
     TP.WinGoUI.init();
-    document.getElementById('navPlayWingo').addEventListener('click', () => { TP.Sound.tap(); go('wingo/30'); });
-    window.addEventListener('hashchange', render);
-    TP.API.onTick((snaps) => {
-      if (homeMounted) {
-        for (const m of TP_CONFIG.MODES) {
-          const el = outlet.querySelector(`[data-hm-t="${m.id}"]`);
-          if (el && snaps[m.id]) el.textContent = TP.Fmt.formatShortClock(snaps[m.id].secondsLeft);
-        }
-      }
+    document.getElementById('navPlayWingo').addEventListener('click', () => {
+      TP.UI.haptic();
+      TP.Sound.tap();
+      go('wingo/30');
     });
+    nav.querySelectorAll('a[data-nav]').forEach((el) => {
+      el.addEventListener('click', () => { TP.UI.haptic(); TP.Sound.tap(); });
+    });
+    window.addEventListener('hashchange', render);
+    TP.API.onWallet((bal) => TP.UI.animateBalance(bal));
     TP.API.startSync();
     if (!location.hash) location.hash = `#${parseHash()}`;
     else render();

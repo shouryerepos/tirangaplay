@@ -197,41 +197,77 @@ TP.LuckyJetUI = (function () {
     }
   }
 
+  function showWinBanner(mult, amount) {
+    if (typeof document === 'undefined') return;
+    let stack = document.getElementById('ljWinStack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'ljWinStack';
+      stack.className = 'lj-win-stack';
+      document.body.appendChild(stack);
+    }
+    while (stack.children.length >= 2) stack.firstElementChild.remove();
+    const el = document.createElement('div');
+    el.className = 'lj-win-banner';
+    const amtFmt = Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    el.innerHTML = `
+      <div class="lj-wb-left">
+        <small>You managed to get it!</small>
+        <strong>x${Number(mult).toFixed(2)}</strong>
+      </div>
+      <div class="lj-wb-pill">
+        <strong>${amtFmt} ₹</strong>
+        <small>Your winnings</small>
+      </div>
+    `;
+    stack.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('out');
+      setTimeout(() => {
+        el.remove();
+        if (stack && !stack.children.length) stack.remove();
+      }, 300);
+    }, 3200);
+  }
+
   function refreshPanelUI(p) {
     if (!mountedRoot) return;
     const card = mountedRoot.querySelector(`[data-lj-panel="${p.idx}"]`);
     if (!card) return;
     card.classList.toggle('queued', p.state === 'queued');
-    card.classList.toggle('active', p.state === 'active');
+    card.classList.toggle('active', p.state === 'active' && phase === 'flying');
+    card.classList.toggle('waiting-lock', p.state === 'active' && phase === 'waiting');
 
-    const waitLbl = card.querySelector('.lj-wait-lbl');
     const actBtn = card.querySelector('.lj-act-btn');
     const inp = card.querySelector('.lj-amt-inp');
     const abChk = card.querySelector('.lj-autobet-chk');
     const acChk = card.querySelector('.lj-autocash-chk');
     const acVal = card.querySelector('.lj-target-inp');
 
-    if (inp && document.activeElement !== inp) inp.value = p.stake.toFixed(2);
+    if (inp && document.activeElement !== inp) {
+      inp.value = Number.isInteger(p.stake) ? String(p.stake) : p.stake.toFixed(2);
+    }
     if (abChk) abChk.checked = p.autoPlay;
     if (acChk) acChk.checked = p.autoCashOn;
     if (acVal && document.activeElement !== acVal) acVal.value = p.autoCashAt.toFixed(2);
 
     if (p.state === 'queued') {
-      if (waitLbl) { waitLbl.hidden = false; waitLbl.textContent = 'WAITING FOR NEXT ROUND'; }
       actBtn.className = 'lj-act-btn cancel';
-      actBtn.innerHTML = `CANCEL<span>₹${p.queuedStake.toFixed(2)}</span>`;
+      actBtn.disabled = false;
+      actBtn.innerHTML = `CANCEL`;
     } else if (p.state === 'active' && phase === 'flying') {
-      if (waitLbl) waitLbl.hidden = true;
+      const liveWin = (p.activeStake * curMult).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       actBtn.className = 'lj-act-btn cashout';
-      actBtn.innerHTML = `CASH OUT<span>₹${(p.activeStake * curMult).toFixed(2)}</span>`;
+      actBtn.disabled = false;
+      actBtn.innerHTML = `<span>${liveWin} ₹</span>WITHDRAWAL`;
     } else if (p.state === 'active' && phase === 'waiting') {
-      if (waitLbl) { waitLbl.hidden = false; waitLbl.textContent = 'BET LOCKED IN'; }
-      actBtn.className = 'lj-act-btn cancel';
-      actBtn.innerHTML = `CANCEL<span>₹${p.activeStake.toFixed(2)}</span>`;
+      actBtn.className = 'lj-act-btn waiting';
+      actBtn.disabled = true;
+      actBtn.innerHTML = `WAITING`;
     } else {
-      if (waitLbl) waitLbl.hidden = true;
       actBtn.className = 'lj-act-btn bet';
-      actBtn.innerHTML = `BET<span>₹${p.stake.toFixed(2)}</span>`;
+      actBtn.disabled = false;
+      actBtn.innerHTML = `BET`;
     }
   }
 
@@ -364,7 +400,7 @@ TP.LuckyJetUI = (function () {
     TP.API.settleLuckyJetBet(p.betId, pay, null, mult);
     p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.cashedAt = mult; p.state = 'idle';
     TP.Sound.cashout();
-    TP.UI.toast(`Cashed out ${TP.Fmt.money(pay)} at ${mult.toFixed(2)}×!`, 'success');
+    showWinBanner(mult, pay);
     updateWalletEls();
     refreshPanelUI(p);
     renderFeed();
@@ -384,24 +420,24 @@ TP.LuckyJetUI = (function () {
     ctx.rotate(rot);
 
     if (heroImg && heroImg.complete && heroImg.naturalWidth > 0) {
-      const targetH = 82 * scale;
+      const targetH = 68 * scale;
       const aspect = heroImg.naturalWidth / heroImg.naturalHeight;
       const drawW = targetH * aspect;
       const drawH = targetH;
       // Pulsing thruster glow behind nozzle aligning right onto the curve endpoint
       const pulse = 0.85 + Math.sin(nowT * 38) * 0.18;
-      const glow = ctx.createRadialGradient(-drawW * 0.12, drawH * 0.08, 2, -drawW * 0.12, drawH * 0.08, 34 * scale * pulse);
+      const glow = ctx.createRadialGradient(-drawW * 0.12, drawH * 0.08, 2, -drawW * 0.12, drawH * 0.08, 28 * scale * pulse);
       glow.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
       glow.addColorStop(0.45, 'rgba(251, 146, 60, 0.42)');
       glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(-drawW * 0.12, drawH * 0.08, 34 * scale * pulse, 0, Math.PI * 2);
+      ctx.arc(-drawW * 0.12, drawH * 0.08, 28 * scale * pulse, 0, Math.PI * 2);
       ctx.fill();
 
       // Anchor flame/boots area cleanly onto (0, 0) curve tip
-      ctx.shadowColor = 'rgba(168, 85, 247, 0.5)';
-      ctx.shadowBlur = 12;
+      ctx.shadowColor = 'rgba(168, 85, 247, 0.45)';
+      ctx.shadowBlur = 10;
       ctx.drawImage(heroImg, -drawW * 0.24, -drawH * 0.74, drawW, drawH);
       ctx.restore();
       return;
@@ -507,22 +543,27 @@ TP.LuckyJetUI = (function () {
     ctx.beginPath(); ctx.arc(moonX - moonR * 0.25, moonY + moonR * 0.15, moonR * 0.22, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(moonX + moonR * 0.28, moonY - moonR * 0.18, moonR * 0.16, 0, Math.PI * 2); ctx.fill();
 
-    // Purple drifting clouds along bottom horizon
-    const drift = (nowT * (phase === 'flying' ? 32 : 8)) % (w + 180);
-    ctx.fillStyle = 'rgba(56, 33, 108, 0.56)';
-    for (let c = 0; c < 6; c++) {
-      const bx = ((c * (w / 4.2)) - drift + (w + 180) * 2) % (w + 180) - 90;
-      const by = h - 12 - (c % 2 === 0 ? 4 : 11);
-      const r1 = w >= 640 ? 38 : 26;
-      ctx.beginPath();
-      ctx.arc(bx, by, r1, Math.PI, 0);
-      ctx.arc(bx + r1 * 0.8, by - r1 * 0.28, r1 * 0.8, Math.PI, 0);
-      ctx.arc(bx + r1 * 1.6, by, r1 * 0.9, Math.PI, 0);
-      ctx.lineTo(bx + r1 * 2.5, h + 6);
-      ctx.lineTo(bx - r1, h + 6);
-      ctx.closePath();
-      ctx.fill();
+    // Soft layered misty purple clouds along bottom horizon
+    const drift = (nowT * (phase === 'flying' ? 28 : 7)) % (w + 220);
+    for (let layer = 0; layer < 2; layer++) {
+      ctx.fillStyle = layer === 0 ? 'rgba(64, 38, 128, 0.28)' : 'rgba(38, 22, 78, 0.52)';
+      const count = 7;
+      for (let c = 0; c < count; c++) {
+        const speed = layer === 0 ? 0.65 : 1.0;
+        const bx = (((c * ((w + 220) / count)) - drift * speed) + (w + 220) * 3) % (w + 220) - 110;
+        const rx = (w >= 640 ? 64 : 44) * (layer === 0 ? 1.15 : 0.92);
+        const ry = (w >= 640 ? 28 : 19) * (layer === 0 ? 1.15 : 0.9);
+        const by = h - (layer === 0 ? 16 : 6) - ((c % 3) * 5);
+        ctx.beginPath();
+        ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
+    const haze = ctx.createLinearGradient(0, h - 32, 0, h);
+    haze.addColorStop(0, 'rgba(20, 11, 48, 0)');
+    haze.addColorStop(1, 'rgba(13, 7, 33, 0.72)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, h - 32, w, 32);
 
     const ox = w >= 640 ? 28 : 16;
     const oy = h - (w >= 640 ? 18 : 12);
@@ -600,7 +641,10 @@ TP.LuckyJetUI = (function () {
     historyCache = snap.history;
     TP.API.setLuckyJetHistory(historyCache);
 
-    if (prevPhase === 'waiting' && phase === 'flying') TP.Sound.takeoff();
+    if (prevPhase === 'waiting' && phase === 'flying') {
+      TP.Sound.takeoff();
+      panels.forEach(refreshPanelUI);
+    }
 
     if (isNew) {
       lastHandledRoundId = roundId;
@@ -678,7 +722,7 @@ TP.LuckyJetUI = (function () {
           cashOutPanel(p);
         } else if (p.state === 'active') {
           const sp = mountedRoot.querySelector(`[data-lj-panel="${p.idx}"] .lj-act-btn span`);
-          if (sp) sp.textContent = `₹${(p.activeStake * curMult).toFixed(2)}`;
+          if (sp) sp.textContent = `${(p.activeStake * curMult).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₹`;
         }
       }
       if (multEl) { multEl.textContent = `x${curMult.toFixed(2)}`; multEl.className = 'lj-hud-mult flying'; }
@@ -701,12 +745,12 @@ TP.LuckyJetUI = (function () {
       <div class="lj-panel" data-lj-panel="${p.idx}">
         <div class="lj-auto-row">
           <label class="lj-chk-label">
-            <input type="checkbox" class="lj-chk lj-autobet-chk" ${p.autoPlay ? 'checked' : ''} aria-label="Toggle Autobet">
-            <span>Autobet</span>
+            <input type="checkbox" class="lj-chk lj-autobet-chk" ${p.autoPlay ? 'checked' : ''} aria-label="Toggle Auto bet">
+            <span>Auto bet</span>
           </label>
           <label class="lj-chk-label">
-            <input type="checkbox" class="lj-chk lj-autocash-chk" ${p.autoCashOn ? 'checked' : ''} aria-label="Toggle Autowithdrawal">
-            <span>Autowithdrawal</span>
+            <input type="checkbox" class="lj-chk lj-autocash-chk" ${p.autoCashOn ? 'checked' : ''} aria-label="Toggle Auto withdrawal">
+            <span>Auto withdrawal</span>
           </label>
           <span class="lj-target-wrap">x<input type="number" class="lj-target-inp" value="${p.autoCashAt.toFixed(2)}" min="1.10" max="1000" step="0.1" aria-label="Target multiplier"></span>
         </div>
@@ -714,16 +758,15 @@ TP.LuckyJetUI = (function () {
           <div class="lj-amt-box">
             <div class="lj-stepper">
               <button type="button" class="lj-step-btn" data-step="-1" aria-label="Decrease stake">−</button>
-              <input type="number" class="lj-amt-inp" value="${p.stake.toFixed(2)}" min="1" max="100000" step="1" inputmode="decimal" aria-label="Stake">
+              <input type="number" class="lj-amt-inp" value="${Number.isInteger(p.stake) ? p.stake : p.stake.toFixed(2)}" min="1" max="100000" step="1" inputmode="decimal" aria-label="Stake">
               <button type="button" class="lj-step-btn" data-step="1" aria-label="Increase stake">+</button>
             </div>
             <div class="lj-chips">
-              ${[100, 2500, 10000, 50000].map((v) => `<button type="button" class="lj-chip" data-chip="${v}">${v >= 1000 ? `${v / 1000}K` : v}</button>`).join('')}
+              ${[50, 100, 200, 500].map((v) => `<button type="button" class="lj-chip" data-add-chip="${v}">+${v}</button>`).join('')}
             </div>
           </div>
           <div class="lj-action-col">
-            <div class="lj-wait-lbl" hidden>WAITING FOR NEXT ROUND</div>
-            <button type="button" class="lj-act-btn bet">BET<span>₹${p.stake.toFixed(2)}</span></button>
+            <button type="button" class="lj-act-btn bet">BET</button>
           </div>
         </div>
       </div>
@@ -738,7 +781,7 @@ TP.LuckyJetUI = (function () {
         <div class="ledger-row"><span>Crash Formula</span><strong class="text-orange">P(m) = 0.97 / m</strong></div>
         <div class="ledger-row"><span>Instant Bust</span><strong>3% @ 1.00×</strong></div>
         <div class="ledger-row"><span>Auto Withdrawal</span><strong class="text-green">1.10× – 1000×</strong></div>
-        <p class="text-xs text-muted mt-2">Cash out before the jetpack hero flies off! Virtual demo coins only — non-redeemable.</p>
+        <p class="text-xs text-muted mt-2">Tap <strong>WITHDRAWAL</strong> before the jetpack hero flies off! Virtual demo coins only — non-redeemable.</p>
       `
     });
   }
@@ -757,6 +800,8 @@ TP.LuckyJetUI = (function () {
       `
     });
   }
+
+  const WALLET_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h11a1 1 0 1 1 0 2H6v12h13v-2h2v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6Zm11 4a2 2 0 0 1 2-2h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a2 2 0 0 1-2-2v-2Zm2 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>`;
 
   function render(root) {
     mountedRoot = root;
@@ -777,7 +822,7 @@ TP.LuckyJetUI = (function () {
             <button type="button" data-go="account">Account</button>
           </div>
           <div class="lj-meta-right">
-            <span class="tabular font-bold" data-bal>${TP.Fmt.money(TP.API.getUser().balance)}</span>
+            <button type="button" class="lj-bal-chip" data-go="account">${WALLET_SVG}<span data-bal>${TP.Fmt.money(TP.API.getUser().balance)}</span></button>
             <button type="button" class="lj-sound-btn" id="ljSoundBtn" aria-label="Toggle sound">${soundOn ? '🔊' : '🔇'}</button>
           </div>
         </div>
@@ -786,8 +831,8 @@ TP.LuckyJetUI = (function () {
           <div class="lj-main-col">
             <div class="lj-hist-wrap">
               <div class="lj-hist-bar">
-                <div class="lj-hist-pills" id="ljHistPills"></div>
-                <button type="button" class="lj-hist-toggle" id="ljHistToggle" aria-expanded="${drawerOpen}">🕒</button>
+                <div class="lj-hist-pills-mask"><div class="lj-hist-pills" id="ljHistPills"></div></div>
+                <button type="button" class="lj-hist-toggle" id="ljHistToggle" aria-expanded="${drawerOpen}" aria-label="Round history">🕒</button>
               </div>
               <div class="lj-hist-drawer" id="ljHistDrawer" hidden>
                 <div class="lj-drawer-head"><span>Lucky Jet History</span><button type="button" id="ljDrawerClose" style="color:#fff">×</button></div>
@@ -803,16 +848,12 @@ TP.LuckyJetUI = (function () {
             <section class="lj-stage">
               <canvas id="ljCanvas" width="760" height="440"></canvas>
               <div class="lj-center-hud">
-                <div id="ljWaitBox">
-                  <div class="lj-wait-row">
-                    <div class="lj-radar">${RADAR_SVG}</div>
-                    <div style="text-align:left">
-                      <div class="lj-hud-sub" style="margin:0">WAITING FOR THE NEXT ROUND</div>
-                      <div class="lj-wait-bar"><div class="lj-wait-fill" id="ljWaitFill" style="width:100%"></div></div>
-                    </div>
-                  </div>
+                <div id="ljWaitBox" class="lj-wait-col">
+                  <div class="lj-radar">${RADAR_SVG}</div>
+                  <div class="lj-wait-title">WAITING FOR THE NEXT<br>ROUND</div>
+                  <div class="lj-wait-bar"><div class="lj-wait-fill" id="ljWaitFill" style="width:100%"></div></div>
                 </div>
-                <div id="ljFlyBox" hidden>
+                <div id="ljFlyBox" class="lj-fly-hud" hidden>
                   <div class="lj-hud-mult flying" id="ljHudMult">x1.00</div>
                   <div class="lj-hud-sub" id="ljHudSub"></div>
                 </div>
@@ -866,18 +907,14 @@ TP.LuckyJetUI = (function () {
         TP.Sound.tap();
         refreshPanelUI(p);
       }));
-      card.querySelectorAll('[data-chip]').forEach((btn) => btn.addEventListener('click', () => {
-        p.stake = Number(btn.dataset.chip);
+      card.querySelectorAll('[data-add-chip]').forEach((btn) => btn.addEventListener('click', () => {
+        p.stake = Math.max(1, Math.min(100000, Math.round((p.stake + Number(btn.dataset.addChip)) * 100) / 100));
         TP.Sound.tap();
         refreshPanelUI(p);
       }));
       card.querySelector('.lj-amt-inp').addEventListener('input', (e) => {
         const v = Number(e.target.value);
         if (Number.isFinite(v) && v >= 1) p.stake = Math.min(100000, v);
-        if (p.state === 'idle') {
-          const sp = card.querySelector('.lj-act-btn span');
-          if (sp) sp.textContent = `₹${p.stake.toFixed(2)}`;
-        }
       });
       card.querySelector('.lj-autobet-chk').addEventListener('change', (e) => {
         p.autoPlay = e.target.checked;
@@ -893,10 +930,19 @@ TP.LuckyJetUI = (function () {
         const v = Number(e.target.value);
         if (Number.isFinite(v) && v >= 1.1) p.autoCashAt = Math.min(MAX_MULT, v);
       });
-      card.querySelector('.lj-act-btn').addEventListener('click', () => {
-        if (p.state === 'queued' || (p.state === 'active' && phase === 'waiting')) return cancelBetPanel(p);
-        if (p.state === 'active' && phase === 'flying') return cashOutPanel(p);
-        tryPlaceBet(p, phase === 'waiting');
+      card.querySelector('.lj-act-btn').addEventListener('click', (e) => {
+        if (TP.UI && TP.UI.haptic) TP.UI.haptic();
+        if (p.state === 'active' && phase === 'waiting') return;
+        const btn = e.currentTarget;
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          if (p.state === 'queued') return cancelBetPanel(p);
+          if (p.state === 'active' && phase === 'flying') return cashOutPanel(p);
+          tryPlaceBet(p, phase === 'waiting');
+        } finally {
+          setTimeout(() => { if (mountedRoot && document.body.contains(btn)) refreshPanelUI(p); }, 120);
+        }
       });
     });
 

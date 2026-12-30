@@ -609,6 +609,39 @@ TP.AviatorUI = (function () {
     if (feedTab === 'my') renderFeed();
   }
 
+  function showAvWinBanner(mult, amount) {
+    if (typeof document === 'undefined') return;
+    let stack = document.getElementById('avWinStack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'avWinStack';
+      stack.className = 'av-win-stack';
+      document.body.appendChild(stack);
+    }
+    while (stack.children.length >= 2) stack.firstElementChild.remove();
+    const el = document.createElement('div');
+    el.className = 'av-win-banner';
+    const amtFmt = Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    el.innerHTML = `
+      <div class="av-wb-left">
+        <small>You cashed out!</small>
+        <strong>${Number(mult).toFixed(2)}×</strong>
+      </div>
+      <div class="av-wb-pill">
+        <strong>${amtFmt} ₹</strong>
+        <small>Your winnings</small>
+      </div>
+    `;
+    stack.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('out');
+      setTimeout(() => {
+        el.remove();
+        if (stack && !stack.children.length) stack.remove();
+      }, 280);
+    }, 3200);
+  }
+
   async function cashOutPanel(p) {
     if (p.state !== 'active' || phase !== 'flying' || !p.betId) return;
     if (TP.API.isLive) {
@@ -616,7 +649,7 @@ TP.AviatorUI = (function () {
         const res = await TP.API.cashOutAviatorBetRemote(p.betId);
         p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.cashedAt = res.cashedAt; p.state = 'idle';
         TP.Sound.cashout();
-        TP.UI.toast(`Cashed out ${TP.Fmt.money(res.payout)} at ${Number(res.cashedAt).toFixed(2)}×!`, 'success');
+        showAvWinBanner(res.cashedAt, res.payout);
         updateWalletEls();
         refreshPanelUI(p);
         syncRemoteMyBets();
@@ -631,7 +664,7 @@ TP.AviatorUI = (function () {
     TP.API.settleAviatorBet(p.betId, payout, null, mult);
     p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.cashedAt = mult; p.state = 'idle';
     TP.Sound.cashout();
-    TP.UI.toast(`Cashed out ${TP.Fmt.money(payout)} at ${mult.toFixed(2)}×!`, 'success');
+    showAvWinBanner(mult, payout);
     updateWalletEls();
     refreshPanelUI(p);
     renderFeed();
@@ -740,21 +773,17 @@ TP.AviatorUI = (function () {
     ctx.beginPath(); ctx.arc(moonX - moonR * 0.22, moonY + moonR * 0.18, moonR * 0.2, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(moonX + moonR * 0.26, moonY - moonR * 0.16, moonR * 0.13, 0, Math.PI * 2); ctx.fill();
 
-    // Drifting low cloud layer along the horizon
-    const cloudSpeed = phase === 'flying' ? 28 : 8;
-    const cloudDrift = (nowT * cloudSpeed) % (w + 180);
-    ctx.fillStyle = phase === 'crashed' ? 'rgba(92, 26, 40, 0.32)' : 'rgba(28, 38, 64, 0.44)';
-    for (let c = 0; c < 6; c++) {
-      const baseX = ((c * (w / 4.2)) - cloudDrift + (w + 180) * 2) % (w + 180) - 90;
-      const baseY = oy - (c % 2 === 0 ? 4 : 10);
-      const r1 = w >= 640 ? 34 : 24;
+    // Drifting low misty cloud layer along the horizon
+    const cloudSpeed = phase === 'flying' ? 24 : 7;
+    const cloudDrift = (nowT * cloudSpeed) % (w + 220);
+    ctx.fillStyle = phase === 'crashed' ? 'rgba(92, 26, 40, 0.30)' : 'rgba(28, 38, 64, 0.42)';
+    for (let c = 0; c < 7; c++) {
+      const baseX = (((c * ((w + 220) / 7)) - cloudDrift) + (w + 220) * 3) % (w + 220) - 110;
+      const baseY = oy - 6 - ((c % 3) * 5);
+      const rx = w >= 640 ? 60 : 42;
+      const ry = w >= 640 ? 24 : 16;
       ctx.beginPath();
-      ctx.arc(baseX, baseY, r1, Math.PI, 0);
-      ctx.arc(baseX + r1 * 0.85, baseY - r1 * 0.25, r1 * 0.8, Math.PI, 0);
-      ctx.arc(baseX + r1 * 1.65, baseY, r1 * 0.9, Math.PI, 0);
-      ctx.lineTo(baseX + r1 * 2.55, oy + 4);
-      ctx.lineTo(baseX - r1, oy + 4);
-      ctx.closePath();
+      ctx.ellipse(baseX, baseY, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -923,7 +952,10 @@ TP.AviatorUI = (function () {
     historyCache = snap.history;
     TP.API.setAviatorHistory(historyCache);
 
-    if (prevPhase === 'waiting' && phase === 'flying') TP.Sound.takeoff();
+    if (prevPhase === 'waiting' && phase === 'flying') {
+      TP.Sound.takeoff();
+      panels.forEach(refreshPanelUI);
+    }
 
     if (isNewRound) {
       lastHandledRoundId = roundId;

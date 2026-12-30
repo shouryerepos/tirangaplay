@@ -3,38 +3,38 @@
    Fresh dark-navy palette with glass surfaces and vibrant game accents.
    ===================================================================== */
 :root {
-  --bg-page: #070d21;
-  --bg-shell: linear-gradient(180deg, #0b1433 0%, #101c46 42%, #0c1637 100%);
-  --bg-card: #152250;
-  --bg-card-2: #1c2c64;
+  --bg-page: #16224f;
+  --bg-shell: #16224f;
+  --bg-card: #1b2a5e;
+  --bg-card-2: #243466;
   --bg-deep: #0b1330;
-  --bg-nav: #0c1636;
+  --bg-nav: #101c44;
   --line: rgba(154, 174, 224, 0.16);
   --line-strong: rgba(154, 174, 224, 0.30);
 
-  --text: #eef3ff;
-  --muted: #93a3cf;
-  --nav-inactive: #8895bf;
+  --text: #eaf0ff;
+  --muted: #93a2cd;
+  --nav-inactive: #8b93b8;
 
-  --blue: #3b7bff;
-  --blue-bright: #5893ff;
+  --blue: #3d7bff;
+  --blue-bright: #4a7dff;
   --violet: #8b5cf6;
   --violet-deep: #6b38e6;
-  --green: #12c173;
+  --green: #12b76a;
   --green-deep: #0a9456;
-  --red: #f14a3f;
+  --red: #f04438;
   --red-deep: #c92d22;
-  --orange: #ff8c24;
-  --orange-deep: #e06106;
+  --orange: #ff8a1f;
+  --orange-deep: #e26700;
   --gold: #ffc54d;
 
-  --accent-grad: linear-gradient(135deg, #3b7bff 0%, #7c4dff 100%);
-  --header-h: 56px;
-  --nav-h: 64px;
+  --accent-grad: linear-gradient(135deg, #3d7bff 0%, #7b4dff 100%);
+  --header-h: 52px;
+  --nav-h: 68px;
   --shell-w: 410px;
 
-  --radius: 14px;
-  --radius-sm: 10px;
+  --radius: 12px;
+  --radius-sm: 8px;
   --radius-pill: 999px;
   --shadow-sm: 0 4px 14px rgba(3, 8, 26, 0.35);
   --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.58);
@@ -56,11 +56,22 @@ html, body {
 body {
   display: flex;
   justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 button, input, select {
   font-family: inherit;
   color: inherit;
+}
+
+a, button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid #3d7bff;
+  outline-offset: 2px;
 }
 
 button {
@@ -81,6 +92,14 @@ a {
 }
 
 img { max-width: 100%; display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 .tabular { font-variant-numeric: tabular-nums; }
 .text-muted { color: var(--muted); }
