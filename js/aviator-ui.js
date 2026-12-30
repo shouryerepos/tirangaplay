@@ -22,6 +22,53 @@ TP.AviatorUI = (function () {
   let mountedRoot = null;
   let raf = null;
   let stopStream = null;
+  let splashTimer = null;
+
+  // Crisp 3/4 line-art vintage prop plane matching reference loading screen
+  const SPLASH_PLANE_SVG = `<svg class="av-splash-plane" viewBox="0 0 260 155" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g stroke="#f04a6c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Tail fin & horizontal stabilizer -->
+      <path d="M72 64 L54 44 C51 40 57 36 62 41 L88 58" fill="#18121a"/>
+      <path d="M68 68 L48 72 C44 73 45 78 51 78 L80 74" fill="#18121a"/>
+      <!-- Far top wing stretching up-right -->
+      <path d="M138 56 L186 22 C194 16 208 19 204 26 L160 66" fill="#24111a"/>
+      <path d="M150 56 L195 25" stroke-width="1.6" opacity="0.65"/>
+      <!-- Main fuselage body -->
+      <path d="M62 63 C78 52 128 48 164 56 C181 60 190 73 185 88 C181 100 165 104 146 101 C116 96 76 81 61 70 Z" fill="#141117"/>
+      <!-- Inner fuselage highlight swoosh -->
+      <path d="M75 68 C100 76 124 85 152 89" stroke-width="1.8" opacity="0.7"/>
+      <!-- Open domed cockpit canopy -->
+      <path d="M106 54 C112 36 138 33 145 52" fill="#231620"/>
+      <path d="M114 52 C118 41 134 39 138 51" stroke-width="1.7" opacity="0.75"/>
+      <path d="M126 38 L124 52" stroke-width="1.7" opacity="0.75"/>
+      <!-- Near swept wing stretching down-left -->
+      <path d="M126 78 L58 118 C47 125 36 118 44 109 L102 68" fill="#24111a"/>
+      <path d="M51 114 L112 75" stroke-width="1.8" opacity="0.68"/>
+      <!-- Landing gear struts & dual wheels -->
+      <path d="M138 96 L128 118 M150 98 L138 122 M126 114 L145 108" stroke-width="2.4"/>
+      <ellipse cx="129" cy="126" rx="10" ry="13" transform="rotate(-12 129 126)" fill="#120f15"/>
+      <ellipse cx="129" cy="126" rx="4.5" ry="6" transform="rotate(-12 129 126)" stroke-width="2"/>
+      <path d="M158 98 L160 112" stroke-width="2.2"/>
+      <ellipse cx="163" cy="116" rx="7.5" ry="9.5" transform="rotate(-10 163 116)" fill="#120f15"/>
+      <ellipse cx="163" cy="116" rx="3" ry="4" transform="rotate(-10 163 116)" stroke-width="1.8"/>
+      <!-- Round radial engine cowling ring -->
+      <ellipse cx="171" cy="79" rx="16" ry="20" transform="rotate(-10 171 79)" fill="#1f1118"/>
+      <ellipse cx="174" cy="79" rx="10" ry="13" transform="rotate(-10 174 79)" stroke-width="2"/>
+      <!-- Horizontal twin-blade propeller + spinner -->
+      <ellipse cx="151" cy="83" rx="22" ry="4.6" transform="rotate(-10 151 83)" fill="#29121c"/>
+      <ellipse cx="198" cy="74" rx="21" ry="4.6" transform="rotate(-10 198 74)" fill="#29121c"/>
+      <circle cx="175" cy="79" r="5" fill="#f04a6c"/>
+    </g>
+  </svg>`;
+
+  const SPLASH_SPINNER_SVG = `<svg class="av-splash-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <g stroke="#86efac" stroke-width="2.4" stroke-linecap="round">
+      <line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22" opacity="0.3"/>
+      <line x1="2" y1="12" x2="6" y2="12" opacity="0.5"/><line x1="18" y1="12" x2="22" y2="12" opacity="0.8"/>
+      <line x1="4.9" y1="4.9" x2="7.7" y2="7.7" opacity="0.9"/><line x1="16.3" y1="16.3" x2="19.1" y2="19.1" opacity="0.4"/>
+      <line x1="19.1" y1="4.9" x2="16.3" y2="7.7" opacity="0.7"/><line x1="7.7" y1="16.3" x2="4.9" y2="19.1" opacity="0.25"/>
+    </g>
+  </svg>`;
 
   let phase = 'waiting'; // 'waiting' | 'flying' | 'crashed'
   let phaseStartMs = 0;
@@ -592,223 +639,219 @@ TP.AviatorUI = (function () {
     renderFeed();
   }
 
-  // ---------- Canvas Renderer (Reference Red Monoplane + Cyan Sunburst) ----------
+  // ---------- Canvas Renderer (Responsive DPR + Reference Red Monoplane) ----------
   function drawStage(canvas, m, flyAwayProg) {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(280, Math.round(rect.width || 380));
+    const h = Math.max(170, Math.round(rect.height || 196));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
     const ctx = canvas.getContext('2d');
-    const w = canvas.width;
-    const h = canvas.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
     // Base dark canvas
     ctx.fillStyle = '#06080d';
     ctx.fillRect(0, 0, w, h);
 
-    // Atmospheric radial glow centered behind multiplier (cyan-blue <2x, violet 2-10x, magenta >=10x)
+    // Atmospheric radial glow behind multiplier (bright cyan-blue <2x, violet 2-10x, magenta >=10x)
     const cx = w * 0.56;
-    const cy = h * 0.48;
-    const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, w * 0.58);
+    const cy = h * 0.46;
+    const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w, h) * 0.62);
     if (phase === 'crashed') {
-      glow.addColorStop(0, 'rgba(180, 26, 48, 0.48)');
-      glow.addColorStop(0.55, 'rgba(92, 14, 28, 0.22)');
+      glow.addColorStop(0, 'rgba(186, 28, 52, 0.52)');
+      glow.addColorStop(0.5, 'rgba(92, 14, 28, 0.24)');
       glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
     } else if (m >= 10 && phase === 'flying') {
-      glow.addColorStop(0, 'rgba(192, 38, 128, 0.55)');
-      glow.addColorStop(0.55, 'rgba(88, 22, 92, 0.25)');
+      glow.addColorStop(0, 'rgba(202, 42, 138, 0.56)');
+      glow.addColorStop(0.5, 'rgba(88, 22, 92, 0.24)');
       glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
     } else if (m >= 2 && phase === 'flying') {
-      glow.addColorStop(0, 'rgba(124, 58, 237, 0.52)');
-      glow.addColorStop(0.55, 'rgba(56, 30, 118, 0.24)');
+      glow.addColorStop(0, 'rgba(124, 62, 238, 0.54)');
+      glow.addColorStop(0.5, 'rgba(56, 30, 118, 0.24)');
       glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
     } else {
-      glow.addColorStop(0, 'rgba(56, 168, 212, 0.58)');
-      glow.addColorStop(0.45, 'rgba(20, 96, 134, 0.34)');
+      glow.addColorStop(0, 'rgba(72, 198, 238, 0.64)');
+      glow.addColorStop(0.45, 'rgba(22, 112, 152, 0.36)');
       glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
     }
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
 
-    const ox = 22;
-    const oy = h - 22;
+    const ox = w >= 640 ? 34 : 22;
+    const oy = h - (w >= 640 ? 30 : 22);
 
     // Rotating sunburst beams anchored bottom-left
     ctx.save();
     ctx.translate(ox, oy);
     ctx.rotate(sunAngle);
-    const rayCount = 22;
+    const rayCount = 24;
+    const rayR = Math.hypot(w, h) * 1.15;
     for (let i = 0; i < rayCount; i++) {
       const a0 = (i / rayCount) * Math.PI * 2;
-      const a1 = a0 + (Math.PI / rayCount) * 0.92;
+      const a1 = a0 + (Math.PI / rayCount) * 0.9;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, w * 1.45, a0, a1);
+      ctx.arc(0, 0, rayR, a0, a1);
       ctx.closePath();
-      ctx.fillStyle = phase === 'flying' ? 'rgba(255, 255, 255, 0.055)' : 'rgba(255, 255, 255, 0.036)';
+      ctx.fillStyle = phase === 'flying' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.04)';
       ctx.fill();
     }
     ctx.restore();
 
     // Axis ticks (cyan left, warm cream bottom)
-    for (let i = 1; i <= 7; i++) {
-      const off = phase === 'flying' ? ((performance.now() * 0.035) % 24) : 0;
+    const yTicks = w >= 640 ? 9 : 7;
+    const xTicks = w >= 640 ? 11 : 7;
+    const ySpan = oy - 12;
+    const yStep = ySpan / yTicks;
+    const yOff = phase === 'flying' ? ((performance.now() * 0.035) % yStep) : 0;
+    for (let i = 0; i < yTicks; i++) {
+      const yy = oy - ((i * yStep + yOff) % ySpan) - 4;
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.arc(8, (oy - i * 24 + off + 168) % (oy - 8) + 8, 1.9, 0, Math.PI * 2);
+      ctx.arc(ox * 0.42, yy, w >= 640 ? 2.2 : 1.9, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let i = 1; i <= 7; i++) {
-      const off = phase === 'flying' ? ((performance.now() * 0.05) % 44) : 0;
+    const xSpan = w - ox - 16;
+    const xStep = xSpan / xTicks;
+    const xOff = phase === 'flying' ? ((performance.now() * 0.05) % xStep) : 0;
+    for (let i = 0; i < xTicks; i++) {
+      const xx = ox + ((i * xStep - xOff + xSpan) % xSpan) + 6;
       ctx.fillStyle = '#fef3c7';
       ctx.beginPath();
-      ctx.arc(ox + ((i * 46 - off + 322) % (w - ox - 10)), h - 9, 1.9, 0, Math.PI * 2);
+      ctx.arc(xx, h - (w >= 640 ? 12 : 9), w >= 640 ? 2.2 : 1.9, 0, Math.PI * 2);
       ctx.fill();
     }
 
+    const pScale = w >= 900 ? 1.5 : w >= 640 ? 1.32 : 1.1;
+
     if (phase === 'waiting') {
-      drawPlane(ctx, ox + 28, oy - 12, -0.06);
+      drawPlane(ctx, ox + 30 * pScale, oy - 10 * pScale, -0.04, pScale);
       return;
     }
 
     const prog = Math.min(1, Math.log(Math.max(1, m)) / Math.log(8));
-    const endX = ox + 16 + prog * (w - ox - 86);
-    const endY = oy - 6 - Math.pow(prog, 1.32) * (h - 68);
+    const endX = ox + 20 + prog * (w - ox - (w >= 640 ? 140 : 88));
+    const endY = oy - 6 - Math.pow(prog, 1.3) * (h - (w >= 640 ? 110 : 68));
     const cpX = ox + (endX - ox) * 0.56;
     const cpY = oy - 2;
 
     if (phase === 'flying') {
+      // Vibrant crimson area fill underneath curve
       ctx.beginPath();
       ctx.moveTo(ox, oy);
       ctx.quadraticCurveTo(cpX, cpY, endX, endY);
       ctx.lineTo(endX, oy);
       ctx.closePath();
       const fill = ctx.createLinearGradient(0, endY, 0, oy);
-      fill.addColorStop(0, 'rgba(235, 38, 62, 0.62)');
-      fill.addColorStop(1, 'rgba(210, 28, 48, 0.36)');
+      fill.addColorStop(0, 'rgba(235, 38, 62, 0.68)');
+      fill.addColorStop(1, 'rgba(195, 24, 46, 0.44)');
       ctx.fillStyle = fill;
       ctx.fill();
 
+      // Bright red curve stroke leading right under the plane skid
       ctx.beginPath();
       ctx.moveTo(ox, oy);
       ctx.quadraticCurveTo(cpX, cpY, endX, endY);
-      ctx.strokeStyle = '#ff2a48';
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#ff2947';
+      ctx.lineWidth = w >= 640 ? 3.8 : 3.2;
       ctx.lineCap = 'round';
       ctx.stroke();
 
-      const wobble = Math.sin(performance.now() * 0.008) * 2.5;
-      drawPlane(ctx, endX + 8, endY - 5 + wobble, -0.14 - prog * 0.22);
+      const wobble = Math.sin(performance.now() * 0.008) * (w >= 640 ? 3.2 : 2.2);
+      drawPlane(ctx, endX + 10 * pScale, endY - 7 * pScale + wobble, -0.14 - prog * 0.18, pScale);
     } else if (phase === 'crashed') {
-      const fx = endX + 8 + flyAwayProg * 195;
-      const fy = endY - 5 - flyAwayProg * 95;
-      if (flyAwayProg < 1.15) drawPlane(ctx, fx, fy, -0.34);
+      const fx = endX + 10 * pScale + flyAwayProg * (w * 0.55);
+      const fy = endY - 7 * pScale - flyAwayProg * (h * 0.45);
+      if (flyAwayProg < 1.15) drawPlane(ctx, fx, fy, -0.34, pScale);
     }
   }
 
-  function drawPlane(ctx, x, y, rot) {
+  // Hollow-styled coral-red side-profile monoplane matching reference screenshot
+  function drawPlane(ctx, x, y, rot, scale) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
-    ctx.scale(1.12, 1.12);
+    ctx.scale(scale || 1.1, scale || 1.1);
 
-    // Soft crimson glow matching reference neon-coral monoplane
     ctx.shadowColor = '#ff2d55';
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 11;
 
-    // 1. Sleek fuselage + swept upturned tail fin (filled crimson body)
-    ctx.fillStyle = '#e52546';
-    ctx.strokeStyle = '#ff7d95';
-    ctx.lineWidth = 1.35;
+    // 1. Horizontal bottom skid rail that sits cleanly on top of the red curve
+    ctx.strokeStyle = '#ff5474';
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-27, 6.2);
+    ctx.lineTo(18, 5.2);
+    ctx.stroke();
+
+    // 2. Main stylized hollow-outlined crimson-coral body + swept tail fin
+    ctx.fillStyle = 'rgba(232, 42, 74, 0.28)';
+    ctx.strokeStyle = '#f84c6c';
+    ctx.lineWidth = 2.2;
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(-25, 2);
-    ctx.quadraticCurveTo(-28, -9, -22, -10);   // curved tail tip
-    ctx.quadraticCurveTo(-18, -10, -16, -2);   // inner tail scoop
-    ctx.quadraticCurveTo(-10, -3, -3, -3);     // rear spine
-    ctx.quadraticCurveTo(2, -9, 9, -6);        // cockpit canopy hump
-    ctx.lineTo(18, -5);                        // forward cowling
-    ctx.quadraticCurveTo(25, -4, 24, 1);       // rounded nose
-    ctx.quadraticCurveTo(24, 5, 16, 6);        // lower nose
-    ctx.quadraticCurveTo(2, 7, -19, 6);        // belly keel
-    ctx.quadraticCurveTo(-24, 5, -25, 2);
+    ctx.moveTo(-26, 2.2);
+    ctx.quadraticCurveTo(-29, -8.5, -22, -9.2); // upturned tail tip
+    ctx.quadraticCurveTo(-18, -9.2, -16, -2);  // inner tail curve
+    ctx.quadraticCurveTo(-9, -2.5, -2, -2);    // rear spine
+    ctx.quadraticCurveTo(3, -8.8, 10, -6.4);   // cockpit hump
+    ctx.quadraticCurveTo(16, -5.2, 20, -4.5);  // forward hood
+    ctx.quadraticCurveTo(25, -3.5, 24.5, 1.5); // rounded nose
+    ctx.quadraticCurveTo(24, 5.4, 15.5, 5.8);  // chin
+    ctx.lineTo(-19.5, 5.8);                    // belly
+    ctx.quadraticCurveTo(-25, 5.5, -26, 2.2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // 2. Classic hollow-style cutout highlight inside fuselage (airy logo look)
+    // 3. Diagonal solid coral swept wing wedge
     ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(255, 145, 168, 0.28)';
+    ctx.fillStyle = '#f63e60';
     ctx.beginPath();
-    ctx.moveTo(-19, 2);
-    ctx.quadraticCurveTo(-8, 0, 12, -1);
-    ctx.quadraticCurveTo(18, 0, 18, 2.5);
-    ctx.quadraticCurveTo(2, 4, -18, 4);
+    ctx.moveTo(-11, -1.5);
+    ctx.quadraticCurveTo(-4, -9.5, 4.5, -6.2);
+    ctx.lineTo(12, 0.8);
+    ctx.quadraticCurveTo(-1, 3.6, -11, -1.5);
     ctx.closePath();
     ctx.fill();
 
-    // 3. Swept main wing with coral edge highlight
-    ctx.fillStyle = '#f13456';
-    ctx.strokeStyle = '#ff9cb0';
-    ctx.lineWidth = 1.1;
+    // 4. Tail cutout stroke & ribbon stripe
+    ctx.strokeStyle = '#ff98ad';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(-10, -1);
-    ctx.quadraticCurveTo(-3, -7, 6, -5);
-    ctx.lineTo(2, 1.5);
-    ctx.quadraticCurveTo(-6, 3, -10, -1);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(-23.5, -5.5);
+    ctx.lineTo(-16.5, 2.5);
     ctx.stroke();
 
-    // 4. Tail fin stylized emblem stripe (X / ribbon detail)
-    ctx.strokeStyle = '#ffb3c2';
-    ctx.lineWidth = 1.15;
+    // 5. Cockpit rounded window glint
+    ctx.fillStyle = 'rgba(255, 185, 198, 0.55)';
     ctx.beginPath();
-    ctx.moveTo(-22, -6);
-    ctx.quadraticCurveTo(-18, -1, -12, 1);
-    ctx.stroke();
-
-    // 5. Nose cowling ring & cockpit visor glint
-    ctx.strokeStyle = '#ffd6de';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(8, -4.5, 2.2, Math.PI, Math.PI * 1.9);
-    ctx.stroke();
-
-    // 6. Tucked undercarriage landing gear strut + wheel
-    ctx.strokeStyle = '#ff7d95';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(8, 5.5);
-    ctx.lineTo(9, 8.8);
-    ctx.stroke();
-    ctx.fillStyle = '#ff6b86';
-    ctx.beginPath();
-    ctx.ellipse(9, 9.2, 2.4, 1.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(9.5, -4, 4.2, 1.8, -0.1, 0, Math.PI * 2);
     ctx.fill();
 
-    // 7. Rear horizontal tail bar
-    ctx.strokeStyle = '#ff9cb0';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-26, 4.5);
-    ctx.lineTo(-16, 4.8);
-    ctx.stroke();
-
-    // 8. Spinning translucent propeller blades + hub at nose
+    // 6. Dual-blade vertical spinning propeller + nose spinner
     const t = performance.now() * 0.055;
-    const h1 = 6 + Math.abs(Math.sin(t)) * 10;
-    const h2 = 5 + Math.abs(Math.cos(t)) * 9;
-    ctx.strokeStyle = 'rgba(255, 214, 224, 0.92)';
-    ctx.lineWidth = 2.0;
+    const h1 = 6.5 + Math.abs(Math.sin(t)) * 10.5;
+    const h2 = 5.5 + Math.abs(Math.cos(t)) * 9.5;
+    ctx.fillStyle = 'rgba(255, 92, 122, 0.72)';
     ctx.beginPath();
-    ctx.ellipse(25.2, 0.5, 1.6, h1, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 130, 158, 0.65)';
-    ctx.lineWidth = 1.3;
+    ctx.ellipse(26.2, -0.2, 2.2, h1, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 196, 208, 0.52)';
     ctx.beginPath();
-    ctx.ellipse(25.2, 0.5, 2.2, h2, 0.28, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#ffe6ec';
+    ctx.ellipse(26.2, -0.2, 1.4, h2, 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffcfd8';
     ctx.beginPath();
-    ctx.arc(25, 0.5, 1.8, 0, Math.PI * 2);
+    ctx.arc(25.2, 0, 2.1, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -1004,11 +1047,46 @@ TP.AviatorUI = (function () {
     });
   }
 
+  function runSplashLoader(root) {
+    if (splashTimer) { clearInterval(splashTimer); splashTimer = null; }
+    const splash = root.querySelector('#avSplash');
+    const fill = root.querySelector('#avSplashFill');
+    const pctEl = root.querySelector('#avSplashPct');
+    if (!splash || !fill || !pctEl) return;
+    let pct = 0;
+    splashTimer = setInterval(() => {
+      if (!mountedRoot) { clearInterval(splashTimer); splashTimer = null; return; }
+      pct = Math.min(100, pct + (pct < 70 ? 9 : pct < 92 ? 6 : 4));
+      fill.style.width = `${pct}%`;
+      pctEl.textContent = `${pct}%`;
+      if (pct >= 100) {
+        clearInterval(splashTimer);
+        splashTimer = null;
+        setTimeout(() => {
+          if (splash) splash.classList.add('done');
+          setTimeout(() => { if (splash && splash.parentNode) splash.remove(); }, 420);
+        }, 160);
+      }
+    }, 55);
+  }
+
   function render(root) {
     mountedRoot = root;
     const soundOn = TP.API.getSound();
 
     root.innerHTML = `
+      <div class="av-splash" id="avSplash" aria-label="Loading Aviator">
+        ${SPLASH_PLANE_SVG}
+        ${SPLASH_SPINNER_SVG}
+        <div class="av-splash-title">Aviator</div>
+        <div class="av-splash-bar-row">
+          <div class="av-splash-track"><div class="av-splash-fill" id="avSplashFill"></div></div>
+          <span class="av-splash-pct" id="avSplashPct">0%</span>
+        </div>
+        <div class="av-splash-sub"><strong>Aviator</strong> is a 100% provably fair game.</div>
+        <div class="av-splash-note">Virtual demo coins · Synchronized continuous rounds</div>
+      </div>
+
       <div class="screen av-screen">
         ${TP.UI.topBar({ title: 'Aviator', back: 'home', rightBadge: true })}
 
@@ -1017,55 +1095,70 @@ TP.AviatorUI = (function () {
             Aviator
             <button type="button" class="av-help-btn" id="avHelpBtn" aria-label="How to play Aviator">?</button>
           </div>
+          <div class="av-desk-links" aria-label="Quick links">
+            <button type="button" data-go="home">Home</button>
+            <button type="button" data-go="wingo/30">Win Go</button>
+            <button type="button" data-go="activity">Activity</button>
+            <button type="button" data-go="account">Account</button>
+          </div>
           <div class="av-meta-right">
             <span class="tabular font-bold text-green" data-bal>${TP.Fmt.money(TP.API.getUser().balance)}</span>
             <button type="button" class="av-sound-btn" id="avSoundBtn" aria-label="Toggle sound">${soundOn ? '🔊' : '🔇'}</button>
           </div>
         </div>
 
-        <div class="av-hist-wrap">
-          <div class="av-hist-bar">
-            <div class="av-hist-pills" id="avHistPills"></div>
-            <button type="button" class="av-hist-toggle" id="avHistToggle" aria-expanded="${drawerOpen}">🕒 ▾</button>
+        <div class="av-layout">
+          <div class="av-main-col">
+            <div class="av-hist-wrap">
+              <div class="av-hist-bar">
+                <div class="av-hist-pills" id="avHistPills"></div>
+                <button type="button" class="av-hist-toggle" id="avHistToggle" aria-expanded="${drawerOpen}">🕒 ▾</button>
+              </div>
+              <div class="av-hist-drawer" id="avHistDrawer" hidden>
+                <div class="av-drawer-head"><span>Round History</span><button type="button" id="avDrawerClose" aria-label="Close history" style="color:#fff">×</button></div>
+                <div class="av-drawer-grid" id="avDrawerGrid"></div>
+              </div>
+            </div>
+
+            <div class="av-round-meta">
+              <span><span id="avRoundId">Round ID: —</span> · <button type="button" class="av-fair-chip" id="avFairBtn">🛡 Fair</button></span>
+              <span id="avSyncLbl">${TP.API.isLive ? 'Connecting…' : 'Clock Demo'}</span>
+            </div>
+
+            <section class="av-stage">
+              <canvas id="avCanvas" width="760" height="392"></canvas>
+              <div class="av-center-hud">
+                <div class="av-hud-sub" id="avHudSub">WAITING FOR NEXT ROUND</div>
+                <div class="av-hud-mult" id="avHudMult">5.0s</div>
+                <div class="av-wait-bar" id="avWaitWrap"><div class="av-wait-fill" id="avWaitFill" style="width:100%"></div></div>
+              </div>
+            </section>
+
+            <div class="av-panels-grid">
+              ${panels.map(panelHTML).join('')}
+            </div>
           </div>
-          <div class="av-hist-drawer" id="avHistDrawer" hidden>
-            <div class="av-drawer-head"><span>Round History</span><button type="button" id="avDrawerClose" aria-label="Close history" style="color:#fff">×</button></div>
-            <div class="av-drawer-grid" id="avDrawerGrid"></div>
-          </div>
-        </div>
 
-        <div class="av-round-meta">
-          <span><span id="avRoundId">Round ID: —</span> · <button type="button" class="av-fair-chip" id="avFairBtn">🛡 Fair</button></span>
-          <span id="avSyncLbl">${TP.API.isLive ? 'Connecting…' : 'Clock Demo'}</span>
-        </div>
+          <aside class="av-feed-col">
+            <div class="av-feed-tabs" role="tablist">
+              <button type="button" role="tab" class="av-ftab ${feedTab === 'all' ? 'active' : ''}" data-ftab="all">All Bets</button>
+              <button type="button" role="tab" class="av-ftab ${feedTab === 'my' ? 'active' : ''}" data-ftab="my">My Bets</button>
+              <button type="button" role="tab" class="av-ftab ${feedTab === 'top' ? 'active' : ''}" data-ftab="top">Top</button>
+            </div>
 
-        <section class="av-stage">
-          <canvas id="avCanvas" width="380" height="196"></canvas>
-          <div class="av-center-hud">
-            <div class="av-hud-sub" id="avHudSub">WAITING FOR NEXT ROUND</div>
-            <div class="av-hud-mult" id="avHudMult">5.0s</div>
-            <div class="av-wait-bar" id="avWaitWrap"><div class="av-wait-fill" id="avWaitFill" style="width:100%"></div></div>
-          </div>
-        </section>
+            <div class="av-feed-box" id="avFeedBox"></div>
 
-        ${panels.map(panelHTML).join('')}
-
-        <div class="av-feed-tabs" role="tablist">
-          <button type="button" role="tab" class="av-ftab ${feedTab === 'all' ? 'active' : ''}" data-ftab="all">All Bets</button>
-          <button type="button" role="tab" class="av-ftab ${feedTab === 'my' ? 'active' : ''}" data-ftab="my">My Bets</button>
-          <button type="button" role="tab" class="av-ftab ${feedTab === 'top' ? 'active' : ''}" data-ftab="top">Top</button>
-        </div>
-
-        <div class="av-feed-box" id="avFeedBox"></div>
-
-        <div class="av-fair-foot">
-          <span>This game is <strong class="text-green">Provably Fair</strong></span>
-          <span>${TP.API.isLive ? 'Backend Synced' : 'Demo · Clock Sync'}</span>
+            <div class="av-fair-foot">
+              <span>This game is <strong class="text-green">Provably Fair</strong></span>
+              <span>${TP.API.isLive ? 'Backend Synced' : 'Demo · Clock Sync'}</span>
+            </div>
+          </aside>
         </div>
       </div>
     `;
 
     TP.UI.bindTopBar(root);
+    runSplashLoader(root);
     root.querySelector('#avHelpBtn').addEventListener('click', openRules);
     root.querySelector('#avFairBtn').addEventListener('click', openFairModal);
     root.querySelector('#avSoundBtn').addEventListener('click', (e) => {
@@ -1180,6 +1273,9 @@ TP.AviatorUI = (function () {
 
   function unmount() {
     mountedRoot = null;
+    if (splashTimer) { clearInterval(splashTimer); splashTimer = null; }
+    const oldSplash = document.getElementById('avSplash');
+    if (oldSplash) oldSplash.remove();
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     if (stopStream) { stopStream(); stopStream = null; }
     // In LIVE mode, keep server bets untouched (server settles auto-cashout & crash cleanly).

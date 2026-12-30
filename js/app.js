@@ -374,6 +374,11 @@ TP.App = (function () {
     if (TP.AviatorUI) TP.AviatorUI.unmount();
 
     nav.hidden = isAuth;
+    const isAviator = route === 'aviator';
+    const shell = document.getElementById('appShell');
+    if (shell) shell.classList.toggle('wide-aviator', isAviator);
+    document.body.classList.toggle('route-aviator', isAviator);
+
     const navKey = route.startsWith('wingo') || route === 'aviator'
       ? 'wingo'
       : route.startsWith('activity')

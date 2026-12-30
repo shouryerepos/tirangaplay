@@ -382,7 +382,8 @@
 
 /* Bottom Feed Tabs: All Bets / My Bets / Top */
 .av-feed-tabs {
-  margin: 12px auto 8px;
+  width: 100%;
+  margin: 12px 0 8px;
   padding: 2px;
   border-radius: 999px;
   background: #101420;
@@ -544,3 +545,185 @@
 .home-gcard-title { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 900; }
 .home-gcard-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .home-gcard-modes .wm-pill { padding: 5px 5px; font-size: 9.5px; }
+
+/* Aviator Splash Loading Overlay (matches reference vintage plane loader) */
+.av-splash {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  z-index: 120;
+  background: radial-gradient(circle at 50% 42%, #1d232d 0%, #0e1218 55%, #07090d 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 22px;
+  text-align: center;
+  transition: opacity 0.36s ease, visibility 0.36s ease;
+}
+.av-splash.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.av-splash-plane {
+  width: min(260px, 68vw);
+  height: auto;
+  filter: drop-shadow(0 0 22px rgba(241, 58, 94, 0.42));
+  animation: avSplashBob 1.8s ease-in-out infinite;
+}
+@keyframes avSplashBob {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50% { transform: translateY(-6px) rotate(1deg); }
+}
+.av-splash-spinner {
+  width: 16px;
+  height: 16px;
+  margin-top: 6px;
+  margin-bottom: -4px;
+  animation: avSpin 0.9s linear infinite;
+}
+@keyframes avSpin {
+  to { transform: rotate(360deg); }
+}
+.av-splash-title {
+  font-size: clamp(44px, 7vw, 62px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: #ee486a;
+  margin: 2px 0 10px;
+  text-shadow: 0 4px 22px rgba(238, 72, 106, 0.28);
+}
+.av-splash-bar-row {
+  width: 100%;
+  max-width: min(360px, 82vw);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.av-splash-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.av-splash-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e1264b, #ff5f82);
+  box-shadow: 0 0 10px rgba(255, 95, 130, 0.55);
+  transition: width 0.08s linear;
+}
+.av-splash-pct {
+  width: 38px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 800;
+  color: #f0607e;
+  font-variant-numeric: tabular-nums;
+}
+.av-splash-sub {
+  margin-top: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #eef3ff;
+}
+.av-splash-sub strong {
+  color: #ee486a;
+  font-style: italic;
+  font-weight: 900;
+}
+.av-splash-note {
+  margin-top: 6px;
+  font-size: 11px;
+  color: rgba(203, 213, 225, 0.65);
+}
+
+/* Responsive Aviator Cockpit Layout */
+.av-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.av-main-col { order: 1; min-width: 0; }
+.av-feed-col { order: 2; min-width: 0; }
+.av-panels-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+  margin-top: 9px;
+}
+.av-panels-grid .av-panel { margin-top: 0; }
+.av-feed-scroll { display: flex; flex-direction: column; }
+
+.av-desk-links {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+.av-desk-links button {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-weight: 700;
+  color: #dbe6ff;
+}
+.av-desk-links button:hover { background: rgba(59, 123, 255, 0.25); }
+
+/* Tablet (640px – 959px): wider stage + side-by-side dual bet panels */
+@media (min-width: 640px) {
+  .av-stage { height: 270px; }
+  .av-hud-mult { font-size: 56px; }
+  .av-panels-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .av-drawer-grid { grid-template-columns: repeat(9, 1fr); }
+}
+
+/* Laptop & Desktop (960px+): full widescreen 2-column cockpit (sidebar bets + wide stage) */
+@media (min-width: 960px) {
+  .av-screen { padding-bottom: 18px; }
+  .av-desk-links { display: inline-flex; }
+  .av-layout {
+    display: grid;
+    grid-template-columns: 310px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .av-feed-col {
+    order: 1;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 118px);
+    position: sticky;
+    top: 68px;
+  }
+  .av-feed-tabs { margin-top: 0; }
+  .av-feed-box {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 360px;
+    max-height: calc(100dvh - 210px);
+  }
+  .av-main-col { order: 2; }
+  .av-stage { height: clamp(320px, 50dvh, 440px); border-radius: 16px; }
+  .av-hud-mult { font-size: 66px; }
+  .av-hud-sub { font-size: 16px; }
+  .av-panels-grid { grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .av-panel { padding: 14px 16px; }
+  .av-act-btn { height: 64px; font-size: 16px; }
+  .av-drawer-grid { grid-template-columns: repeat(12, 1fr); }
+}
+
+/* Large Desktop (1280px+) */
+@media (min-width: 1280px) {
+  .av-layout { grid-template-columns: 345px minmax(0, 1fr); gap: 16px; }
+  .av-stage { height: clamp(360px, 54dvh, 490px); }
+  .av-hud-mult { font-size: 74px; }
+}
+
+

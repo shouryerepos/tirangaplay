@@ -444,3 +444,13 @@
   font-size: 10px;
   margin-left: 5px;
 }
+
+@media (min-width: 640px) {
+  .vip-card { flex: 0 0 360px; }
+  .ac-hist-grid { grid-template-columns: repeat(4, 1fr); }
+  .ac-svc-grid { grid-template-columns: repeat(6, 1fr); }
+  .dep-methods { grid-template-columns: repeat(3, 1fr); }
+  .dep-presets { grid-template-columns: repeat(4, 1fr); }
+  .vip-my-cards { grid-template-columns: repeat(4, 1fr); }
+}
+

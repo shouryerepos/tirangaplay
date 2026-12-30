@@ -674,3 +674,40 @@ dialog.bet-sheet[open] {
 .tp-toast.success { border-color: rgba(18, 193, 115, 0.72); background: rgba(12, 62, 46, 0.96); }
 .tp-toast.error { border-color: rgba(241, 74, 63, 0.75); background: rgba(78, 22, 28, 0.96); }
 .tp-toast.warning { border-color: rgba(255, 140, 36, 0.75); }
+
+/* =====================================================================
+   Responsive Layouts — Tablet (640px+), Laptop (960px+), Desktop (1280px+)
+   ===================================================================== */
+@media (min-width: 640px) {
+  :root { --shell-w: 760px; }
+  .screen { padding: 0 20px calc(var(--nav-h) + 34px); }
+  .top-bar { margin: 0 -20px 14px; padding: 0 20px; }
+  .home-hero { aspect-ratio: 21 / 8; max-height: 280px; }
+  .home-hero-copy { padding: 24px; }
+  .home-hero-copy h1 { font-size: 28px; }
+  .home-hero-copy p { font-size: 13px; max-width: 320px; }
+  .home-gcard-art { aspect-ratio: 16 / 10; }
+  .home-gcard-art img { object-position: center top; }
+  dialog.tp-dialog { width: min(calc(100% - 32px), 460px); }
+}
+
+@media (min-width: 960px) {
+  :root { --shell-w: 1020px; }
+  .screen { padding: 0 26px calc(var(--nav-h) + 34px); }
+  .top-bar { margin: 0 -26px 16px; padding: 0 26px; }
+  .app-shell.wide-aviator {
+    max-width: min(100%, 1440px);
+    border-inline: 0;
+  }
+  body.route-aviator .bottom-nav { display: none; }
+  body.route-aviator .toast-region { bottom: 26px; }
+  .app-shell.wide-aviator .screen { padding: 0 20px 20px; }
+  .app-shell.wide-aviator .top-bar { margin: 0 -20px 10px; padding: 0 20px; }
+}
+
+@media (min-width: 1280px) {
+  .app-shell.wide-aviator { max-width: 100%; }
+  .app-shell.wide-aviator .screen { padding: 0 24px 22px; }
+  .app-shell.wide-aviator .top-bar { margin: 0 -24px 12px; padding: 0 24px; }
+}
+
