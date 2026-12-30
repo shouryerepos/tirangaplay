@@ -1,32 +1,40 @@
-# Tiranga Play — 100 Playable Games (Player App)
+# Tiranga Play — Win Go (Frontend + Render/Neon Backend)
 
-Zero-build mobile web app (`390px` dark-navy UI) running **100 playable games** across 7 verticals on **one shared vanilla JS engine** with seeded RNG and virtual `localStorage` coins.
+Focused, single-game **Win Go** mobile web app (`30sec`, `1Min`, `3Min`, `5Min`) with continuous automatic UTC-synced draws, glossy 0–9 ball board, slide-up Bet Slip bottom sheet (`Balance × Quantity × X1–X100`), last-5s countdown lock overlay, paginated **Game history** (`1/50`), **Trend Chart** (`Statistic last 100` + SVG line), and expandable **My history** details.
 
-> **Live Demo (GitHub Pages):** https://shouryerepos.github.io/tirangaplay/
+> **Live Frontend (GitHub Pages):** https://shouryerepos.github.io/tirangaplay/
 >
-> **Note:** Admin Panel has been removed from this player-facing app so it can be maintained separately.
+> **Demo Disclaimer:** Uses **virtual, non-redeemable demo coins** only. No real-money payments, UPI, banking, or cash-out features are included.
 
-## Quick Start
-Open `index.html` directly in any browser, or run:
+## Features
+- **Single Game (`Win Go`)** with custom card image (`assets/wingo-card.jpg`) and 4 continuous timer modes inside (`30sec`, `1Min`, `3Min`, `5Min`).
+- **Continuous Auto-Draw (`server/engine.js` & local fallback):** Balls never stop dropping; betting locks at `5s` left with a giant countdown overlay, result is generated randomly & committed privately (`SHA-256`) at `3s` left, and revealed/settled atomically at `0s`.
+- **No Admin Panel in Player App:** Kept separate for later. Env-gated foundation routes live inside `server/index.js` (`/api/admin/*`, disabled unless `ADMIN_API_KEY` is configured).
+
+## Connect Neon PostgreSQL + Render (Recommended Backend)
+1. **Create Database on [Neon](https://neon.tech):**
+   - Create a free project & copy the `postgresql://...sslmode=require` connection string.
+2. **Deploy Backend on [Render](https://render.com):**
+   - Click **New → Blueprint** (or **Web Service**) and connect this GitHub repo (`shouryerepos/tirangaplay`).
+   - Root Directory: `server` · Build: `npm install` · Start: `npm start` · Health Check: `/api/health`.
+   - Set env var **`DATABASE_URL`** to your Neon connection string and **`CORS_ORIGIN`** to `https://shouryerepos.github.io`.
+   - On first boot, `server/index.js` automatically runs `server/schema.sql` and seeds 500 historical rounds per mode.
+3. **Link Frontend to Render:**
+   - Open `js/config.js`, set `API_BASE` to your Render HTTPS URL (no trailing slash), and push to `main`.
+   - The top-right pill switches automatically from **`DEMO`** → **`LIVE`** and streams real-time ticks/reveals over SSE (`/api/wingo/stream`).
+
+## Local Development & Tests
 ```bash
-python3 -m http.server 8095
-```
-Then visit `http://localhost:8095`.
+# Run frontend locally (works in Continuous Wall-Clock Demo mode without DB)
+python3 -m http.server 8098
 
-## Key Highlights
-- **Single Win Go Button (`#game/1–#4`)**: One lobby card (`4 MODES`) with `30 sec`, `1 min`, `3 min`, and `5 min` independent countdown tabs inside.
-- **Aviator & 6 Crash Variants**: Seeded curve (`P(crash ≥ m) = 0.97 / m`), manual Cash Out, and optional Auto Cash Out multiplier.
-- **100 Games Across 7 Categories**:
-  - **Lottery (9)**: Win Go (`30s/1m/3m/5m`), TRX Win Go, Video WinGo, K3, 5D, MotoRace (`js/06-games-lottery.js`)
-  - **Original (21)**: Aviator, Chicken Road 1/2, Mines, Vortex, Plinko, Limbo, Keno, Tower, Dice, Hilo, Wheel, Crash variants (`js/07-games-original.js`)
-  - **Casino (20)**: Crazy Time, Dragon Tiger, Andar Bahar, Sic Bo, Roulette, Blackjack, Baccarat, Teen Patti, Poker, 7 Up 7 Down, Jhandi Munda, AAA (`js/08-games-casino.js`)
-  - **Slots (30)**: Shared 5×3 engine + 30 paytable configs (`js/09-games-slots-configs.js`, `js/10-games-slots-engine.js`)
-  - **Fishing (8), Rummy & Cards (7), Sports (5)**: `js/11-games-fishing.js`, `js/12-games-rummy-cards.js`, `js/13-games-sports.js`
-- **Virtual Demo Wallet**: Demo coin balance, transactions, bet history, daily check-in, and gift codes in browser `localStorage`.
-
-## Run Headless Tests
-```bash
-node tools/test_engine.js
+# Run headless tests
+node tools/test_wingo.js
+node server/test_server.js
 ```
 
-> **Demo Disclaimer:** Entertainment prototype using virtual, non-redeemable coins inside browser `localStorage`. No real-money payments, UPI, banking, or external gambling providers are connected.
+## Payout Rules (Virtual Demo)
+- **Green** (`1, 3, 7, 9`, `5`) / **Red** (`2, 4, 6, 8`, `0`): `2×`
+- **Violet** (`0`, `5`): `4.5×`
+- **Big** (`5–9`) / **Small** (`0–4`): `2×`
+- **Exact Number** (`0–9`): `9×`

@@ -1,116 +1,115 @@
 /* =====================================================================
-   PART 1 — Tiranga Play 100 · Design Tokens & Resets
-   Exact spec: #0b1533 → #16224f, cards #1b2a5e, accent #3d7bff → #7b4dff,
-   orange #ff8a1f, green #12b76a, red #f04438, violet #8b5cf6, gold #ffc247,
-   text #eaf0ff, muted #93a2cd, radius 12px, Inter, 390px mobile shell.
+   Tiranga Play · Win Go — Design Tokens
+   Fresh dark-navy palette with glass surfaces and vibrant game accents.
    ===================================================================== */
-
 :root {
-  color-scheme: dark;
+  --bg-page: #070d21;
+  --bg-shell: linear-gradient(180deg, #0b1433 0%, #101c46 42%, #0c1637 100%);
+  --bg-card: #152250;
+  --bg-card-2: #1c2c64;
+  --bg-deep: #0b1330;
+  --bg-nav: #0c1636;
+  --line: rgba(154, 174, 224, 0.16);
+  --line-strong: rgba(154, 174, 224, 0.30);
 
-  --bg-deep: #0b1533;
-  --bg: #16224f;
-  --bg-nav: #101c44;
-  --card: #1b2a5e;
-  --card-2: #223470;
-  --card-soft: #131f4a;
-  --line: rgba(147, 162, 205, 0.18);
-  --line-strong: rgba(147, 162, 205, 0.34);
+  --text: #eef3ff;
+  --muted: #93a3cf;
+  --nav-inactive: #8895bf;
 
-  --blue: #3d7bff;
-  --blue-rtp: #4a7dff;
-  --blue-pill: #2f6bff;
-  --indigo: #7b4dff;
-  --accent: linear-gradient(135deg, #3d7bff 0%, #7b4dff 100%);
-  --orange: #ff8a1f;
-  --orange-deep: #d96400;
-  --green: #12b76a;
-  --green-deep: #0b8a4e;
-  --red: #f04438;
-  --red-deep: #be261c;
+  --blue: #3b7bff;
+  --blue-bright: #5893ff;
   --violet: #8b5cf6;
-  --violet-deep: #6530d9;
-  --gold: #ffc247;
+  --violet-deep: #6b38e6;
+  --green: #12c173;
+  --green-deep: #0a9456;
+  --red: #f14a3f;
+  --red-deep: #c92d22;
+  --orange: #ff8c24;
+  --orange-deep: #e06106;
+  --gold: #ffc54d;
 
-  --text: #eaf0ff;
-  --muted: #93a2cd;
-  --nav-inactive: #8b93b8;
-
-  --radius: 12px;
-  --radius-card: 10px;
-  --radius-tab: 8px;
-  --radius-pill: 999px;
-
-  --shell-w: 390px;
-  --header-h: 54px;
+  --accent-grad: linear-gradient(135deg, #3b7bff 0%, #7c4dff 100%);
+  --header-h: 56px;
   --nav-h: 64px;
-  --font: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --shadow-sm: 0 4px 14px rgba(4, 9, 28, 0.35);
-  --shadow-md: 0 10px 26px rgba(4, 9, 28, 0.48);
-  --shadow-lg: 0 18px 46px rgba(2, 6, 22, 0.68);
-  accent-color: var(--blue);
+  --shell-w: 410px;
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 4px 14px rgba(3, 8, 26, 0.35);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.58);
 }
 
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
-  min-height: 100%;
-  font-family: var(--font);
-  font-size: 13.5px;
-  line-height: 1.42;
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg-page);
   color: var(--text);
-  background: linear-gradient(180deg, var(--bg-deep) 0%, var(--bg) 100%);
-  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
+  min-height: 100dvh;
 }
 
-body { display: flex; justify-content: center; overflow-x: clip; }
-img { display: block; max-width: 100%; }
-button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
-button { cursor: pointer; border: 0; background: none; }
-button:disabled { opacity: 0.48; cursor: not-allowed; }
-a { color: inherit; text-decoration: none; }
-[hidden] { display: none !important; }
-:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-
-.sr-only {
-  position: absolute !important; clip-path: inset(50%) !important; overflow: hidden !important;
-  width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important;
-  border: 0 !important; white-space: nowrap !important;
+body {
+  display: flex;
+  justify-content: center;
 }
 
-::-webkit-scrollbar { width: 4px; height: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(147, 162, 205, 0.28); border-radius: 99px; }
+button, input, select {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img { max-width: 100%; display: block; }
 
 .tabular { font-variant-numeric: tabular-nums; }
-.flex { display: flex; }
-.items-center { align-items: center; }
-.justify-between { justify-content: space-between; }
-.gap-1 { gap: 4px; }
-.gap-2 { gap: 8px; }
-.gap-3 { gap: 12px; }
-.mt-1 { margin-top: 4px; }
-.mt-2 { margin-top: 8px; }
-.mt-3 { margin-top: 12px; }
-.mt-4 { margin-top: 16px; }
-.mb-2 { margin-bottom: 8px; }
-.mb-3 { margin-bottom: 12px; }
 .text-muted { color: var(--muted); }
-.text-green { color: #46e89a; }
-.text-red { color: #ff8075; }
-.text-violet { color: #c4a8ff; }
-.text-orange { color: #ffa64d; }
+.text-green { color: #47e89b; }
+.text-red { color: #ff847b; }
+.text-violet { color: #c7abff; }
 .text-gold { color: var(--gold); }
-.text-sm { font-size: 12.5px; }
+.text-orange { color: #ffab52; }
 .text-xs { font-size: 11px; }
+.text-sm { font-size: 12.5px; }
 .font-bold { font-weight: 700; }
 .font-black { font-weight: 900; }
 .text-center { text-align: center; }
-.text-right { text-align: right; }
+.mt-1 { margin-top: 4px; }
+.mt-2 { margin-top: 8px; }
+.mt-3 { margin-top: 12px; }
+.mb-2 { margin-bottom: 8px; }
+.flex { display: flex; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.gap-2 { gap: 8px; }
+.gap-3 { gap: 12px; }
 .w-full { width: 100%; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

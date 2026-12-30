@@ -1,0 +1,28 @@
+/* =====================================================================
+   Tiranga Play · Win Go — Runtime Configuration
+   Leave API_BASE empty ('') to run in Continuous Wall-Clock Demo Mode.
+   Once you deploy /server to Render + Neon PostgreSQL, paste your Render
+   HTTPS URL below (no trailing slash), e.g.:
+     API_BASE: 'https://tiranga-wingo-api.onrender.com'
+   ===================================================================== */
+window.TP_CONFIG = {
+  API_BASE: '',
+  APP_NAME: 'Tiranga Play',
+  START_BALANCE: 500,
+  LOCK_SECONDS: 5,       // Betting locks with big 05..01 countdown overlay
+  COMMIT_SECONDS: 3,     // Server generates & commits hidden SHA-256 draw hash
+  MODES: [
+    { id: 30, code: '10005', short: '30sec', label: 'WinGo 30sec' },
+    { id: 60, code: '10001', short: '1Min', label: 'WinGo 1Min' },
+    { id: 180, code: '10002', short: '3Min', label: 'WinGo 3Min' },
+    { id: 300, code: '10003', short: '5Min', label: 'WinGo 5Min' }
+  ],
+  PAYOUTS: {
+    color: 2,
+    violet: 4.5,
+    number: 9,
+    size: 2
+  },
+  MIN_BET: 1,
+  MAX_BET: 10000
+};

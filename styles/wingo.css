@@ -1,0 +1,622 @@
+/* =====================================================================
+   Tiranga Play · Win Go — Play Stage, Timer, Balls, Lock Overlay,
+   Game History, Trend Chart (SVG + Stats), My History & Pagination
+   ===================================================================== */
+
+/* Wallet Panel */
+.wg-wallet {
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #1b2f72, #152150);
+  border: 1px solid var(--line-strong);
+  text-align: center;
+}
+.wg-bal-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.wg-bal-val {
+  font-size: 26px;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.wg-refresh {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+.wg-refresh.spin { animation: spinOnce 0.5s linear; }
+@keyframes spinOnce { to { transform: rotate(360deg); } }
+.wg-wallet-label {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.wg-wallet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 11px;
+}
+
+/* 4 Timer Mode Selector */
+.wg-modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+}
+.wg-mode-btn {
+  padding: 8px 4px;
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  transition: background 0.16s, color 0.16s, transform 0.12s;
+}
+.wg-mode-btn:active { transform: scale(0.95); }
+.wg-mode-btn svg { width: 26px; height: 26px; }
+.wg-mode-btn.active {
+  background: linear-gradient(180deg, #3ba3ff 0%, #2b6df5 100%);
+  color: #fff;
+  box-shadow: 0 5px 14px rgba(59, 123, 255, 0.38);
+}
+.wg-mode-btn.active svg { color: #fff; }
+
+/* Ticket Countdown Card */
+.wg-ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  margin-top: 10px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #2758d8, #3d79f2 52%, #244cb8);
+  border: 1px solid rgba(152, 192, 255, 0.45);
+  box-shadow: 0 8px 22px rgba(24, 58, 158, 0.42);
+}
+.wg-ticket-left {
+  padding: 11px 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  border-right: 1.5px dashed rgba(255, 255, 255, 0.28);
+}
+.wg-howto-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  width: fit-content;
+}
+.wg-ticket-mode { font-size: 12px; font-weight: 800; color: #eef4ff; }
+.wg-last5 { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+
+.wg-ticket-right {
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  text-align: right;
+}
+.wg-tr-label { font-size: 11px; font-weight: 700; color: rgba(255, 255, 255, 0.9); }
+.wg-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.wg-digit {
+  min-width: 22px;
+  height: 30px;
+  border-radius: 5px;
+  background: #0c1638;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.14);
+}
+.wg-colon { font-size: 17px; font-weight: 900; color: #fff; padding: 0 1px; }
+.wg-period {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* Glossy 3D Win Go Balls */
+.wg-ball {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff;
+  flex-shrink: 0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 -4px 7px rgba(0, 0, 0, 0.32), inset 0 3px 5px rgba(255, 255, 255, 0.45), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.wg-ball.sm { width: 24px; height: 24px; font-size: 11.5px; }
+.wg-ball.lg {
+  width: 48px;
+  height: 48px;
+  font-size: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+}
+.wg-ball.green { background: radial-gradient(circle at 32% 28%, #6fffb8, #12c173 58%, #077e47); }
+.wg-ball.red { background: radial-gradient(circle at 32% 28%, #ffaaa4, #f14a3f 58%, #ad1f16); }
+.wg-ball.violet { background: radial-gradient(circle at 32% 28%, #dec9ff, #8b5cf6 58%, #5422be); }
+.wg-ball.red-violet {
+  background: linear-gradient(135deg, #f14a3f 49%, #8b5cf6 51%);
+  box-shadow: inset 0 -4px 7px rgba(0, 0, 0, 0.28), inset 0 3px 6px rgba(255, 255, 255, 0.4), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.wg-ball.green-violet {
+  background: linear-gradient(135deg, #12c173 49%, #8b5cf6 51%);
+  box-shadow: inset 0 -4px 7px rgba(0, 0, 0, 0.28), inset 0 3px 6px rgba(255, 255, 255, 0.4), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.wg-ball.drop-anim { animation: ballDrop 0.42s cubic-bezier(0.22, 1.4, 0.36, 1); }
+@keyframes ballDrop {
+  0% { transform: translateY(-16px) scale(0.7); opacity: 0.2; }
+  70% { transform: translateY(2px) scale(1.06); opacity: 1; }
+  100% { transform: none; }
+}
+
+/* Betting Board Card */
+.wg-board {
+  position: relative;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.wg-colors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.wg-color-btn {
+  height: 40px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, filter 0.14s;
+}
+.wg-color-btn:active:not(:disabled) { transform: scale(0.95); }
+.wg-color-btn.green { background: linear-gradient(135deg, #16cf7c, #0a9456); border-bottom-left-radius: 14px; }
+.wg-color-btn.violet { background: linear-gradient(135deg, #9d6fff, #6a32e8); }
+.wg-color-btn.red { background: linear-gradient(135deg, #f65d52, #c92d22); border-bottom-right-radius: 14px; }
+.wg-color-btn small { font-size: 9px; font-weight: 600; opacity: 0.9; line-height: 1; }
+
+.wg-num-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px 6px;
+  margin-top: 10px;
+  padding: 12px 6px;
+  border-radius: 12px;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  justify-items: center;
+}
+.wg-num-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transition: transform 0.12s;
+}
+.wg-num-btn:active:not(:disabled) { transform: scale(0.91); }
+.wg-num-btn.flash .wg-ball { box-shadow: 0 0 0 3px var(--gold), 0 0 18px var(--gold); transform: scale(1.1); }
+
+/* Random + Multipliers */
+.wg-quick-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+.wg-rand-btn {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(241, 74, 63, 0.72);
+  color: #ff8e86;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(241, 74, 63, 0.08);
+}
+.wg-rand-btn:active:not(:disabled) { transform: scale(0.95); }
+.wg-qmult {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  padding: 0 2px;
+  border-radius: 8px;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.wg-qmult.active {
+  background: var(--green);
+  border-color: transparent;
+  color: #fff;
+}
+
+/* Big / Small Split Bar */
+.wg-bigsmall {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.wg-bs-btn {
+  height: 40px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  transition: filter 0.14s;
+}
+.wg-bs-btn:active:not(:disabled) { filter: brightness(1.1); }
+.wg-bs-btn.big { background: linear-gradient(90deg, #ffae3a, #e87209); }
+.wg-bs-btn.small { background: linear-gradient(90deg, #3c98ff, #2564e8); }
+
+/* Last 5 Seconds Big Countdown Overlay (Locks Betting) */
+.wg-lock-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: rgba(7, 13, 33, 0.72);
+  backdrop-filter: blur(2.5px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.wg-lock-digits { display: flex; gap: 16px; }
+.wg-lock-card {
+  width: 96px;
+  height: 132px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #2d55b8, #1d357c);
+  border: 2px solid rgba(154, 198, 255, 0.55);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  color: #7cc0ff;
+  font-size: 80px;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.wg-lock-sub {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(11, 19, 48, 0.9);
+  border: 1px solid rgba(255, 197, 77, 0.45);
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* 3 Data Tabs: Game History / Chart / My History */
+.wg-data-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 12px;
+}
+.wg-dtab {
+  height: 38px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.wg-dtab.active {
+  background: linear-gradient(135deg, #3c98ff, #2760e8);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(59, 123, 255, 0.32);
+}
+
+.wg-panel {
+  margin-top: 9px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+/* History Table (accessible scrollable wrapper) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.wg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wg-table thead th {
+  position: sticky;
+  top: 0;
+  background: #233c88;
+  color: #eef4ff;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 10px 6px;
+  text-align: center;
+  border-bottom: 1px solid var(--line-strong);
+}
+.wg-table thead th:first-child { text-align: left; padding-left: 11px; }
+.wg-table tbody td {
+  padding: 9px 6px;
+  text-align: center;
+  border-bottom: 1px solid rgba(154, 174, 224, 0.12);
+}
+.wg-table tbody td:first-child {
+  text-align: left;
+  padding-left: 11px;
+  font-size: 11.5px;
+  color: #dbe6ff;
+  white-space: nowrap;
+}
+.wg-table tbody tr:last-child td { border-bottom: 0; }
+.wg-num-txt { font-size: 18px; font-weight: 900; line-height: 1; }
+.wg-num-txt.green { color: #19d47f; }
+.wg-num-txt.red { color: #ff5b50; }
+.wg-num-txt.green-violet { background: linear-gradient(135deg, #19d47f 45%, #a57bff 55%); -webkit-background-clip: text; color: transparent; }
+.wg-num-txt.red-violet { background: linear-gradient(135deg, #ff5b50 45%, #a57bff 55%); -webkit-background-clip: text; color: transparent; }
+.wg-dots { display: inline-flex; gap: 5px; align-items: center; justify-content: center; }
+.wg-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.wg-dot.green { background: #19d47f; }
+.wg-dot.red { background: #ff5b50; }
+.wg-dot.violet { background: #a87eff; }
+
+/* Trend Chart Panel */
+.wg-stats { padding: 10px; border-bottom: 1px solid var(--line); background: rgba(10, 18, 44, 0.45); }
+.wg-stats-title { font-size: 11.5px; font-weight: 700; color: #dbe6ff; margin-bottom: 7px; }
+.wg-stat-row {
+  display: grid;
+  grid-template-columns: 92px repeat(10, 1fr);
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  padding: 4px 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wg-stat-row span:first-child { text-align: left; color: var(--muted); font-weight: 600; }
+.wg-stat-ball {
+  width: 19px;
+  height: 19px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 1px solid #ff6b60;
+  color: #ff8e86;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wg-chart-wrap { position: relative; padding: 6px 8px; }
+.wg-chart-svg {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  pointer-events: none;
+  z-index: 1;
+}
+.wg-chart-row {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 84px repeat(10, 1fr) 22px;
+  align-items: center;
+  height: 30px;
+  border-bottom: 1px solid rgba(154, 174, 224, 0.1);
+  font-variant-numeric: tabular-nums;
+}
+.wg-chart-row:last-child { border-bottom: 0; }
+.wg-ch-per { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 4px; }
+.wg-ch-dot {
+  width: 17px;
+  height: 17px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 1px solid rgba(154, 174, 224, 0.25);
+  color: rgba(154, 174, 224, 0.45);
+  font-size: 9.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wg-ch-dot.hit { border: 0; color: #fff; font-weight: 900; }
+.wg-ch-dot.hit.green { background: #12c173; }
+.wg-ch-dot.hit.red { background: #f14a3f; }
+.wg-ch-dot.hit.green-violet { background: linear-gradient(135deg, #12c173 48%, #8b5cf6 52%); }
+.wg-ch-dot.hit.red-violet { background: linear-gradient(135deg, #f14a3f 48%, #8b5cf6 52%); }
+.wg-bs-chip {
+  width: 18px;
+  height: 18px;
+  margin: 0 auto;
+  border-radius: 50%;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wg-bs-chip.big { background: #ff9b28; }
+.wg-bs-chip.small { background: #3b8bff; }
+
+/* My History Rows + Expandable Detail */
+.wg-my-row { border-bottom: 1px solid rgba(154, 174, 224, 0.12); }
+.wg-my-row:last-child { border-bottom: 0; }
+.wg-my-btn {
+  width: 100%;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.wg-my-btn:hover { background: rgba(255, 255, 255, 0.03); }
+.wg-my-sq {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff;
+}
+.wg-my-sq.green { background: #12c173; }
+.wg-my-sq.red { background: #f14a3f; }
+.wg-my-sq.violet { background: #8b5cf6; }
+.wg-my-sq.green-violet { background: linear-gradient(135deg, #12c173 48%, #8b5cf6 52%); }
+.wg-my-sq.red-violet { background: linear-gradient(135deg, #f14a3f 48%, #8b5cf6 52%); }
+.wg-my-sq.big { background: #ff9824; }
+.wg-my-sq.small { background: #3b8bff; }
+.wg-my-mid { min-width: 0; }
+.wg-my-per { font-size: 12.5px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.wg-my-time { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.wg-my-right { text-align: right; font-variant-numeric: tabular-nums; }
+.wg-status-pill {
+  display: inline-block;
+  min-width: 58px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  border: 1px solid;
+}
+.wg-status-pill.win { color: #47e89b; border-color: rgba(18, 193, 115, 0.55); background: rgba(18, 193, 115, 0.12); }
+.wg-status-pill.loss { color: #ff8e86; border-color: rgba(241, 74, 63, 0.5); background: rgba(241, 74, 63, 0.1); }
+.wg-status-pill.pending { color: #9ec2ff; border-color: rgba(59, 123, 255, 0.5); background: rgba(59, 123, 255, 0.12); }
+.wg-my-amt { font-size: 12px; font-weight: 800; margin-top: 3px; }
+.wg-my-amt.win { color: #47e89b; }
+.wg-my-amt.loss { color: #ff847b; }
+.wg-my-amt.pending { color: var(--muted); }
+
+.wg-my-detail {
+  padding: 8px 12px 11px;
+  background: rgba(8, 14, 36, 0.55);
+  border-top: 1px dashed rgba(154, 174, 224, 0.2);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 10px;
+  font-size: 11px;
+}
+.wg-my-detail div span { color: var(--muted); }
+.wg-my-detail div strong { color: #eef3ff; float: right; font-variant-numeric: tabular-nums; }
+
+/* Pagination Bar */
+.wg-pager {
+  margin-top: 9px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.wg-page-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #233c88;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wg-page-btn:disabled { background: #1a2757; color: var(--muted); opacity: 0.5; }
+.wg-page-info { font-size: 13px; font-weight: 700; color: #dbe6ff; font-variant-numeric: tabular-nums; }
+
+/* Result Pop Banner (non-blocking) */
+.wg-result-banner {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(18, 193, 115, 0.16);
+  border: 1px solid rgba(18, 193, 115, 0.5);
+}
+.wg-result-banner.loss {
+  background: rgba(241, 74, 63, 0.14);
+  border-color: rgba(241, 74, 63, 0.45);
+}

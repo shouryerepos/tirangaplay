@@ -1,0 +1,514 @@
+/* =====================================================================
+   Tiranga Play · Win Go — Unified Dual-Mode Client API Adapter
+   - LIVE SERVER MODE: When TP_CONFIG.API_BASE is set (Render + Neon),
+     talks to REST + SSE (/api/wingo/*).
+   - LOCAL WALL-CLOCK DEMO MODE: When API_BASE is empty (''), runs continuous
+     UTC-aligned 30s/60s/180s/300s rounds in localStorage with automatic
+     history backfill (500 rounds/mode), lock @5s, hidden commit @3s,
+     reveal & atomic bet settlement @0s!
+   ===================================================================== */
+window.TP = window.TP || {};
+
+TP.API = (function () {
+  const STORE_KEY = 'tiranga_wingo_v2';
+  const HISTORY_CAP = 500;
+  const BASE = (TP_CONFIG.API_BASE || '').replace(/\/+$/, '');
+  const isLive = BASE.length > 0;
+
+  const listeners = { tick: new Set(), reveal: new Set(), wallet: new Set() };
+  let serverOffsetMs = 0;
+  let sse = null;
+  let ticker = null;
+  let liveStateCache = {};     // mode -> latest state from server
+  let lastLocalSlots = {};     // mode -> last revealed slotIndex
+  let committedHidden = {};    // `${mode}:${slotIndex}` -> { number, hash } (NOT shown to UI!)
+
+  function loadLocal() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && p.user && p.history) return p;
+      }
+    } catch { /* ignore */ }
+    return {
+      session: { loggedIn: false, token: '' },
+      user: {
+        id: 'u_demo',
+        uid: '5841920',
+        phone: '9876543210',
+        name: 'PLAYER01',
+        balance: TP_CONFIG.START_BALANCE,
+        inviteCode: 'WINGO2026',
+        vip: 1
+      },
+      ticker: 'Welcome to Tiranga Play Win Go · Automatic 30s / 1m / 3m / 5m rounds · Virtual demo coins only!',
+      settings: { sound: true },
+      activity: { lastCheckIn: '', checkIns: [], redeemedCodes: [] },
+      bets: [],          // newest first
+      transactions: [
+        { id: 'tx_init', type: 'bonus', label: 'Welcome Virtual Balance', amount: TP_CONFIG.START_BALANCE, balanceAfter: TP_CONFIG.START_BALANCE, ts: Date.now() }
+      ],
+      history: {}        // [mode]: [{ period, slotIndex, number, size, colors, ball, hash, closedAt }]
+    };
+  }
+
+  let local = loadLocal();
+  function saveLocal() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(local)); } catch { /* quota */ }
+  }
+
+  if (typeof TP.Sound !== 'undefined') TP.Sound.setEnabled(local.settings.sound !== false);
+
+  function nowMs() { return Date.now() + serverOffsetMs; }
+  function emit(evt, payload) {
+    listeners[evt].forEach((fn) => { try { fn(payload); } catch { /* */ } });
+  }
+
+  async function http(path, opts) {
+    const headers = { 'Content-Type': 'application/json', ...(opts && opts.headers) };
+    if (local.session.token) headers.Authorization = `Bearer ${local.session.token}`;
+    const res = await fetch(`${BASE}${path}`, { ...opts, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  // ---------- Continuous Wall-Clock Local Engine ----------
+  function ensureLocalHistory(mode) {
+    const curSlot = Math.floor(nowMs() / 1000 / mode);
+    const arr = local.history[mode] || [];
+    const lastSettledSlot = curSlot - 1;
+
+    if (!arr.length) {
+      // Seed 500 historical periods cleanly (oldest -> newest, then reverse)
+      const seeded = [];
+      for (let s = lastSettledSlot - HISTORY_CAP + 1; s <= lastSettledSlot; s++) {
+        const period = TP.Fmt.periodForIndex(mode, s);
+        const number = TP.RNG.pickDigitFromSeed(`wingo_local_v2:${mode}:${s}`);
+        const meta = TP.Fmt.wingoMeta(number);
+        seeded.push({
+          period,
+          slotIndex: s,
+          number,
+          size: meta.size,
+          colors: meta.colors,
+          ball: meta.ball,
+          hash: TP.RNG.fakeHash(`h:${mode}:${s}:${number}`),
+          closedAt: (s + 1) * mode * 1000
+        });
+      }
+      local.history[mode] = seeded.reverse();
+      lastLocalSlots[mode] = lastSettledSlot;
+      saveLocal();
+      return;
+    }
+
+    const newestSlot = arr[0].slotIndex;
+    if (lastSettledSlot > newestSlot) {
+      const start = Math.max(newestSlot + 1, lastSettledSlot - HISTORY_CAP + 1);
+      for (let s = start; s <= lastSettledSlot; s++) {
+        const key = `${mode}:${s}`;
+        const com = committedHidden[key];
+        const number = com ? com.number : TP.RNG.randomDigit();
+        const hash = com ? com.hash : TP.RNG.fakeHash(`h:${mode}:${s}:${number}`);
+        delete committedHidden[key];
+        const period = TP.Fmt.periodForIndex(mode, s);
+        const meta = TP.Fmt.wingoMeta(number);
+        const rec = { period, slotIndex: s, number, size: meta.size, colors: meta.colors, ball: meta.ball, hash, closedAt: (s + 1) * mode * 1000 };
+        arr.unshift(rec);
+        settleLocalBets(mode, rec);
+      }
+      if (arr.length > HISTORY_CAP) arr.length = HISTORY_CAP;
+      local.history[mode] = arr;
+      saveLocal();
+    }
+    lastLocalSlots[mode] = lastSettledSlot;
+  }
+
+  function settleLocalBets(mode, roundRec) {
+    let won = 0;
+    let lost = 0;
+    let totalPayout = 0;
+    let touched = false;
+    for (const b of local.bets) {
+      if (b.status === 'pending' && Number(b.mode) === Number(mode) && b.period === roundRec.period) {
+        const payout = TP.Fmt.settleBet(b, roundRec.number);
+        b.payout = payout;
+        b.resultNumber = roundRec.number;
+        b.resultSize = roundRec.size;
+        b.resultColors = roundRec.colors;
+        b.resultBall = roundRec.ball;
+        b.status = payout > 0 ? 'win' : 'loss';
+        touched = true;
+        if (payout > 0) {
+          won++;
+          totalPayout = Math.round((totalPayout + payout) * 100) / 100;
+          local.user.balance = Math.round((local.user.balance + payout) * 100) / 100;
+          local.transactions.unshift({
+            id: TP.Fmt.uid('tx'),
+            type: 'win',
+            label: `WinGo ${TP.Fmt.modeInfo(mode).short} Win · ${b.period.slice(-5)}`,
+            amount: payout,
+            balanceAfter: local.user.balance,
+            ts: Date.now()
+          });
+        } else {
+          lost++;
+        }
+      }
+    }
+    if (touched) {
+      if (local.transactions.length > 300) local.transactions.length = 300;
+      saveLocal();
+      emit('wallet', local.user.balance);
+    }
+    emit('reveal', { mode, round: roundRec, mySummary: (won || lost) ? { won, lost, totalPayout } : null });
+  }
+
+  function localSnapshot(mode) {
+    ensureLocalHistory(mode);
+    const nowSec = Math.floor(nowMs() / 1000);
+    const slotIndex = Math.floor(nowSec / mode);
+    const endSec = (slotIndex + 1) * mode;
+    const secondsLeft = Math.max(0, endSec - nowSec);
+    const period = TP.Fmt.periodForIndex(mode, slotIndex);
+    const hist = local.history[mode] || [];
+    const key = `${mode}:${slotIndex}`;
+
+    // Commit hidden result internally at <= 3s left (never returned in payload!)
+    if (secondsLeft <= TP_CONFIG.COMMIT_SECONDS && !committedHidden[key]) {
+      const n = TP.RNG.randomDigit();
+      committedHidden[key] = { number: n, hash: TP.RNG.fakeHash(`c:${mode}:${slotIndex}:${n}:${Date.now()}`) };
+    }
+
+    return {
+      mode,
+      period,
+      secondsLeft,
+      locked: secondsLeft <= TP_CONFIG.LOCK_SECONDS,
+      committed: Boolean(committedHidden[key]),
+      commitHash: committedHidden[key] ? committedHidden[key].hash : null,
+      last5: hist.slice(0, 5),
+      serverTime: nowMs(),
+      source: 'demo'
+    };
+  }
+
+  // ---------- Unified Ticker / SSE ----------
+  function connectSSE() {
+    if (!isLive || sse) return;
+    try {
+      sse = new EventSource(`${BASE}/api/wingo/stream`);
+      sse.addEventListener('state', (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.serverTime) serverOffsetMs = data.serverTime - Date.now();
+          if (data.modes) {
+            for (const st of data.modes) liveStateCache[st.mode] = { ...st, source: 'live' };
+          }
+          emit('tick', liveStateCache);
+        } catch { /* ignore */ }
+      });
+      sse.addEventListener('reveal', (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          emit('reveal', data);
+          // Refresh wallet when a round settles
+          if (local.session.token) refreshUser().catch(() => {});
+        } catch { /* ignore */ }
+      });
+      sse.onerror = () => {
+        try { sse.close(); } catch { /* */ }
+        sse = null;
+        setTimeout(() => { if (isLive) connectSSE(); }, 4000);
+      };
+    } catch { /* fallback polling handles updates */ }
+  }
+
+  function startSync() {
+    if (ticker) return;
+    TP_CONFIG.MODES.forEach((m) => { if (!isLive) ensureLocalHistory(m.id); });
+    if (isLive) connectSSE();
+
+    ticker = setInterval(() => {
+      if (isLive) {
+        // Interpolate live countdown cleanly between SSE updates
+        const out = {};
+        for (const m of TP_CONFIG.MODES) {
+          const cached = liveStateCache[m.id];
+          const nowSec = Math.floor(nowMs() / 1000);
+          const slotIndex = Math.floor(nowSec / m.id);
+          const secondsLeft = Math.max(0, (slotIndex + 1) * m.id - nowSec);
+          out[m.id] = cached
+            ? { ...cached, secondsLeft, locked: secondsLeft <= TP_CONFIG.LOCK_SECONDS, source: 'live' }
+            : { mode: m.id, period: TP.Fmt.periodForIndex(m.id, slotIndex), secondsLeft, locked: secondsLeft <= TP_CONFIG.LOCK_SECONDS, last5: [], source: 'live' };
+        }
+        emit('tick', out);
+      } else {
+        const out = {};
+        for (const m of TP_CONFIG.MODES) {
+          const prev = lastLocalSlots[m.id];
+          const snap = localSnapshot(m.id);
+          out[m.id] = snap;
+          if (prev !== undefined && lastLocalSlots[m.id] > prev) {
+            // settleLocalBets already emitted reveal
+          }
+        }
+        emit('tick', out);
+      }
+    }, 1000);
+  }
+
+  // ---------- Public Methods ----------
+  async function login(phone, password) {
+    const cleanPhone = String(phone || '').trim() || '9876543210';
+    if (isLive) {
+      const data = await http('/api/auth/login', { method: 'POST', body: JSON.stringify({ phone: cleanPhone, password }) });
+      local.session = { loggedIn: true, token: data.token };
+      local.user = data.user;
+      saveLocal();
+      emit('wallet', local.user.balance);
+      return data.user;
+    }
+    local.session.loggedIn = true;
+    local.user.phone = cleanPhone;
+    local.user.name = local.user.name || `PLAYER${cleanPhone.slice(-4)}`;
+    saveLocal();
+    return local.user;
+  }
+
+  async function register({ phone, name, password }) {
+    const cleanPhone = String(phone || '').trim() || '9876543210';
+    const cleanName = String(name || '').trim() || `PLAYER${cleanPhone.slice(-4)}`;
+    if (isLive) {
+      const data = await http('/api/auth/register', { method: 'POST', body: JSON.stringify({ phone: cleanPhone, name: cleanName, password }) });
+      local.session = { loggedIn: true, token: data.token };
+      local.user = data.user;
+      saveLocal();
+      emit('wallet', local.user.balance);
+      return data.user;
+    }
+    local.session.loggedIn = true;
+    local.user = {
+      ...local.user,
+      phone: cleanPhone,
+      name: cleanName,
+      uid: String(Math.floor(1000000 + Math.random() * 8999999)),
+      balance: TP_CONFIG.START_BALANCE
+    };
+    saveLocal();
+    return local.user;
+  }
+
+  function logout() {
+    local.session = { loggedIn: false, token: '' };
+    saveLocal();
+  }
+
+  async function refreshUser() {
+    if (isLive && local.session.token) {
+      const data = await http('/api/me');
+      local.user = data.user;
+      saveLocal();
+      emit('wallet', local.user.balance);
+    }
+    return local.user;
+  }
+
+  async function getState(mode) {
+    if (isLive) {
+      const data = await http(`/api/wingo/state?mode=${mode}`);
+      if (data.serverTime) serverOffsetMs = data.serverTime - Date.now();
+      liveStateCache[mode] = { ...data, source: 'live' };
+      return liveStateCache[mode];
+    }
+    return localSnapshot(mode);
+  }
+
+  async function getHistory(mode, page = 1, limit = 10) {
+    if (isLive) return http(`/api/wingo/history?mode=${mode}&page=${page}&limit=${limit}`);
+    ensureLocalHistory(mode);
+    const arr = local.history[mode] || [];
+    const total = arr.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.max(1, Math.min(totalPages, page));
+    const start = (safePage - 1) * limit;
+    return { items: arr.slice(start, start + limit), page: safePage, totalPages, total };
+  }
+
+  async function getChart(mode, page = 1, limit = 10) {
+    if (isLive) return http(`/api/wingo/chart?mode=${mode}&page=${page}&limit=${limit}`);
+    ensureLocalHistory(mode);
+    const arr = local.history[mode] || [];
+    const stats = TP.Fmt.computeStats(arr);
+    const totalPages = Math.max(1, Math.ceil(arr.length / limit));
+    const safePage = Math.max(1, Math.min(totalPages, page));
+    const start = (safePage - 1) * limit;
+    return { stats, items: arr.slice(start, start + limit), page: safePage, totalPages, total: arr.length };
+  }
+
+  async function getMyHistory(mode, page = 1, limit = 10) {
+    if (isLive) return http(`/api/wingo/my-history?mode=${mode}&page=${page}&limit=${limit}`);
+    const filtered = local.bets.filter((b) => !mode || Number(b.mode) === Number(mode));
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.max(1, Math.min(totalPages, page));
+    const start = (safePage - 1) * limit;
+    return { items: filtered.slice(start, start + limit), page: safePage, totalPages, total };
+  }
+
+  async function placeBet({ mode, type, selection, unit, qty, mult }) {
+    const u = Number(unit);
+    const q = Math.floor(Number(qty));
+    const m = Number(mult);
+    const stake = Math.round(u * q * m * 100) / 100;
+    if (!Number.isFinite(stake) || stake < TP_CONFIG.MIN_BET) throw new Error(`Minimum bet is ₹${TP_CONFIG.MIN_BET}.`);
+    if (stake > TP_CONFIG.MAX_BET) throw new Error(`Maximum bet is ₹${TP_CONFIG.MAX_BET}.`);
+
+    if (isLive) {
+      const data = await http('/api/wingo/bet', {
+        method: 'POST',
+        body: JSON.stringify({ mode, type, selection: String(selection), unit: u, qty: q, mult: m })
+      });
+      local.user.balance = data.balance;
+      saveLocal();
+      emit('wallet', local.user.balance);
+      return data;
+    }
+
+    const snap = localSnapshot(mode);
+    if (snap.locked) throw new Error('Betting is locked for the last 5 seconds.');
+    if (local.user.balance < stake) throw new Error('Insufficient virtual balance.');
+
+    local.user.balance = Math.round((local.user.balance - stake) * 100) / 100;
+    const bet = {
+      id: TP.Fmt.uid('bet'),
+      mode: Number(mode),
+      period: snap.period,
+      type,
+      selection: String(selection),
+      unit: u,
+      qty: q,
+      mult: m,
+      stake,
+      payout: 0,
+      status: 'pending',
+      resultNumber: null,
+      resultSize: null,
+      resultColors: null,
+      resultBall: null,
+      createdAt: Date.now()
+    };
+    local.bets.unshift(bet);
+    if (local.bets.length > 500) local.bets.length = 500;
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'bet',
+      label: `WinGo ${TP.Fmt.modeInfo(mode).short} · ${type} ${selection}`,
+      amount: -stake,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    if (local.transactions.length > 300) local.transactions.length = 300;
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return { bet, balance: local.user.balance };
+  }
+
+  async function addDemoCoins(amount, note) {
+    const val = Math.round(Number(amount) * 100) / 100;
+    if (!Number.isFinite(val) || val < 10 || val > 50000) throw new Error('Enter ₹10 – ₹50,000 demo coins.');
+    if (isLive) {
+      const data = await http('/api/wallet/demo-topup', { method: 'POST', body: JSON.stringify({ amount: val, note }) });
+      local.user.balance = data.balance;
+      saveLocal();
+      emit('wallet', local.user.balance);
+      return data;
+    }
+    local.user.balance = Math.round((local.user.balance + val) * 100) / 100;
+    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'deposit', label: note ? `Demo Top-Up (${note})` : 'Virtual Demo Top-Up', amount: val, balanceAfter: local.user.balance, ts: Date.now() });
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return { balance: local.user.balance };
+  }
+
+  async function moveDemoVault(amount, label) {
+    const val = Math.round(Number(amount) * 100) / 100;
+    if (!Number.isFinite(val) || val < 10) throw new Error('Minimum amount is ₹10.');
+    if (isLive) {
+      const data = await http('/api/wallet/demo-vault', { method: 'POST', body: JSON.stringify({ amount: val, label }) });
+      local.user.balance = data.balance;
+      saveLocal();
+      emit('wallet', local.user.balance);
+      return data;
+    }
+    if (val > local.user.balance) throw new Error('Insufficient virtual balance.');
+    local.user.balance = Math.round((local.user.balance - val) * 100) / 100;
+    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'withdraw', label: `Demo Vault (${label || 'Saved'})`, amount: -val, balanceAfter: local.user.balance, ts: Date.now() });
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return { balance: local.user.balance };
+  }
+
+  function claimDailyCheckIn() {
+    const today = TP.Fmt.dateStamp();
+    if (local.activity.lastCheckIn === today) throw new Error('Already claimed today.');
+    local.activity.lastCheckIn = today;
+    local.activity.checkIns.push(today);
+    local.user.balance = Math.round((local.user.balance + 25) * 100) / 100;
+    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'bonus', label: 'Daily Check-In Bonus', amount: 25, balanceAfter: local.user.balance, ts: Date.now() });
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return local.user.balance;
+  }
+
+  function redeemCode(code) {
+    const table = { TIRANGA50: 50, WINGO100: 100, WELCOME500: 500 };
+    const c = String(code || '').trim().toUpperCase();
+    if (!table[c]) throw new Error('Invalid demo gift code.');
+    if (local.activity.redeemedCodes.includes(c)) throw new Error('Code already redeemed.');
+    local.activity.redeemedCodes.push(c);
+    const amt = table[c];
+    local.user.balance = Math.round((local.user.balance + amt) * 100) / 100;
+    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'bonus', label: `Gift Code (${c})`, amount: amt, balanceAfter: local.user.balance, ts: Date.now() });
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return { code: c, amount: amt, balance: local.user.balance };
+  }
+
+  function setSound(on) {
+    local.settings.sound = !!on;
+    TP.Sound.setEnabled(local.settings.sound);
+    saveLocal();
+  }
+
+  return {
+    isLive,
+    getUser: () => local.user,
+    isLoggedIn: () => Boolean(local.session.loggedIn),
+    getTicker: () => local.ticker,
+    getTransactions: () => local.transactions,
+    getAllLocalBets: () => local.bets,
+    getActivity: () => local.activity,
+    getSound: () => local.settings.sound !== false,
+    setSound,
+    login,
+    register,
+    logout,
+    refreshUser,
+    getState,
+    getHistory,
+    getChart,
+    getMyHistory,
+    placeBet,
+    addDemoCoins,
+    moveDemoVault,
+    claimDailyCheckIn,
+    redeemCode,
+    startSync,
+    onTick: (fn) => listeners.tick.add(fn),
+    onReveal: (fn) => listeners.reveal.add(fn),
+    onWallet: (fn) => listeners.wallet.add(fn)
+  };
+})();

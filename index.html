@@ -3,84 +3,115 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1533">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%2316224f'/%3E%3Crect x='7' y='10' width='22' height='5' rx='2' fill='%23ff8a1f'/%3E%3Crect x='7' y='15.5' width='22' height='5' rx='2' fill='%23eaf0ff'/%3E%3Crect x='7' y='21' width='22' height='5' rx='2' fill='%2312b76a'/%3E%3Ccircle cx='18' cy='18' r='3' fill='%233d7bff' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E">
-  <meta name="description" content="Tiranga Play — 100 playable Indian colour-prediction, original, casino, slots, fishing, rummy and sports games on one shared virtual-coin demo engine.">
-  <title>Tiranga Play — 100 Games</title>
+  <meta name="theme-color" content="#0a122c">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%23101d47'/%3E%3Ccircle cx='18' cy='18' r='11' fill='%23ff8a1f'/%3E%3Ccircle cx='18' cy='18' r='6.5' fill='%230a122c'/%3E%3Ccircle cx='18' cy='18' r='3' fill='%2312b76a'/%3E%3C/svg%3E">
+  <meta name="description" content="Tiranga Play — Win Go colour prediction demo app with 30s, 1m, 3m and 5m auto-synced rounds, virtual coins, trend chart, and full history.">
+  <title>Tiranga Play — Win Go</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles/tokens.css">
-  <link rel="stylesheet" href="styles/shell.css">
-  <link rel="stylesheet" href="styles/games.css">
+  <link rel="stylesheet" href="styles/app.css">
+  <link rel="stylesheet" href="styles/wingo.css">
 </head>
 <body>
   <div class="app-shell" id="appShell">
     <main class="screen-outlet" id="screenOutlet" tabindex="-1"></main>
 
-    <!-- Add to Desktop pill (220x44, centered, 96px above bottom nav) -->
-    <button type="button" class="add-desktop-pill" id="addDesktopPill" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 20h8M12 17v3M12 8v5m0 0-2.5-2.5M12 13l2.5-2.5"/>
-      </svg>
-      <span>Add to Desktop</span>
-    </button>
-
-    <!-- Bottom Nav: Home / Activity / centre GO wheel / Promotion / Account -->
+    <!-- Bottom Navigation -->
     <nav class="bottom-nav" id="bottomNav" aria-label="Primary navigation" hidden>
       <a href="#home" class="nav-item" data-nav="home">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
         <span>Home</span>
       </a>
       <a href="#activity" class="nav-item" data-nav="activity">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/></svg>
         <span>Activity</span>
       </a>
-      <button type="button" class="nav-wheel-btn" id="navGoWheel" data-nav="game/1" aria-label="Play Win Go">
-        <span class="nav-wheel-orb" aria-hidden="true"><span class="nav-wheel-core">GO</span></span>
-        <span class="nav-wheel-label">Get ₹500</span>
+      <button type="button" class="nav-play-btn" id="navPlayWingo" data-nav="wingo" aria-label="Open Win Go">
+        <span class="nav-play-orb" aria-hidden="true"><span>GO</span></span>
+        <span class="nav-play-label">Win Go</span>
       </button>
       <a href="#promotion" class="nav-item" data-nav="promotion">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 15 8l6.5.9-4.7 4.6 1.1 6.5L12 17l-5.9 3 1.1-6.5L2.5 8.9 9 8z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 15 8l6.5.9-4.7 4.6 1.1 6.5L12 17l-5.9 3 1.1-6.5L2.5 8.9 9 8z"/></svg>
         <span>Promotion</span>
       </a>
       <a href="#account" class="nav-item" data-nav="account">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
         <span>Account</span>
       </a>
     </nav>
   </div>
 
-  <!-- Shared Modal Dialog -->
+  <!-- Shared Modal Dialog (native top-layer modal, light dismiss) -->
   <dialog class="tp-dialog" id="appDialog" closedby="any" aria-labelledby="appDialogTitle">
     <div class="dlg-head">
-      <h2 id="appDialogTitle">Dialog</h2>
-      <button type="button" class="icon-btn" id="appDialogClose" style="width:28px;height:28px" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      <h1 id="appDialogTitle">Info</h1>
+      <button type="button" class="icon-btn dlg-close" id="appDialogClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
     <div class="dlg-body" id="appDialogBody"></div>
     <div class="dlg-foot" id="appDialogFoot" hidden></div>
   </dialog>
 
-  <div class="toast-region" id="toastRegion" role="region" aria-label="Notifications"></div>
+  <!-- Slide-Up Bet Slip Bottom Sheet (native <dialog>) -->
+  <dialog class="bet-sheet" id="betSheet" closedby="any" aria-labelledby="betSheetTitle">
+    <div class="bs-head" id="bsHead">
+      <div class="bs-mode" id="betSheetTitle">WinGo 30sec</div>
+      <div class="bs-pick-pill" id="bsPickPill">Select Green</div>
+    </div>
+    <div class="bs-body">
+      <div class="bs-row">
+        <span class="bs-label">Balance</span>
+        <div class="bs-chip-group" id="bsUnits">
+          <button type="button" class="bs-chip" data-unit="1">1</button>
+          <button type="button" class="bs-chip" data-unit="10">10</button>
+          <button type="button" class="bs-chip" data-unit="100">100</button>
+          <button type="button" class="bs-chip" data-unit="1000">1000</button>
+        </div>
+      </div>
+
+      <div class="bs-row">
+        <span class="bs-label">Quantity</span>
+        <div class="bs-stepper">
+          <button type="button" class="bs-step-btn" id="bsQtyMinus" aria-label="Decrease quantity">−</button>
+          <input type="number" id="bsQtyInput" min="1" max="999" value="1" inputmode="numeric" aria-label="Quantity">
+          <button type="button" class="bs-step-btn" id="bsQtyPlus" aria-label="Increase quantity">+</button>
+        </div>
+      </div>
+
+      <div class="bs-mult-row" id="bsMults">
+        <button type="button" class="bs-mult" data-mult="1">X1</button>
+        <button type="button" class="bs-mult" data-mult="5">X5</button>
+        <button type="button" class="bs-mult" data-mult="10">X10</button>
+        <button type="button" class="bs-mult" data-mult="20">X20</button>
+        <button type="button" class="bs-mult" data-mult="50">X50</button>
+        <button type="button" class="bs-mult" data-mult="100">X100</button>
+      </div>
+
+      <label class="bs-agree">
+        <input type="checkbox" id="bsAgree" checked>
+        <span>I agree</span>
+        <button type="button" class="bs-rules-link" id="bsRulesBtn">《Demo Play Rules》</button>
+      </label>
+      <div class="bs-note" id="bsLimitNote">Virtual demo coins only · Period <span id="bsPeriod">-</span></div>
+    </div>
+    <div class="bs-foot">
+      <button type="button" class="bs-cancel" id="bsCancel">Cancel</button>
+      <button type="button" class="bs-confirm" id="bsConfirm">Total amount ₹1.00</button>
+    </div>
+  </dialog>
+
+  <!-- Toast Region -->
+  <div class="toast-region" id="toastRegion" popover="manual" role="region" aria-label="Notifications"></div>
   <div class="sr-only" id="ariaLive" aria-live="polite"></div>
 
-  <!-- Ordered classic deferred scripts (works on http:// and file://) -->
-  <script defer src="js/01-core-rng.js"></script>
-  <script defer src="js/02-core-catalog.js"></script>
-  <script defer src="js/03-core-store.js"></script>
-  <script defer src="js/04-core-engine.js"></script>
-  <script defer src="js/05-core-ui.js"></script>
-  <script defer src="js/06-games-lottery.js"></script>
-  <script defer src="js/07-games-original.js"></script>
-  <script defer src="js/08-games-casino.js"></script>
-  <script defer src="js/09-games-slots-configs.js"></script>
-  <script defer src="js/10-games-slots-engine.js"></script>
-  <script defer src="js/11-games-fishing.js"></script>
-  <script defer src="js/12-games-rummy-cards.js"></script>
-  <script defer src="js/13-games-sports.js"></script>
-  <script defer src="js/15-screens.js"></script>
-  <script defer src="js/16-app.js"></script>
+  <!-- Ordered classic deferred scripts (works on GitHub Pages & file://) -->
+  <script defer src="js/config.js"></script>
+  <script defer src="js/rng.js"></script>
+  <script defer src="js/api.js"></script>
+  <script defer src="js/wingo-ui.js"></script>
+  <script defer src="js/app.js"></script>
 </body>
 </html>
