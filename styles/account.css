@@ -159,7 +159,7 @@
 .ac-hico.red { background: rgba(241, 74, 63, 0.22); }
 .ac-hico.amber { background: rgba(255, 165, 36, 0.22); }
 .ac-hcard strong { display: block; font-size: 12.5px; color: #fff; }
-.ac-hcard span { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+.ac-hcard span:not(.ac-hico) span { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
 
 /* Menu Group Panel */
 .ac-menu-panel {
@@ -381,18 +381,15 @@
 .dep-chip.active { background: var(--blue); border-color: #9ec5ff; color: #fff; }
 
 .dep-sticky-bar {
-  position: sticky;
-  bottom: calc(var(--nav-h) + 6px);
   margin-top: 12px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: 14px;
-  background: rgba(12, 22, 54, 0.96);
+  background: linear-gradient(145deg, #1b3175, #152354);
   border: 1px solid var(--line-strong);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  backdrop-filter: blur(8px);
 }
 
 /* ---------- FILTER CHIPS & RECORD CARDS (Vault / Tx / History) ---------- */

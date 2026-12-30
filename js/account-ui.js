@@ -557,6 +557,14 @@ TP.AccountUI = (function () {
           </div>
         </section>
 
+        <div class="dep-sticky-bar">
+          <div>
+            <div class="text-xs text-muted">Mode · ${activeMode.label}</div>
+            <strong class="text-sm tabular text-gold" id="depPreviewTxt">${TP.Fmt.money(depAmount)}${previewBonus > 0 ? ` + ${TP.Fmt.money(previewBonus)}` : ''}</strong>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="depSubmit">Add Demo Coins</button>
+        </div>
+
         <section class="card mt-3">
           <strong class="text-sm">📘 Demo Instructions</strong>
           <ul class="text-xs text-muted" style="margin:8px 0 0;padding-left:16px;line-height:1.6">
@@ -584,14 +592,6 @@ TP.AccountUI = (function () {
             <div class="ac-rec-row"><span>Order number</span><strong>${TP.Fmt.esc(h.orderNo)}<button type="button" class="ac-copy-btn" data-copy="${TP.Fmt.esc(h.orderNo)}" data-copy-label="Order copied">Copy</button></strong></div>
           </div>
         `).join('') : emptyState('No virtual top-up history yet.')}
-
-        <div class="dep-sticky-bar">
-          <div>
-            <div class="text-xs text-muted">Mode · ${activeMode.label}</div>
-            <strong class="text-sm tabular text-gold" id="depPreviewTxt">${TP.Fmt.money(depAmount)}${previewBonus > 0 ? ` + ${TP.Fmt.money(previewBonus)}` : ''}</strong>
-          </div>
-          <button type="button" class="btn btn-primary btn-sm" id="depSubmit">Add Demo Coins</button>
-        </div>
       </div>
     `;
 
