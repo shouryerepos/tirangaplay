@@ -290,15 +290,13 @@ TP.AviatorUI = (function () {
     const waitLbl = card.querySelector('.av-wait-lbl');
     const actBtn = card.querySelector('.av-act-btn');
     const inp = card.querySelector('.av-amt-inp');
-    const autoRow = card.querySelector('.av-auto-row');
-    const apBtn = card.querySelector('.av-autoplay-btn');
+    const abChk = card.querySelector('.av-autobet-chk');
     const acChk = card.querySelector('.av-switch');
     const acVal = card.querySelector('.av-target-inp');
 
     if (inp && document.activeElement !== inp) inp.value = p.stake.toFixed(2);
-    if (autoRow) autoRow.hidden = p.mode !== 'auto';
     card.querySelectorAll('.av-ptab').forEach((b) => b.classList.toggle('active', b.dataset.pm === p.mode));
-    if (apBtn) { apBtn.classList.toggle('on', p.autoPlay); apBtn.textContent = p.autoPlay ? 'AUTO: ON' : 'AUTO PLAY'; }
+    if (abChk) abChk.checked = p.autoPlay;
     if (acChk) acChk.checked = p.autoCashOn;
     if (acVal && document.activeElement !== acVal) acVal.value = p.autoCashAt.toFixed(2);
 
@@ -705,6 +703,61 @@ TP.AviatorUI = (function () {
     }
     ctx.restore();
 
+    // Subtle night sky stars & glowing moon behind flight curve
+    const nowT = performance.now() * 0.001;
+    const starSeeds = [
+      [0.09, 0.22, 1.3], [0.18, 0.14, 1.0], [0.27, 0.30, 1.5], [0.36, 0.12, 1.1],
+      [0.48, 0.20, 1.2], [0.58, 0.11, 1.4], [0.69, 0.26, 1.0], [0.78, 0.15, 1.6],
+      [0.86, 0.28, 1.1], [0.92, 0.18, 1.3], [0.43, 0.36, 1.0], [0.72, 0.38, 1.2]
+    ];
+    for (let i = 0; i < starSeeds.length; i++) {
+      const [sx, sy, sr] = starSeeds[i];
+      const twinkle = 0.32 + 0.52 * (0.5 + 0.5 * Math.sin(nowT * (1.8 + (i % 3) * 0.7) + i * 2.1));
+      ctx.fillStyle = `rgba(232, 244, 255, ${twinkle.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx * w, sy * h, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const moonR = w >= 640 ? 28 : 20;
+    const moonX = w * 0.14;
+    const moonY = h * 0.23;
+    const moonHalo = ctx.createRadialGradient(moonX, moonY, moonR * 0.4, moonX, moonY, moonR * 2.4);
+    moonHalo.addColorStop(0, 'rgba(218, 232, 255, 0.28)');
+    moonHalo.addColorStop(1, 'rgba(218, 232, 255, 0)');
+    ctx.fillStyle = moonHalo;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, moonR * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    const moonBody = ctx.createRadialGradient(moonX - moonR * 0.28, moonY - moonR * 0.28, moonR * 0.15, moonX, moonY, moonR);
+    moonBody.addColorStop(0, '#f4f7ff');
+    moonBody.addColorStop(0.7, '#b9c8e8');
+    moonBody.addColorStop(1, '#7e90b8');
+    ctx.fillStyle = moonBody;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(108, 122, 158, 0.28)';
+    ctx.beginPath(); ctx.arc(moonX - moonR * 0.22, moonY + moonR * 0.18, moonR * 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(moonX + moonR * 0.26, moonY - moonR * 0.16, moonR * 0.13, 0, Math.PI * 2); ctx.fill();
+
+    // Drifting low cloud layer along the horizon
+    const cloudSpeed = phase === 'flying' ? 28 : 8;
+    const cloudDrift = (nowT * cloudSpeed) % (w + 180);
+    ctx.fillStyle = phase === 'crashed' ? 'rgba(92, 26, 40, 0.32)' : 'rgba(28, 38, 64, 0.44)';
+    for (let c = 0; c < 6; c++) {
+      const baseX = ((c * (w / 4.2)) - cloudDrift + (w + 180) * 2) % (w + 180) - 90;
+      const baseY = oy - (c % 2 === 0 ? 4 : 10);
+      const r1 = w >= 640 ? 34 : 24;
+      ctx.beginPath();
+      ctx.arc(baseX, baseY, r1, Math.PI, 0);
+      ctx.arc(baseX + r1 * 0.85, baseY - r1 * 0.25, r1 * 0.8, Math.PI, 0);
+      ctx.arc(baseX + r1 * 1.65, baseY, r1 * 0.9, Math.PI, 0);
+      ctx.lineTo(baseX + r1 * 2.55, oy + 4);
+      ctx.lineTo(baseX - r1, oy + 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     // Axis ticks (cyan left, warm cream bottom)
     const yTicks = w >= 640 ? 9 : 7;
     const xTicks = w >= 640 ? 11 : 7;
@@ -980,9 +1033,18 @@ TP.AviatorUI = (function () {
   function panelHTML(p) {
     return `
       <div class="av-panel" data-av-panel="${p.idx}">
-        <div class="av-ptabs">
-          <button type="button" class="av-ptab ${p.mode === 'bet' ? 'active' : ''}" data-pm="bet">Bet</button>
-          <button type="button" class="av-ptab ${p.mode === 'auto' ? 'active' : ''}" data-pm="auto">Auto</button>
+        <div class="av-auto-row">
+          <label class="av-chk-label">
+            <input type="checkbox" class="av-switch av-autobet-chk" aria-label="Toggle Autobet" ${p.autoPlay ? 'checked' : ''}>
+            <span>Autobet</span>
+          </label>
+          <div class="av-auto-cash">
+            <label class="av-chk-label">
+              <input type="checkbox" class="av-switch av-autocash-chk" aria-label="Toggle Autowithdrawal" ${p.autoCashOn ? 'checked' : ''}>
+              <span>Autowithdrawal</span>
+            </label>
+            <span class="av-target-wrap">x<input type="number" class="av-target-inp" value="${p.autoCashAt.toFixed(2)}" min="1.10" max="1000" step="0.1" aria-label="Auto withdrawal multiplier"></span>
+          </div>
         </div>
         <div class="av-prow">
           <div class="av-amt-box">
@@ -992,21 +1054,12 @@ TP.AviatorUI = (function () {
               <button type="button" class="av-step-btn" data-step="1" aria-label="Increase stake">+</button>
             </div>
             <div class="av-chips">
-              ${[10, 100, 500, 1000].map((v) => `<button type="button" class="av-chip" data-chip="${v}">${v.toLocaleString('en-IN')}</button>`).join('')}
+              ${[100, 500, 2500, 10000].map((v) => `<button type="button" class="av-chip" data-chip="${v}">${v >= 1000 ? `${v / 1000}K` : v}</button>`).join('')}
             </div>
           </div>
           <div class="av-action-col">
             <div class="av-wait-lbl" hidden>WAITING FOR NEXT ROUND</div>
             <button type="button" class="av-act-btn bet">BET<span>${p.stake.toFixed(2)} INR</span></button>
-          </div>
-        </div>
-        <div class="av-auto-row" ${p.mode === 'auto' ? '' : 'hidden'}>
-          <button type="button" class="av-autoplay-btn ${p.autoPlay ? 'on' : ''}">${p.autoPlay ? 'AUTO: ON' : 'AUTO PLAY'}</button>
-          <div class="av-auto-cash">
-            <span>Auto Cash Out</span>
-            <input type="checkbox" class="av-switch" aria-label="Toggle auto cash out" ${p.autoCashOn ? 'checked' : ''}>
-            <input type="number" class="av-target-inp" value="${p.autoCashAt.toFixed(2)}" min="1.10" max="1000" step="0.1" aria-label="Auto cash out multiplier">
-            <span>×</span>
           </div>
         </div>
       </div>
@@ -1178,11 +1231,6 @@ TP.AviatorUI = (function () {
 
     panels.forEach((p) => {
       const card = root.querySelector(`[data-av-panel="${p.idx}"]`);
-      card.querySelectorAll('.av-ptab').forEach((btn) => btn.addEventListener('click', () => {
-        p.mode = btn.dataset.pm;
-        TP.Sound.tap();
-        refreshPanelUI(p);
-      }));
       card.querySelectorAll('[data-step]').forEach((btn) => btn.addEventListener('click', () => {
         const delta = Number(btn.dataset.step) * (p.stake >= 100 ? 10 : 5);
         p.stake = Math.max(1, Math.min(100000, p.stake + delta));
@@ -1202,15 +1250,15 @@ TP.AviatorUI = (function () {
           if (sp) sp.textContent = `${p.stake.toFixed(2)} INR`;
         }
       });
-      card.querySelector('.av-autoplay-btn').addEventListener('click', () => {
-        p.autoPlay = !p.autoPlay;
+      card.querySelector('.av-autobet-chk').addEventListener('change', (e) => {
+        p.autoPlay = e.target.checked;
         TP.Sound.tap();
         if (p.autoPlay && p.state === 'idle') {
           tryPlaceBet(p, phase === 'waiting');
         }
         refreshPanelUI(p);
       });
-      card.querySelector('.av-switch').addEventListener('change', (e) => {
+      card.querySelector('.av-autocash-chk').addEventListener('change', (e) => {
         p.autoCashOn = e.target.checked;
         TP.Sound.tap();
       });

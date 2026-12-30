@@ -8,6 +8,7 @@
    ===================================================================== */
 window.TP_CONFIG = {
   API_BASE: '',
+  CLERK_PUBLISHABLE_KEY: '', // Paste your Clerk pk_test_/pk_live_ key here to enable live email OTP
   APP_NAME: 'Tiranga Play',
   START_BALANCE: 500,
   LOCK_SECONDS: 5,       // Betting locks with big 05..01 countdown overlay

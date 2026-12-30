@@ -185,6 +185,11 @@ TP.WinGoUI = (function () {
     root.querySelectorAll('[data-wg-d]').forEach((el, i) => { el.textContent = digits[i]; });
     const perEl = root.querySelector('#wgPeriod');
     if (perEl) perEl.textContent = snap.period;
+    const tFill = root.querySelector('#wgTimerFill');
+    if (tFill) {
+      const pct = Math.max(0, Math.min(100, (Number(snap.secondsLeft) / Math.max(1, Number(activeMode))) * 100));
+      tFill.style.width = `${pct.toFixed(1)}%`;
+    }
 
     // Update last 5 balls if period rolled
     const prevPer = lastSeenPeriodByMode[activeMode];
@@ -439,6 +444,7 @@ TP.WinGoUI = (function () {
             </div>
             <div class="wg-period" id="wgPeriod">-</div>
           </div>
+          <div class="wg-timer-bar" aria-hidden="true"><div class="wg-timer-fill" id="wgTimerFill" style="width:100%"></div></div>
         </section>
 
         <div id="wgBannerSlot">${renderResultBannerHTML()}</div>

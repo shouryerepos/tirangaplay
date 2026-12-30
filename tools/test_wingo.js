@@ -148,7 +148,24 @@ const CFG = sandbox.TP_CONFIG;
   assert.strictEqual(TP.API.getNotifications().length, 3);
   assert.strictEqual(TP.API.getCoupons().length, 4);
 
-  // Verify two separate devices (fresh VM context) see the EXACT same Win Go & Aviator fallback state at same UTC timestamp
+  // Lucky Jet persistence, refund, cash-out & email OTP login fallback
+  const balBeforeLj = TP.API.getUser().balance;
+  const lj1 = TP.API.createLuckyJetBet({ roundId: 42, stake: 40, panel: 1 });
+  assert.strictEqual(lj1.ok, true);
+  assert.strictEqual(TP.API.getUser().balance, balBeforeLj - 40);
+  assert.strictEqual(TP.API.refundLuckyJetBet(lj1.bet.id), true);
+  assert.strictEqual(TP.API.getUser().balance, balBeforeLj);
+  const lj2 = TP.API.createLuckyJetBet({ roundId: 43, stake: 50, panel: 2 });
+  assert.strictEqual(TP.API.settleLuckyJetBet(lj2.bet.id, 125, 3.00, 2.50), true);
+  assert.strictEqual(TP.API.getUser().balance, balBeforeLj + 75);
+  assert.strictEqual(TP.API.getLuckyJetBets().length, 1);
+  assert.strictEqual(TP.API.getGameStats().luckyjet.totalBets, 1);
+  assert.strictEqual(TP.API.getUnifiedGameHistory().length, 4);
+
+  await TP.API.loginEmail('player@example.com');
+  assert.strictEqual(TP.API.getUser().email, 'player@example.com');
+
+  // Verify two separate devices (fresh VM context) see the EXACT same Win Go, Aviator & Lucky Jet fallback state at same UTC timestamp
   const second = {
     window: {},
     localStorage: { _m: {}, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); }, removeItem(k) { delete this._m[k]; } },
@@ -160,7 +177,7 @@ const CFG = sandbox.TP_CONFIG;
   };
   second.window = second;
   vm.createContext(second);
-  for (const f of ['config.js', 'rng.js', 'api.js', 'aviator-ui.js']) {
+  for (const f of ['config.js', 'rng.js', 'api.js', 'aviator-ui.js', 'luckyjet-ui.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), second, { filename: f });
   }
   const h2 = await second.TP.API.getHistory(30, 1, 10);
@@ -172,5 +189,10 @@ const CFG = sandbox.TP_CONFIG;
   const avM2 = second.TP.AviatorUI.getLatestMult();
   assert.strictEqual(avM1, avM2, `Aviator latest mult mismatch: ${avM1} vs ${avM2}`);
 
-  console.log('FRONTEND WINGO + ACTIVITY + AVIATOR + ACCOUNT + CROSS-DEVICE SYNC TESTS PASSED!');
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'luckyjet-ui.js'), 'utf8'), sandbox, { filename: 'luckyjet-ui.js' });
+  const ljM1 = sandbox.TP.LuckyJetUI.getLatestMult();
+  const ljM2 = second.TP.LuckyJetUI.getLatestMult();
+  assert.strictEqual(ljM1, ljM2, `Lucky Jet latest mult mismatch: ${ljM1} vs ${ljM2}`);
+
+  console.log('FRONTEND WINGO + ACTIVITY + AVIATOR + LUCKY JET + ACCOUNT + EMAIL OTP TESTS PASSED!');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -74,7 +74,7 @@ TP.API = (function () {
   async function http(path, opts) {
     const headers = { 'Content-Type': 'application/json', ...(opts && opts.headers) };
     if (local.session.token) headers.Authorization = `Bearer ${local.session.token}`;
-    const res = await fetch(`${BASE}${path}`, { ...opts, headers });
+    const res = await fetch(`${BASE}${path}`, { credentials: 'include', ...opts, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     return data;
@@ -267,11 +267,79 @@ TP.API = (function () {
   }
 
   // ---------- Public Methods ----------
+  async function exchangeClerkSession(clerkJwt) {
+    if (!isLive) throw new Error('Live API_BASE is not configured.');
+    const data = await http('/api/auth/session', {
+      method: 'POST',
+      body: JSON.stringify({ token: clerkJwt || undefined }),
+      headers: clerkJwt ? { Authorization: `Bearer ${clerkJwt}` } : {}
+    });
+    // Store NO session token in localStorage — rely strictly on httpOnly cookie
+    local.session = { loggedIn: true, token: '', mode: 'clerk' };
+    if (data && data.user) {
+      local.user = {
+        ...local.user,
+        id: data.user.id,
+        email: data.user.email,
+        name: data.user.name || (data.user.email ? data.user.email.split('@')[0].toUpperCase() : local.user.name),
+        balance: Number(data.user.balance ?? local.user.balance)
+      };
+    }
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return local.user;
+  }
+
+  async function loginEmail(email, opts) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Please enter a valid email address.');
+    }
+    if (isLive && opts && opts.clerkJwt) {
+      return exchangeClerkSession(opts.clerkJwt);
+    }
+    local.session = { loggedIn: true, token: '', mode: 'demo' };
+    local.user.email = cleanEmail;
+    if (!local.user.name || local.user.name === 'PLAYER01') {
+      local.user.name = cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 14).toUpperCase() || 'PLAYER01';
+    }
+    local.user.lastLogin = TP.Fmt.dateTime();
+    ensureAccount();
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return local.user;
+  }
+
+  async function registerEmail({ email, name, inviteCode, clerkJwt }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Please enter a valid email address.');
+    }
+    if (isLive && clerkJwt) {
+      return exchangeClerkSession(clerkJwt);
+    }
+    const cleanName = String(name || '').trim() || cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 14).toUpperCase() || 'PLAYER01';
+    local.session = { loggedIn: true, token: '', mode: 'demo' };
+    local.user = {
+      ...local.user,
+      email: cleanEmail,
+      name: cleanName,
+      uid: String(Math.floor(1000000 + Math.random() * 8999999)),
+      balance: TP_CONFIG.START_BALANCE,
+      referredBy: String(inviteCode || '').trim().toUpperCase(),
+      lastLogin: TP.Fmt.dateTime()
+    };
+    ensureAccount();
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return local.user;
+  }
+
   async function login(phone, password) {
     const cleanPhone = String(phone || '').trim() || '9876543210';
     if (isLive) {
       const data = await http('/api/auth/login', { method: 'POST', body: JSON.stringify({ phone: cleanPhone, password }) });
-      local.session = { loggedIn: true, token: data.token };
+      local.session = { loggedIn: true, token: data.token || '' };
       local.user = data.user;
       saveLocal();
       emit('wallet', local.user.balance);
@@ -291,7 +359,7 @@ TP.API = (function () {
     const cleanName = String(name || '').trim() || `PLAYER${cleanPhone.slice(-4)}`;
     if (isLive) {
       const data = await http('/api/auth/register', { method: 'POST', body: JSON.stringify({ phone: cleanPhone, name: cleanName, password }) });
-      local.session = { loggedIn: true, token: data.token };
+      local.session = { loggedIn: true, token: data.token || '' };
       local.user = data.user;
       saveLocal();
       emit('wallet', local.user.balance);
@@ -312,14 +380,17 @@ TP.API = (function () {
   }
 
   function logout() {
-    local.session = { loggedIn: false, token: '' };
+    if (isLive) {
+      http('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    }
+    local.session = { loggedIn: false, token: '', mode: '' };
     saveLocal();
   }
 
   async function refreshUser() {
-    if (isLive && local.session.token) {
+    if (isLive && (local.session.token || local.session.loggedIn)) {
       const data = await http('/api/me');
-      local.user = data.user;
+      if (data && data.user) local.user = data.user;
       saveLocal();
       emit('wallet', local.user.balance);
     }
@@ -579,6 +650,12 @@ TP.API = (function () {
       if (b.createdAt >= weekStart) weekly += s;
     }
     for (const b of (local.aviatorBets || [])) {
+      const s = Number(b.stake) || 0;
+      total += s;
+      if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
+      if (b.createdAt >= weekStart) weekly += s;
+    }
+    for (const b of (local.luckyJetBets || [])) {
       const s = Number(b.stake) || 0;
       total += s;
       if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
@@ -879,6 +956,12 @@ TP.API = (function () {
         game: `Aviator #${b.roundId}`,
         exp: Math.max(1, Math.round(Number(b.stake) || 0)),
         ts: b.createdAt
+      })),
+      ...(local.luckyJetBets || []).map((b) => ({
+        id: b.id,
+        game: `Lucky Jet #${b.roundId}`,
+        exp: Math.max(1, Math.round(Number(b.stake) || 0)),
+        ts: b.createdAt
       }))
     ].sort((a, b) => b.ts - a.ts).slice(0, 50);
 
@@ -1038,7 +1121,19 @@ TP.API = (function () {
       resultText: b.crashAt ? `Flew @ ${Number(b.crashAt).toFixed(2)}×` : 'In flight',
       ts: b.createdAt
     }));
-    return [...wg, ...av].sort((a, b) => b.ts - a.ts).slice(0, 120);
+    const lj = (local.luckyJetBets || []).map((b) => ({
+      id: b.id,
+      game: 'luckyjet',
+      title: `Lucky Jet #${b.roundId}`,
+      period: `LJ${b.roundId}`,
+      detail: `Panel ${b.panel}${b.cashedAt ? ` · Out ${Number(b.cashedAt).toFixed(2)}×` : ''}`,
+      stake: Number(b.stake) || 0,
+      payout: Number(b.payout) || 0,
+      status: b.status,
+      resultText: b.crashAt ? `Flew @ ${Number(b.crashAt).toFixed(2)}×` : 'In flight',
+      ts: b.createdAt
+    }));
+    return [...wg, ...av, ...lj].sort((a, b) => b.ts - a.ts).slice(0, 120);
   }
 
   function calcStats(list) {
@@ -1070,10 +1165,12 @@ TP.API = (function () {
   function getGameStats() {
     const wg = calcStats(local.bets || []);
     const av = calcStats(local.aviatorBets || []);
+    const lj = calcStats(local.luckyJetBets || []);
     return {
-      all: calcStats([...(local.bets || []), ...(local.aviatorBets || [])]),
+      all: calcStats([...(local.bets || []), ...(local.aviatorBets || []), ...(local.luckyJetBets || [])]),
       wingo: wg,
-      aviator: av
+      aviator: av,
+      luckyjet: lj
     };
   }
 
@@ -1134,6 +1231,7 @@ TP.API = (function () {
     const keepSession = local.session;
     const keepHistory = local.history;
     const keepAvHistory = local.aviatorHistory;
+    const keepLjHistory = local.luckyJetHistory;
     local = {
       session: keepSession,
       user: {
@@ -1148,6 +1246,8 @@ TP.API = (function () {
       bets: [],
       aviatorBets: [],
       aviatorHistory: keepAvHistory || [],
+      luckyJetBets: [],
+      luckyJetHistory: keepLjHistory || [],
       transactions: [
         { id: TP.Fmt.uid('tx'), type: 'bonus', label: 'Demo Account Reset', amount: TP_CONFIG.START_BALANCE, balanceAfter: TP_CONFIG.START_BALANCE, ts: Date.now() }
       ],
@@ -1261,6 +1361,101 @@ TP.API = (function () {
     return true;
   }
 
+  // ---------- Lucky Jet Virtual Persistence (independent crash table) ----------
+  function ensureLuckyJet() {
+    if (!Array.isArray(local.luckyJetBets)) local.luckyJetBets = [];
+    if (!Array.isArray(local.luckyJetHistory)) local.luckyJetHistory = [];
+  }
+  function getLuckyJetHistory() {
+    ensureLuckyJet();
+    return local.luckyJetHistory;
+  }
+  function setLuckyJetHistory(arr) {
+    ensureLuckyJet();
+    local.luckyJetHistory = Array.isArray(arr) ? arr.slice(0, 60) : [];
+    saveLocal();
+  }
+  function getLuckyJetBets() {
+    ensureLuckyJet();
+    return local.luckyJetBets;
+  }
+  function createLuckyJetBet({ roundId, stake, panel }) {
+    ensureLuckyJet();
+    const s = Math.round(Number(stake) * 100) / 100;
+    if (!Number.isFinite(s) || s < 1 || s > TP_CONFIG.MAX_BET) return { ok: false, msg: `Bet must be ₹1 – ₹${TP_CONFIG.MAX_BET.toLocaleString('en-IN')}.` };
+    if (local.user.balance < s) return { ok: false, msg: 'Insufficient virtual balance.' };
+    local.user.balance = Math.round((local.user.balance - s) * 100) / 100;
+    const bet = {
+      id: TP.Fmt.uid('lj'),
+      roundId,
+      panel,
+      stake: s,
+      payout: 0,
+      cashedAt: 0,
+      crashAt: 0,
+      status: 'pending',
+      createdAt: Date.now()
+    };
+    local.luckyJetBets.unshift(bet);
+    if (local.luckyJetBets.length > 200) local.luckyJetBets.length = 200;
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'bet',
+      label: `Lucky Jet #${roundId} (Bet ${panel})`,
+      amount: -s,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    if (local.transactions.length > 300) local.transactions.length = 300;
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return { ok: true, bet };
+  }
+  function refundLuckyJetBet(betId) {
+    ensureLuckyJet();
+    const idx = local.luckyJetBets.findIndex((b) => b.id === betId && b.status === 'pending');
+    if (idx === -1) return false;
+    const b = local.luckyJetBets[idx];
+    local.user.balance = Math.round((local.user.balance + b.stake) * 100) / 100;
+    local.luckyJetBets.splice(idx, 1);
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'refund',
+      label: `Lucky Jet Cancelled (#${b.roundId})`,
+      amount: b.stake,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return true;
+  }
+  function settleLuckyJetBet(betId, payout, crashAt, cashedAt) {
+    ensureLuckyJet();
+    const b = local.luckyJetBets.find((x) => x.id === betId);
+    if (!b || b.status !== 'pending') return false;
+    const pay = Math.round((Number(payout) || 0) * 100) / 100;
+    b.payout = pay;
+    if (crashAt) b.crashAt = Number(crashAt);
+    if (cashedAt) b.cashedAt = Number(cashedAt);
+    b.status = pay > 0 ? 'win' : 'loss';
+    if (pay > 0) {
+      local.user.balance = Math.round((local.user.balance + pay) * 100) / 100;
+      local.transactions.unshift({
+        id: TP.Fmt.uid('tx'),
+        type: 'win',
+        label: `Lucky Jet Cash Out (${Number(cashedAt).toFixed(2)}×)`,
+        amount: pay,
+        balanceAfter: local.user.balance,
+        ts: Date.now()
+      });
+      if (local.transactions.length > 300) local.transactions.length = 300;
+    }
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return true;
+  }
+
   // ---------- Aviator Live Backend Sync (when API_BASE is set) ----------
   function setServerOffset(serverTimeMs) {
     if (Number.isFinite(Number(serverTimeMs))) {
@@ -1273,7 +1468,7 @@ TP.API = (function () {
     return data;
   }
   async function getAviatorMyBetsRemote() {
-    if (!local.session.token) return { items: [] };
+    if (!local.session.token && !local.session.loggedIn) return { items: [] };
     return http('/api/aviator/my-bets');
   }
   async function placeAviatorBetRemote({ panel, stake, autoCashAt, roundId }) {
@@ -1370,6 +1565,9 @@ TP.API = (function () {
     getActivity: () => ensureActivity(),
     getSound: () => local.settings.sound !== false,
     setSound,
+    exchangeClerkSession,
+    loginEmail,
+    registerEmail,
     login,
     register,
     logout,
@@ -1420,6 +1618,12 @@ TP.API = (function () {
     createAviatorBet,
     refundAviatorBet,
     settleAviatorBet,
+    getLuckyJetHistory,
+    setLuckyJetHistory,
+    getLuckyJetBets,
+    createLuckyJetBet,
+    refundLuckyJetBet,
+    settleLuckyJetBet,
     getAviatorStateRemote,
     getAviatorMyBetsRemote,
     placeAviatorBetRemote,

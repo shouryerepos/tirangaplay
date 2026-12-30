@@ -3,7 +3,7 @@
    Round History Drawer, All Bets / My Bets / Top Tabs & Provably Fair
    ===================================================================== */
 
-.av-screen { padding-bottom: calc(var(--nav-h) + 34px); }
+.av-screen { padding-bottom: calc(var(--nav-h) + 58px); }
 
 /* Header Strip */
 .av-subhead {
@@ -148,7 +148,7 @@
 /* Flight Stage Canvas */
 .av-stage {
   position: relative;
-  height: 196px;
+  height: 240px;
   border-radius: 14px;
   overflow: hidden;
   background: #0b0d14;
@@ -322,61 +322,76 @@
 .av-act-btn.cashout { background: linear-gradient(180deg, #f3a11a, #cf7906); border-color: #ffe08a; }
 
 .av-auto-row {
-  margin-top: 9px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: nowrap;
 }
-.av-autoplay-btn {
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: #234978;
-  border: 1px solid rgba(90, 165, 255, 0.5);
-  color: #e6f2ff;
-  font-size: 10.5px;
-  font-weight: 800;
-  text-transform: uppercase;
+.av-chk-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #dbe6ff;
+  cursor: pointer;
+  white-space: nowrap;
 }
-.av-autoplay-btn.on { background: #1d7e42; border-color: #6df7a6; }
-.av-auto-cash { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #b7c2dc; }
 .av-switch {
   appearance: none;
   -webkit-appearance: none;
-  width: 34px;
-  height: 19px;
-  border-radius: 999px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
   background: #0b0e15;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
   position: relative;
   cursor: pointer;
+  flex-shrink: 0;
 }
-.av-switch::before {
-  content: "";
+.av-switch:checked {
+  background: #26a65b;
+  border-color: #6df7a6;
+}
+.av-switch:checked::after {
+  content: "✓";
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: #b7c2dc;
-  transition: transform 0.16s;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
 }
-.av-switch:checked { background: #26a65b; border-color: #6df7a6; }
-.av-switch:checked::before { transform: translateX(15px); background: #fff; }
-.av-target-inp {
-  width: 56px;
-  height: 26px;
-  border-radius: 999px;
+.av-auto-cash { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #dbe6ff; }
+.av-target-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 8px;
   background: #0b0e15;
   border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #93a2cd;
+}
+.av-target-inp {
+  width: 44px;
+  height: 24px;
+  border: 0;
+  background: transparent;
   text-align: center;
   font-size: 12px;
   font-weight: 800;
   color: #fff;
+  outline: none;
   font-variant-numeric: tabular-nums;
 }
 
@@ -678,7 +693,7 @@
 
 /* Tablet (640px – 959px): wider stage + side-by-side dual bet panels */
 @media (min-width: 640px) {
-  .av-stage { height: 270px; }
+  .av-stage { height: 300px; }
   .av-hud-mult { font-size: 56px; }
   .av-panels-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
   .av-drawer-grid { grid-template-columns: repeat(9, 1fr); }
