@@ -1,6 +1,6 @@
 /* =====================================================================
-   Tiranga Play · Win Go — App Shell, Shared UI, Screens & Router
-   Single-game lobby using user-uploaded assets/wingo-card.jpg!
+   TirangaPlay — App Shell, Shared UI, Auth & Serial Lobby Router
+   Win Go (30s–5m), Aviator & Lucky Jet with text-free tile art.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -40,6 +40,7 @@ TP.UI = (function () {
   const uxSheetTitle = document.getElementById('uxSheetTitle');
   const uxSheetBody = document.getElementById('uxSheetBody');
   let uxToastTimer = null;
+  let sheetHideTimer = null;
   let balAnimRaf = null;
   let lastAnimatedBal = null;
 
@@ -65,25 +66,41 @@ TP.UI = (function () {
     showToast(msg, kind);
   }
 
-  function closeSheet() {
+  function closeSheet(immediate) {
+    if (sheetHideTimer) { clearTimeout(sheetHideTimer); sheetHideTimer = null; }
     if (uxSheet) uxSheet.classList.remove('open');
     if (uxScrim) uxScrim.classList.remove('open');
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (immediate || reduced) {
+      if (uxSheet) uxSheet.hidden = true;
+      if (uxScrim) uxScrim.hidden = true;
+    } else {
+      sheetHideTimer = setTimeout(() => {
+        if (uxSheet && !uxSheet.classList.contains('open')) uxSheet.hidden = true;
+        if (uxScrim && !uxScrim.classList.contains('open')) uxScrim.hidden = true;
+        sheetHideTimer = null;
+      }, 220);
+    }
   }
 
   function openSheet({ title, body, onMount }) {
     if (!uxSheet || !uxScrim) return;
-    uxSheetTitle.textContent = title || 'Tiranga Play';
+    if (sheetHideTimer) { clearTimeout(sheetHideTimer); sheetHideTimer = null; }
+    uxSheetTitle.textContent = title || 'TirangaPlay';
     uxSheetBody.innerHTML = body || '';
+    uxScrim.hidden = false;
+    uxSheet.hidden = false;
+    void uxSheet.offsetHeight;
     uxScrim.classList.add('open');
     uxSheet.classList.add('open');
-    if (onMount) onMount(uxSheet, closeSheet);
+    if (onMount) onMount(uxSheet, () => closeSheet(false));
   }
 
-  if (uxScrim) uxScrim.addEventListener('click', closeSheet);
+  if (uxScrim) uxScrim.addEventListener('click', () => closeSheet(false));
   const uxSheetClose = document.getElementById('uxSheetClose');
-  if (uxSheetClose) uxSheetClose.addEventListener('click', closeSheet);
+  if (uxSheetClose) uxSheetClose.addEventListener('click', () => closeSheet(false));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && uxSheet && uxSheet.classList.contains('open')) closeSheet();
+    if (e.key === 'Escape' && uxSheet && uxSheet.classList.contains('open')) closeSheet(false);
   });
 
   function animateBalance(nextBal) {
@@ -119,7 +136,7 @@ TP.UI = (function () {
   }
 
   function openDialog({ title, body, foot, onMount }) {
-    dlgTitle.textContent = title || 'Tiranga Play';
+    dlgTitle.textContent = title || 'TirangaPlay';
     dlgBody.innerHTML = body || '';
     if (foot) { dlgFoot.innerHTML = foot; dlgFoot.hidden = false; } else { dlgFoot.innerHTML = ''; dlgFoot.hidden = true; }
     if (dlg.open) dlg.close();
@@ -127,11 +144,15 @@ TP.UI = (function () {
     if (onMount) onMount(dlg, () => dlg.close());
   }
 
+  function balPillHTML(balance, showMode) {
+    const syncCls = TP.API.isLive ? 'live' : '';
+    const syncLbl = TP.API.isLive ? 'LIVE' : 'DEMO';
+    return `<button type="button" class="bal-pill" data-go="account" aria-label="Account balance ${TP.Fmt.money(balance)}">${showMode ? `<span class="bal-mode ${syncCls}" title="${TP.API.isLive ? 'Connected to live backend server' : 'Continuous wall-clock demo sync'}">${syncLbl}</span>` : ''}<span class="coin">₹</span><span data-bal>${TP.Fmt.money(balance)}</span></button>`;
+  }
+
   function topBar({ title, back, rightBadge }) {
     const user = TP.API.getUser();
     lastAnimatedBal = Number(user.balance) || 0;
-    const syncCls = TP.API.isLive ? 'live' : '';
-    const syncLbl = TP.API.isLive ? 'LIVE' : 'DEMO';
     const left = back
       ? `<button type="button" class="icon-btn" data-go="${back}" aria-label="Back" style="min-width:44px;min-height:44px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button><strong style="font-size:15.5px;white-space:nowrap">${TP.Fmt.esc(title)}</strong>`
       : `<div class="wordmark">${LOGO_SVG}<span>Tiranga<span class="wm-accent">Play</span></span></div>`;
@@ -139,8 +160,7 @@ TP.UI = (function () {
       <header class="top-bar">
         <div class="tb-left">${left}</div>
         <div class="tb-right">
-          ${rightBadge ? `<span class="sync-badge ${syncCls}" title="${TP.API.isLive ? 'Connected to live backend server' : 'Continuous wall-clock demo sync'}">${syncLbl}</span>` : ''}
-          <button type="button" class="bal-pill" data-go="account"><span class="coin">₹</span><span data-bal>${TP.Fmt.money(user.balance)}</span></button>
+          ${balPillHTML(user.balance, rightBadge !== false)}
         </div>
       </header>
     `;
@@ -232,7 +252,7 @@ TP.UI = (function () {
     });
   }
 
-  return { LOGO_SVG, toast, showToast, openSheet, closeSheet, haptic, animateBalance, openDialog, topBar, bindTopBar, openInfoDialog, openAddCoinsDialog, openVaultDialog };
+  return { LOGO_SVG, toast, showToast, openSheet, closeSheet, haptic, animateBalance, openDialog, balPillHTML, topBar, bindTopBar, openInfoDialog, openAddCoinsDialog, openVaultDialog };
 })();
 
 TP.App = (function () {
@@ -243,7 +263,7 @@ TP.App = (function () {
   function parseHash() {
     const raw = (location.hash || '').replace(/^#/, '').trim();
     const logged = TP.API.isLoggedIn();
-    if (!logged && raw !== 'register') return 'login';
+    if (!logged && raw !== 'register' && raw !== 'reset') return 'login';
     if (raw === 'admin') {
       try { history.replaceState(null, '', logged ? '#home' : '#login'); } catch { /* */ }
       return logged ? 'home' : 'login';
@@ -255,6 +275,7 @@ TP.App = (function () {
   const SHIELD_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5.5v5.6c0 5.1 3.4 9.7 8 10.9 4.6-1.2 8-5.8 8-10.9V5.5L12 2Zm-1 14.2-3.3-3.3 1.4-1.4 1.9 1.9 4.6-4.6 1.4 1.4-6 6Z"/></svg>`;
   const LOCK_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V7Zm2 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></svg>`;
   const INVITE_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4ZM8 12a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm8 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4ZM8 14c-2.33 0-6 1.17-6 3.5V20h4v-2c0-1.5.75-2.75 2-3.7Z"/></svg>`;
+  const EYE_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
   const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" width="22" height="22"><path d="m15 18-6-6 6-6"/></svg>`;
 
   let clerkReadyPromise = null;
@@ -315,181 +336,105 @@ TP.App = (function () {
     }, 1000);
   }
 
+  function bindEyeToggles(root) {
+    root.querySelectorAll('[data-eye]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inp = root.querySelector(`#${btn.dataset.eye}`);
+        if (!inp) return;
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+    });
+  }
+
   function openPrivacyDialog() {
     TP.UI.openDialog({
       title: 'Privacy Agreement (Demo)',
-      body: `<p class="text-sm text-muted">Tiranga Play runs strictly with virtual, non-redeemable demo coins. Email authentication uses Clerk Email OTP when configured with <code>CLERK_PUBLISHABLE_KEY</code> and an httpOnly session cookie from <code>tirangaplay-api</code>. No phone numbers or real-money payment details are collected.</p>`
+      body: `<p class="text-sm text-muted">TirangaPlay runs strictly with virtual, non-redeemable demo coins. Email sign-in, OTP verification, and password reset use Clerk when <code>CLERK_PUBLISHABLE_KEY</code> is configured, with an httpOnly session cookie from <code>tirangaplay-api</code>. No phone numbers or real-money payment details are collected.</p>`
     });
   }
 
   function renderLogin(root) {
     clearAuthTimer();
-    let step = 1;
-    let savedEmail = '';
-    let clerkSignInAttempt = null;
-
-    function draw() {
-      root.innerHTML = `
-        <div class="auth-screen">
-          <div class="auth-topbar">
-            <button type="button" class="icon-btn" id="authBackBtn" aria-label="Back">${BACK_SVG}</button>
-            <div class="auth-wordmark"><span>7</span>iranga</div>
-            <span style="width:36px"></span>
-          </div>
-
-          <h1 class="auth-hero-title">Log in</h1>
-          <p class="auth-hero-sub">${step === 1
-            ? 'Enter your email address to receive a 6-digit verification code (Email OTP only).'
-            : `Enter the 6-digit OTP code sent to <strong style="color:#fff">${TP.Fmt.esc(savedEmail)}</strong>.`}</p>
-
-          <div class="auth-tab-bar">${MAIL_ICO}<span>Email OTP</span></div>
-
-          ${step === 1 ? `
-            <form id="loginEmailForm" novalidate>
-              <label class="auth-label" for="lgEmail">${MAIL_ICO}<span>Mail</span></label>
-              <div class="auth-input-wrap">
-                <input type="email" id="lgEmail" placeholder="please input your email" value="${TP.Fmt.esc(savedEmail)}" autocomplete="email" required>
-              </div>
-              <button type="submit" class="auth-primary-btn" id="lgContinueBtn">Continue</button>
-              <button type="button" class="auth-outline-btn" data-go="register">Don't have an account? <strong>Register</strong></button>
-            </form>
-          ` : `
-            <form id="loginOtpForm" novalidate>
-              <label class="auth-label">${SHIELD_ICO}<span>6-Digit Verification Code</span></label>
-              <div class="auth-otp-row" id="lgOtpRow">
-                ${[0, 1, 2, 3, 4, 5].map((i) => `<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="auth-otp-box" data-otp-i="${i}" aria-label="Digit ${i + 1}">`).join('')}
-              </div>
-              <div class="auth-resend-row">
-                <button type="button" class="auth-link-btn" id="lgChangeEmail">Change email</button>
-                <button type="button" class="auth-link-btn" id="lgResendBtn" data-orig-label="Resend code">Resend code</button>
-              </div>
-              <button type="submit" class="auth-primary-btn" id="lgVerifyBtn">Verify & Log in</button>
-              <button type="button" class="auth-outline-btn" data-go="register">Don't have an account? <strong>Register</strong></button>
-            </form>
-          `}
-
-          <div class="auth-clerk-note">
-            ${hasClerk()
-              ? 'Secured by Clerk Email OTP + httpOnly session cookie.'
-              : 'Demo preview mode — use OTP code <strong style="color:#fff">123456</strong>. Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live Clerk Email OTP.'}
-          </div>
+    root.innerHTML = `
+      <div class="auth-screen">
+        <div class="auth-topbar">
+          <button type="button" class="icon-btn" id="authBackBtn" aria-label="Back">${BACK_SVG}</button>
+          <div class="auth-brand">Tiranga<i>Play</i></div>
+          <span style="width:34px"></span>
         </div>
-      `;
 
-      TP.UI.bindTopBar(root);
-      root.querySelector('#authBackBtn').addEventListener('click', () => {
-        if (step === 2) { step = 1; draw(); }
-        else TP.UI.toast('Log in with your email to open Tiranga Play.', 'info');
-      });
+        <h1 class="auth-hero-title">Log in</h1>
+        <p class="auth-hero-sub">Sign in with your email and password to continue.</p>
 
-      if (step === 1) {
-        root.querySelector('#loginEmailForm').addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const email = (root.querySelector('#lgEmail').value || '').trim().toLowerCase();
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            TP.UI.toast('Please enter a valid email address.', 'error');
-            return;
-          }
-          const btn = root.querySelector('#lgContinueBtn');
-          btn.disabled = true;
-          savedEmail = email;
-          try {
-            if (hasClerk()) {
-              const clerk = await loadClerk();
-              if (clerk && clerk.client) {
-                const si = await clerk.client.signIn.create({ identifier: email });
-                const factor = si.supportedFirstFactors && si.supportedFirstFactors.find((f) => f.strategy === 'email_code');
-                if (!factor) throw new Error('Email OTP factor is not enabled in Clerk.');
-                await si.prepareFirstFactor({ strategy: 'email_code', emailAddressId: factor.emailAddressId });
-                clerkSignInAttempt = si;
-              }
-            }
-            step = 2;
-            draw();
-            TP.UI.toast(hasClerk() ? `OTP sent to ${email}` : 'Demo OTP ready: enter 123456', 'info');
-          } catch (err) {
-            TP.UI.toast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Could not send OTP.', 'error');
-          } finally {
-            if (btn) btn.disabled = false;
-          }
-        });
-      } else {
-        const boxes = [...root.querySelectorAll('.auth-otp-box')];
-        if (boxes[0]) boxes[0].focus();
-        boxes.forEach((box, idx) => {
-          box.addEventListener('input', () => {
-            box.value = box.value.replace(/\D/g, '').slice(0, 1);
-            if (box.value && boxes[idx + 1]) boxes[idx + 1].focus();
-          });
-          box.addEventListener('keydown', (e) => {
-            if (e.key === 'Backspace' && !box.value && boxes[idx - 1]) boxes[idx - 1].focus();
-          });
-          box.addEventListener('paste', (e) => {
-            const digits = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
-            if (digits) {
-              e.preventDefault();
-              digits.split('').forEach((ch, j) => { if (boxes[j]) boxes[j].value = ch; });
-              if (boxes[Math.min(5, digits.length - 1)]) boxes[Math.min(5, digits.length - 1)].focus();
-            }
-          });
-        });
+        <form id="loginForm" novalidate>
+          <label class="auth-label" for="lgEmail">${MAIL_ICO}<span>Email</span></label>
+          <div class="auth-input-wrap">
+            <input type="email" id="lgEmail" placeholder="Enter your email" autocomplete="email" required>
+          </div>
 
-        const resendBtn = root.querySelector('#lgResendBtn');
-        startResendCountdown(resendBtn, 60);
-        resendBtn.addEventListener('click', async () => {
-          try {
-            if (clerkSignInAttempt) {
-              const factor = clerkSignInAttempt.supportedFirstFactors.find((f) => f.strategy === 'email_code');
-              if (factor) await clerkSignInAttempt.prepareFirstFactor({ strategy: 'email_code', emailAddressId: factor.emailAddressId });
-            }
-            startResendCountdown(resendBtn, 60);
-            TP.UI.toast(hasClerk() ? 'Verification code resent!' : 'Demo OTP code: 123456', 'info');
-          } catch (err) {
-            TP.UI.toast(err.message || 'Failed to resend code.', 'error');
-          }
-        });
+          <label class="auth-label" for="lgPass">${LOCK_ICO}<span>Password</span></label>
+          <div class="auth-input-wrap">
+            <input type="password" id="lgPass" placeholder="Enter your password" autocomplete="current-password" required>
+            <button type="button" class="auth-eye-btn" data-eye="lgPass" aria-label="Show password">${EYE_ICO}</button>
+          </div>
 
-        root.querySelector('#lgChangeEmail').addEventListener('click', () => {
-          clearAuthTimer();
-          step = 1;
-          draw();
-        });
+          <div class="auth-forgot-row">
+            <button type="button" class="auth-link-btn" data-go="reset">Forgot password?</button>
+          </div>
 
-        root.querySelector('#loginOtpForm').addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const code = boxes.map((b) => b.value).join('');
-          if (code.length !== 6) {
-            TP.UI.toast('Enter all 6 digits of your verification code.', 'error');
-            return;
-          }
-          const btn = root.querySelector('#lgVerifyBtn');
-          btn.disabled = true;
-          try {
-            let clerkJwt = null;
-            if (hasClerk() && clerkSignInAttempt) {
-              const res = await clerkSignInAttempt.attemptFirstFactor({ strategy: 'email_code', code });
-              if (res.status !== 'complete') throw new Error('Verification incomplete.');
-              const clerk = await loadClerk();
-              await clerk.setActive({ session: res.createdSessionId });
-              clerkJwt = await clerk.session.getToken();
-            } else if (code !== '123456') {
-              throw new Error('Demo OTP code is 123456.');
-            }
-            clearAuthTimer();
-            await TP.API.loginEmail(savedEmail, clerkJwt ? { clerkJwt } : undefined);
-            TP.Sound.coin();
-            TP.UI.toast('Welcome to Tiranga Play!', 'success');
-            go('home');
-          } catch (err) {
-            TP.UI.toast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Invalid OTP code.', 'error');
-          } finally {
-            if (btn) btn.disabled = false;
-          }
-        });
+          <button type="submit" class="auth-primary-btn" id="lgSubmitBtn">Log in</button>
+          <button type="button" class="auth-outline-btn" data-go="register">Don't have an account? <strong>Register</strong></button>
+        </form>
+
+        <div class="auth-demo-strip">
+          ${hasClerk()
+            ? 'Secured by Clerk Email Auth &amp; OTP reset.<br>Virtual demo coins only — no real money.'
+            : 'Demo mode: use any 6+ char password · Reset OTP <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live Clerk auth.'}
+        </div>
+      </div>
+    `;
+
+    TP.UI.bindTopBar(root);
+    bindEyeToggles(root);
+    root.querySelector('#authBackBtn').addEventListener('click', () => {
+      TP.UI.showToast('Log in with your email to open TirangaPlay.', 'info');
+    });
+
+    root.querySelector('#loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = (root.querySelector('#lgEmail').value || '').trim().toLowerCase();
+      const password = root.querySelector('#lgPass').value || '';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        TP.UI.showToast('Please enter a valid email address.', 'error');
+        return;
       }
-    }
-
-    draw();
+      if (password.length < 6) {
+        TP.UI.showToast('Password must be at least 6 characters.', 'error');
+        return;
+      }
+      const btn = root.querySelector('#lgSubmitBtn');
+      btn.disabled = true;
+      try {
+        let clerkJwt = null;
+        if (hasClerk()) {
+          const clerk = await loadClerk();
+          if (clerk && clerk.client) {
+            const res = await clerk.client.signIn.create({ identifier: email, password });
+            if (res.status !== 'complete') throw new Error('Additional verification required in Clerk.');
+            await clerk.setActive({ session: res.createdSessionId });
+            clerkJwt = await clerk.session.getToken();
+          }
+        }
+        await TP.API.loginEmail(email, clerkJwt ? { clerkJwt } : undefined);
+        TP.Sound.coin();
+        TP.UI.showToast('Welcome to TirangaPlay!', 'success');
+        go('home');
+      } catch (err) {
+        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Invalid email or password.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
   }
 
   function renderRegister(root) {
@@ -501,35 +446,35 @@ TP.App = (function () {
       <div class="auth-screen">
         <div class="auth-topbar">
           <button type="button" class="icon-btn" data-go="login" aria-label="Back to login">${BACK_SVG}</button>
-          <div class="auth-wordmark"><span>7</span>iranga</div>
-          <span style="width:36px"></span>
+          <div class="auth-brand">Tiranga<i>Play</i></div>
+          <span style="width:34px"></span>
         </div>
 
         <h1 class="auth-hero-title">Register</h1>
-        <p class="auth-hero-sub">Create your account with email verification (OTP only, no phone required).</p>
+        <p class="auth-hero-sub">Create your account with email verification OTP and password.</p>
 
         <form id="regForm" novalidate>
-          <label class="auth-label" for="rgEmail">${MAIL_ICO}<span>Mail</span></label>
+          <label class="auth-label" for="rgEmail">${MAIL_ICO}<span>Email</span></label>
           <div class="auth-input-wrap">
-            <input type="email" id="rgEmail" placeholder="please input your email" autocomplete="email" required>
+            <input type="email" id="rgEmail" placeholder="Enter your email" autocomplete="email" required>
           </div>
 
           <label class="auth-label" for="rgOtp">${SHIELD_ICO}<span>Verification Code</span></label>
           <div class="auth-input-wrap">
-            <input type="text" id="rgOtp" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Please enter the confirmation code">
+            <input type="text" id="rgOtp" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Enter 6-digit OTP">
             <button type="button" class="auth-send-btn" id="rgSendBtn" data-orig-label="Send">Send</button>
           </div>
 
           <label class="auth-label" for="rgPass">${LOCK_ICO}<span>Set password</span></label>
           <div class="auth-input-wrap">
-            <input type="password" id="rgPass" placeholder="Set password" autocomplete="new-password">
-            <button type="button" class="auth-eye-btn" data-eye="rgPass" aria-label="Show password">👁</button>
+            <input type="password" id="rgPass" placeholder="Set password (min 6 chars)" autocomplete="new-password">
+            <button type="button" class="auth-eye-btn" data-eye="rgPass" aria-label="Show password">${EYE_ICO}</button>
           </div>
 
           <label class="auth-label" for="rgConfirm">${LOCK_ICO}<span>Confirm password</span></label>
           <div class="auth-input-wrap">
             <input type="password" id="rgConfirm" placeholder="Confirm password" autocomplete="new-password">
-            <button type="button" class="auth-eye-btn" data-eye="rgConfirm" aria-label="Show password">👁</button>
+            <button type="button" class="auth-eye-btn" data-eye="rgConfirm" aria-label="Show password">${EYE_ICO}</button>
           </div>
 
           <label class="auth-label" for="rgInvite">${INVITE_ICO}<span>Invite code</span></label>
@@ -543,35 +488,29 @@ TP.App = (function () {
           </label>
 
           <button type="submit" class="auth-primary-btn" id="rgSubmit">Register</button>
-          <button type="button" class="auth-outline-btn" data-go="login">I have an account <strong>Login</strong></button>
+          <button type="button" class="auth-outline-btn" data-go="login">I have an account <strong>Log in</strong></button>
         </form>
 
-        <div class="auth-clerk-note">
+        <div class="auth-demo-strip">
           ${hasClerk()
-            ? 'Email verification powered by Clerk OTP.'
-            : 'Demo preview mode — tap Send, then enter <strong style="color:#fff">123456</strong>. Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live emails.'}
+            ? 'Email verification powered by Clerk OTP.<br>Virtual demo coins only — no real money.'
+            : 'Demo mode: tap Send, then enter OTP <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live emails.'}
         </div>
       </div>
     `;
 
     TP.UI.bindTopBar(root);
+    bindEyeToggles(root);
     root.querySelector('#rgPrivacyLink').addEventListener('click', (e) => {
       e.preventDefault();
       openPrivacyDialog();
-    });
-    root.querySelectorAll('[data-eye]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const inp = root.querySelector(`#${btn.dataset.eye}`);
-        if (!inp) return;
-        inp.type = inp.type === 'password' ? 'text' : 'password';
-      });
     });
 
     const sendBtn = root.querySelector('#rgSendBtn');
     sendBtn.addEventListener('click', async () => {
       const email = (root.querySelector('#rgEmail').value || '').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        TP.UI.toast('Enter a valid email first.', 'error');
+        TP.UI.showToast('Enter a valid email first.', 'error');
         return;
       }
       sendBtn.disabled = true;
@@ -587,10 +526,10 @@ TP.App = (function () {
         }
         otpSent = true;
         startResendCountdown(sendBtn, 60);
-        TP.UI.toast(hasClerk() ? `OTP sent to ${email}` : 'Demo OTP ready: enter 123456', 'info');
+        TP.UI.showToast(hasClerk() ? `OTP sent to ${email}` : 'Demo OTP ready: enter 123456', 'info');
       } catch (err) {
         sendBtn.disabled = false;
-        TP.UI.toast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Could not send OTP.', 'error');
+        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Could not send OTP.', 'error');
       }
     });
 
@@ -603,12 +542,12 @@ TP.App = (function () {
       const inviteCode = (root.querySelector('#rgInvite').value || '').trim();
       const agreed = root.querySelector('#rgAgree').checked;
 
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.toast('Please enter a valid email.', 'error');
-      if (!otpSent && hasClerk()) return TP.UI.toast('Tap Send to receive your email OTP first.', 'error');
-      if (code.length !== 6) return TP.UI.toast('Enter the 6-digit verification code.', 'error');
-      if (pass.length < 6) return TP.UI.toast('Password must be at least 6 characters.', 'error');
-      if (pass !== conf) return TP.UI.toast('Passwords do not match.', 'error');
-      if (!agreed) return TP.UI.toast('Please accept the Privacy Agreement.', 'error');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.showToast('Please enter a valid email.', 'error');
+      if (!otpSent && hasClerk()) return TP.UI.showToast('Tap Send to receive your email OTP first.', 'error');
+      if (code.length !== 6) return TP.UI.showToast('Enter the 6-digit verification code.', 'error');
+      if (pass.length < 6) return TP.UI.showToast('Password must be at least 6 characters.', 'error');
+      if (pass !== conf) return TP.UI.showToast('Passwords do not match.', 'error');
+      if (!agreed) return TP.UI.showToast('Please accept the Privacy Agreement.', 'error');
 
       const btn = root.querySelector('#rgSubmit');
       btn.disabled = true;
@@ -626,10 +565,143 @@ TP.App = (function () {
         clearAuthTimer();
         await TP.API.registerEmail({ email, inviteCode, clerkJwt });
         TP.Sound.win();
-        TP.UI.toast('Account created! Welcome to Tiranga Play.', 'success');
+        TP.UI.showToast('Account created! Welcome to TirangaPlay.', 'success');
         go('home');
       } catch (err) {
-        TP.UI.toast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Registration failed.', 'error');
+        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Registration failed.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  function renderReset(root) {
+    clearAuthTimer();
+    let clerkResetAttempt = null;
+    let otpSent = false;
+
+    root.innerHTML = `
+      <div class="auth-screen">
+        <div class="auth-topbar">
+          <button type="button" class="icon-btn" data-go="login" aria-label="Back to login">${BACK_SVG}</button>
+          <div class="auth-brand">Tiranga<i>Play</i></div>
+          <span style="width:34px"></span>
+        </div>
+
+        <h1 class="auth-hero-title">Reset password</h1>
+        <p class="auth-hero-sub">Verify your email with a 6-digit OTP, then set a new password.</p>
+
+        <form id="resetForm" novalidate>
+          <label class="auth-label" for="rsEmail">${MAIL_ICO}<span>Email</span></label>
+          <div class="auth-input-wrap">
+            <input type="email" id="rsEmail" placeholder="Enter your email" autocomplete="email" required>
+          </div>
+
+          <label class="auth-label" for="rsOtp">${SHIELD_ICO}<span>Verification Code</span></label>
+          <div class="auth-input-wrap">
+            <input type="text" id="rsOtp" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Enter 6-digit OTP">
+            <button type="button" class="auth-send-btn" id="rsSendBtn" data-orig-label="Send OTP">Send OTP</button>
+          </div>
+
+          <label class="auth-label" for="rsPass">${LOCK_ICO}<span>New password</span></label>
+          <div class="auth-input-wrap">
+            <input type="password" id="rsPass" placeholder="New password (min 6 chars)" autocomplete="new-password">
+            <button type="button" class="auth-eye-btn" data-eye="rsPass" aria-label="Show password">${EYE_ICO}</button>
+          </div>
+
+          <label class="auth-label" for="rsConfirm">${LOCK_ICO}<span>Confirm new password</span></label>
+          <div class="auth-input-wrap">
+            <input type="password" id="rsConfirm" placeholder="Confirm new password" autocomplete="new-password">
+            <button type="button" class="auth-eye-btn" data-eye="rsConfirm" aria-label="Show password">${EYE_ICO}</button>
+          </div>
+
+          <button type="submit" class="auth-primary-btn" id="rsSubmit">Reset Password</button>
+          <button type="button" class="auth-outline-btn" data-go="login">Back to <strong>Log in</strong></button>
+        </form>
+
+        <div class="auth-demo-strip">
+          ${hasClerk()
+            ? 'Password reset OTP delivered by Clerk.<br>Virtual demo coins only — no real money.'
+            : 'Demo mode: tap Send OTP, then enter <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live reset emails.'}
+        </div>
+      </div>
+    `;
+
+    TP.UI.bindTopBar(root);
+    bindEyeToggles(root);
+
+    const sendBtn = root.querySelector('#rsSendBtn');
+    sendBtn.addEventListener('click', async () => {
+      const email = (root.querySelector('#rsEmail').value || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        TP.UI.showToast('Enter a valid email first.', 'error');
+        return;
+      }
+      sendBtn.disabled = true;
+      try {
+        if (hasClerk()) {
+          const clerk = await loadClerk();
+          if (clerk && clerk.client) {
+            clerkResetAttempt = await clerk.client.signIn.create({
+              strategy: 'reset_password_email_code',
+              identifier: email
+            });
+          }
+        }
+        otpSent = true;
+        startResendCountdown(sendBtn, 60);
+        TP.UI.showToast(hasClerk() ? `Reset OTP sent to ${email}` : 'Demo reset OTP ready: 123456', 'info');
+      } catch (err) {
+        sendBtn.disabled = false;
+        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Could not send reset OTP.', 'error');
+      }
+    });
+
+    root.querySelector('#resetForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = (root.querySelector('#rsEmail').value || '').trim().toLowerCase();
+      const code = (root.querySelector('#rsOtp').value || '').trim();
+      const pass = root.querySelector('#rsPass').value || '';
+      const conf = root.querySelector('#rsConfirm').value || '';
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.showToast('Please enter a valid email.', 'error');
+      if (!otpSent && hasClerk()) return TP.UI.showToast('Tap Send OTP first.', 'error');
+      if (code.length !== 6) return TP.UI.showToast('Enter the 6-digit OTP code.', 'error');
+      if (pass.length < 6) return TP.UI.showToast('New password must be at least 6 characters.', 'error');
+      if (pass !== conf) return TP.UI.showToast('Passwords do not match.', 'error');
+
+      const btn = root.querySelector('#rsSubmit');
+      btn.disabled = true;
+      try {
+        if (hasClerk() && clerkResetAttempt) {
+          let res = await clerkResetAttempt.attemptFirstFactor({
+            strategy: 'reset_password_email_code',
+            code,
+            password: pass
+          });
+          if (res.status === 'needs_new_password') {
+            res = await clerkResetAttempt.resetPassword({ password: pass });
+          }
+          if (res.status !== 'complete') throw new Error('Could not complete password reset.');
+          const clerk = await loadClerk();
+          if (res.createdSessionId && clerk) {
+            await clerk.setActive({ session: res.createdSessionId });
+            const clerkJwt = await clerk.session.getToken();
+            await TP.API.loginEmail(email, { clerkJwt });
+            clearAuthTimer();
+            TP.Sound.win();
+            TP.UI.showToast('Password updated! Welcome back.', 'success');
+            go('home');
+            return;
+          }
+        } else if (code !== '123456') {
+          throw new Error('Demo reset OTP is 123456.');
+        }
+        clearAuthTimer();
+        TP.UI.showToast('Password reset complete! Please log in.', 'success');
+        go('login');
+      } catch (err) {
+        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Password reset failed.', 'error');
       } finally {
         btn.disabled = false;
       }
@@ -637,9 +709,9 @@ TP.App = (function () {
   }
 
   const HOME_GAMES = [
-    { id: 'wingo', title: 'WINGO', badge: 'Lottery', img: 'assets/wingo-card.jpg', alt: 'Win Go', href: '#wingo/30', cat: 'lottery', playing: 948, rtp: '97.52%' },
-    { id: 'aviator', title: 'AVIATOR', badge: 'Crash', img: 'assets/aviator-card.jpg', alt: 'Aviator', href: '#aviator', cat: 'casino', playing: 612, rtp: '97.00%' },
-    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Space', img: 'assets/lucky-jet-card.png', alt: 'Lucky Jet', href: '#luckyjet', cat: 'casino', playing: 489, rtp: '97.00%' }
+    { id: 'wingo', title: 'WINGO', badge: 'Lottery', img: 'assets/wingo-art.jpg', alt: 'Win Go', href: '#wingo/30', cat: 'lottery', playing: 948, rtp: '97.52%' },
+    { id: 'aviator', title: 'AVIATOR', badge: 'Crash', img: 'assets/aviator-art.jpg', alt: 'Aviator', href: '#aviator', cat: 'crash', playing: 612, rtp: '97.00%' },
+    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Space', img: 'assets/luckyjet-art.jpg', alt: 'Lucky Jet', href: '#luckyjet', cat: 'crash', playing: 489, rtp: '97.00%' }
   ];
   let activeHomeTab = 'popular';
   let homeSkeletonTimer = null;
@@ -651,13 +723,14 @@ TP.App = (function () {
       <div class="gcard-wrap" aria-hidden="true">
         <div class="skeleton"></div>
         <div class="skeleton-row" style="width:72%"></div>
-        <div class="skeleton-row" style="width:100%;height:22px;margin-top:4px;border-radius:0 0 10px 10px"></div>
+        <div class="skeleton-row" style="width:100%;height:22px;margin-top:4px;border-radius:6px"></div>
       </div>
     `).join('');
   }
 
   function filteredGames(cat) {
     if (cat === 'popular') return HOME_GAMES;
+    if (cat === 'casino') return HOME_GAMES.filter((g) => g.cat === 'crash');
     return HOME_GAMES.filter((g) => g.cat === cat);
   }
 
@@ -684,36 +757,77 @@ TP.App = (function () {
     `).join('');
   }
 
-  function renderHomeGrid(root, cat) {
-    const grid = root.querySelector('#homeGameGrid');
-    const secTitle = root.querySelector('#homeSecTitle');
-    const allBtn = root.querySelector('#homeAllBtn');
-    if (!grid) return;
+  function homeSectionHTML({ key, title, list, jumpTab }) {
+    const actionAttr = jumpTab ? `data-jump-tab="${jumpTab}"` : `data-open-filter="1"`;
+    return `
+      <div class="home-sec-wrap" data-sec="${key}">
+        <section class="sec">
+          <h2><span class="bar"></span>${TP.Fmt.esc(title)}</h2>
+          <button type="button" class="all" ${actionAttr}>All ${list.length} ›</button>
+        </section>
+        <div class="grid">${gameCardsHTML(list)}</div>
+      </div>
+    `;
+  }
 
-    const labels = { popular: 'Popular', lottery: 'Lottery', casino: 'Casino', slots: 'Slots' };
-    const list = filteredGames(cat);
-    if (secTitle) secTitle.innerHTML = `<span class="bar"></span>${labels[cat] || 'Popular'}`;
-    if (allBtn) allBtn.textContent = `All ${list.length} ›`;
+  function renderHomeSections(root, cat) {
+    const host = root.querySelector('#homeSectionsHost');
+    if (!host) return;
 
     if (homeSkeletonTimer) { clearTimeout(homeSkeletonTimer); homeSkeletonTimer = null; }
-    grid.innerHTML = skeletonCardsHTML();
+    host.innerHTML = `
+      <section class="sec">
+        <h2><span class="bar"></span>${cat === 'popular' ? 'Popular' : cat === 'casino' ? 'Crash Games' : (cat.charAt(0).toUpperCase() + cat.slice(1))}</h2>
+      </section>
+      <div class="grid">${skeletonCardsHTML()}</div>
+    `;
 
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     homeSkeletonTimer = setTimeout(() => {
-      if (!homeMounted || !root.contains(grid)) return;
-      grid.innerHTML = gameCardsHTML(list);
-      grid.querySelectorAll('[data-home-game]').forEach((a) => {
+      if (!homeMounted || !root.contains(host)) return;
+      if (cat === 'popular') {
+        host.innerHTML = [
+          homeSectionHTML({ key: 'popular', title: 'Popular', list: HOME_GAMES, jumpTab: '' }),
+          homeSectionHTML({ key: 'lottery', title: 'Lottery', list: filteredGames('lottery'), jumpTab: 'lottery' }),
+          homeSectionHTML({ key: 'crash', title: 'Crash Games', list: filteredGames('casino'), jumpTab: 'casino' })
+        ].join('');
+      } else {
+        const labels = { lottery: 'Lottery', casino: 'Crash Games', slots: 'Slots' };
+        host.innerHTML = homeSectionHTML({
+          key: cat,
+          title: labels[cat] || 'Popular',
+          list: filteredGames(cat),
+          jumpTab: ''
+        });
+      }
+
+      host.querySelectorAll('[data-home-game]').forEach((a) => {
         a.addEventListener('click', () => {
           TP.UI.haptic();
           TP.Sound.tap();
         });
       });
-      const backPop = grid.querySelector('#homeBackPopular');
+      host.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          TP.UI.haptic();
+          TP.Sound.tap();
+          activeHomeTab = btn.dataset.jumpTab;
+          root.querySelectorAll('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.hcat === activeHomeTab));
+          renderHomeSections(root, activeHomeTab);
+        });
+      });
+      host.querySelectorAll('[data-open-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          TP.UI.haptic();
+          openHomeFilterSheet();
+        });
+      });
+      const backPop = host.querySelector('#homeBackPopular');
       if (backPop) {
         backPop.addEventListener('click', () => {
           activeHomeTab = 'popular';
           root.querySelectorAll('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.hcat === 'popular'));
-          renderHomeGrid(root, 'popular');
+          renderHomeSections(root, 'popular');
         });
       }
     }, reduced ? 0 : 400);
@@ -747,7 +861,7 @@ TP.App = (function () {
       body: [
         ['popular', 'Popular Games', HOME_GAMES.length],
         ['lottery', 'Lottery (Win Go)', filteredGames('lottery').length],
-        ['casino', 'Casino & Crash', filteredGames('casino').length],
+        ['casino', 'Crash Games (Aviator & Lucky Jet)', filteredGames('casino').length],
         ['slots', 'Slots (Coming soon)', 0]
       ].map(([k, lbl, cnt]) => `
         <button type="button" class="sheet-item" data-fcat="${k}"><span>${lbl}</span><span class="badge badge-blue">${cnt}</span></button>
@@ -758,7 +872,7 @@ TP.App = (function () {
             TP.UI.haptic();
             activeHomeTab = btn.dataset.fcat;
             outlet.querySelectorAll('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.hcat === activeHomeTab));
-            renderHomeGrid(outlet, activeHomeTab);
+            renderHomeSections(outlet, activeHomeTab);
             close();
           });
         });
@@ -768,12 +882,14 @@ TP.App = (function () {
 
   async function renderHome(root) {
     homeMounted = true;
+    const user = TP.API.getUser();
     root.innerHTML = `
       <div class="screen">
         <header class="topbar">
           <div class="brand">Tiranga<i>Play</i></div>
           <div class="flag" aria-label="India"></div>
-          <button type="button" class="collapse" id="homeCollapseBtn" aria-label="Collapse">≡</button>
+          ${TP.UI.balPillHTML(user.balance, true)}
+          <button type="button" class="collapse" id="homeCollapseBtn" aria-label="Menu">≡</button>
         </header>
 
         <nav class="tabs" role="tablist" aria-label="Game categories">
@@ -786,35 +902,30 @@ TP.App = (function () {
         <div class="ticker">
           <span class="spk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></span>
           <div class="run">
-            <p>Welcome to TirangaPlay — virtual demo coins only.</p>
-            <p>Win Go (30s–5m), Aviator &amp; Lucky Jet live 24×7.</p>
+            <p>TirangaPlay · Demo coins only</p>
+            <p>Win Go · Aviator · Lucky Jet</p>
           </div>
           <button type="button" class="detail" id="homeDetailBtn">Detail</button>
         </div>
 
-        <section class="sec">
-          <h2 id="homeSecTitle"><span class="bar"></span>Popular</h2>
-          <button type="button" class="all" id="homeAllBtn">All ${filteredGames(activeHomeTab).length} ›</button>
-        </section>
-
-        <div class="grid" id="homeGameGrid"></div>
+        <div id="homeSectionsHost"></div>
       </div>
     `;
 
+    TP.UI.bindTopBar(root);
     root.querySelector('#homeCollapseBtn').addEventListener('click', () => { TP.UI.haptic(); openHomeMenuSheet(); });
     root.querySelector('#homeDetailBtn').addEventListener('click', () => { TP.UI.haptic(); TP.UI.openInfoDialog(); });
-    root.querySelector('#homeAllBtn').addEventListener('click', () => { TP.UI.haptic(); openHomeFilterSheet(); });
     root.querySelectorAll('.tabs .tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         TP.UI.haptic();
         TP.Sound.tap();
         activeHomeTab = btn.dataset.hcat;
         root.querySelectorAll('.tabs .tab').forEach((b) => b.classList.toggle('active', b.dataset.hcat === activeHomeTab));
-        renderHomeGrid(root, activeHomeTab);
+        renderHomeSections(root, activeHomeTab);
       });
     });
 
-    renderHomeGrid(root, activeHomeTab);
+    renderHomeSections(root, activeHomeTab);
   }
 
   function renderPromotion(root) {
@@ -844,16 +955,17 @@ TP.App = (function () {
   }
 
   function titleForRoute(route) {
-    if (route === 'login') return 'Log in — Tiranga Play';
-    if (route === 'register') return 'Register — Tiranga Play';
-    if (route === 'home') return 'Tiranga Play — Popular Games';
-    if (route.startsWith('wingo')) return 'Win Go — Tiranga Play';
-    if (route === 'aviator') return 'Aviator — Tiranga Play';
-    if (route === 'luckyjet') return 'Lucky Jet — Tiranga Play';
-    if (route.startsWith('activity')) return 'Activity — Tiranga Play';
-    if (route === 'promotion') return 'Promotion — Tiranga Play';
-    if (route.startsWith('account')) return 'Account — Tiranga Play';
-    return 'Tiranga Play';
+    if (route === 'login') return 'Log in — TirangaPlay';
+    if (route === 'register') return 'Register — TirangaPlay';
+    if (route === 'reset') return 'Reset Password — TirangaPlay';
+    if (route === 'home') return 'TirangaPlay — Popular Games';
+    if (route.startsWith('wingo')) return 'Win Go — TirangaPlay';
+    if (route === 'aviator') return 'Aviator — TirangaPlay';
+    if (route === 'luckyjet') return 'Lucky Jet — TirangaPlay';
+    if (route.startsWith('activity')) return 'Activity — TirangaPlay';
+    if (route === 'promotion') return 'Promotion — TirangaPlay';
+    if (route.startsWith('account')) return 'Account — TirangaPlay';
+    return 'TirangaPlay';
   }
 
   function render() {
@@ -861,11 +973,11 @@ TP.App = (function () {
       scrollPosByRoute[currentRouteKey] = window.scrollY || 0;
     }
     const route = parseHash();
-    const isAuth = route === 'login' || route === 'register';
+    const isAuth = route === 'login' || route === 'register' || route === 'reset';
     homeMounted = false;
     if (homeSkeletonTimer) { clearTimeout(homeSkeletonTimer); homeSkeletonTimer = null; }
     clearAuthTimer();
-    TP.UI.closeSheet();
+    TP.UI.closeSheet(true);
     TP.WinGoUI.unmount();
     if (TP.AviatorUI) TP.AviatorUI.unmount();
     if (TP.LuckyJetUI) TP.LuckyJetUI.unmount();
@@ -878,6 +990,7 @@ TP.App = (function () {
       shell.classList.toggle('wide-aviator', isCrashWide);
       shell.classList.toggle('narrow-wingo', isWinGo);
     }
+    document.body.classList.toggle('route-auth', isAuth);
     document.body.classList.toggle('route-aviator', isCrashWide);
     document.body.classList.toggle('route-wingo', isWinGo);
 
@@ -903,6 +1016,7 @@ TP.App = (function () {
 
     if (route === 'login') renderLogin(outlet);
     else if (route === 'register') renderRegister(outlet);
+    else if (route === 'reset') renderReset(outlet);
     else if (route === 'home') renderHome(outlet);
     else if (isWinGo) {
       const m = Number(route.split('/')[1]) || 30;

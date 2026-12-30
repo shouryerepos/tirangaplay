@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0a122c">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%23101d47'/%3E%3Ccircle cx='18' cy='18' r='11' fill='%23ff8a1f'/%3E%3Ccircle cx='18' cy='18' r='6.5' fill='%230a122c'/%3E%3Ccircle cx='18' cy='18' r='3' fill='%2312b76a'/%3E%3C/svg%3E">
-  <meta name="description" content="Tiranga Play — Win Go (30s–5m), Aviator, and Lucky Jet demo app with virtual coins, synchronized rounds, and Email OTP UI.">
-  <title>Tiranga Play — Win Go · Aviator · Lucky Jet</title>
+  <meta name="description" content="TirangaPlay — Win Go (30s–5m), Aviator, and Lucky Jet demo app with virtual coins, synchronized rounds, and Clerk Email auth.">
+  <title>TirangaPlay — Win Go · Aviator · Lucky Jet</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles/tokens.css">
-  <link rel="stylesheet" href="styles/app.css">
-  <link rel="stylesheet" href="styles/wingo.css">
-  <link rel="stylesheet" href="styles/activity.css">
-  <link rel="stylesheet" href="styles/aviator.css">
-  <link rel="stylesheet" href="styles/luckyjet.css">
-  <link rel="stylesheet" href="styles/account.css">
+  <link rel="stylesheet" href="styles/tokens.css?v=20261230c">
+  <link rel="stylesheet" href="styles/app.css?v=20261230c">
+  <link rel="stylesheet" href="styles/wingo.css?v=20261230c">
+  <link rel="stylesheet" href="styles/activity.css?v=20261230c">
+  <link rel="stylesheet" href="styles/aviator.css?v=20261230c">
+  <link rel="stylesheet" href="styles/luckyjet.css?v=20261230c">
+  <link rel="stylesheet" href="styles/account.css?v=20261230c">
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -108,8 +108,8 @@
   </dialog>
 
   <!-- UX Bottom Sheet Helper (scrim tap + Esc) -->
-  <div class="scrim" id="uxScrim"></div>
-  <div class="sheet" id="uxSheet" role="dialog" aria-modal="true" aria-labelledby="uxSheetTitle">
+  <div class="scrim" id="uxScrim" hidden></div>
+  <div class="sheet" id="uxSheet" role="dialog" aria-modal="true" aria-labelledby="uxSheetTitle" hidden>
     <div class="sheet-head">
       <strong id="uxSheetTitle">Menu</strong>
       <button type="button" class="sheet-close" id="uxSheetClose" aria-label="Close">×</button>
@@ -125,14 +125,14 @@
   <div class="sr-only" id="ariaLive" aria-live="polite"></div>
 
   <!-- Ordered classic deferred scripts (works on GitHub Pages & file://) -->
-  <script defer src="js/config.js"></script>
-  <script defer src="js/rng.js"></script>
-  <script defer src="js/api.js"></script>
-  <script defer src="js/wingo-ui.js"></script>
-  <script defer src="js/activity-ui.js"></script>
-  <script defer src="js/aviator-ui.js"></script>
-  <script defer src="js/luckyjet-ui.js"></script>
-  <script defer src="js/account-ui.js"></script>
-  <script defer src="js/app.js"></script>
+  <script defer src="js/config.js?v=20261230c"></script>
+  <script defer src="js/rng.js?v=20261230c"></script>
+  <script defer src="js/api.js?v=20261230c"></script>
+  <script defer src="js/wingo-ui.js?v=20261230c"></script>
+  <script defer src="js/activity-ui.js?v=20261230c"></script>
+  <script defer src="js/aviator-ui.js?v=20261230c"></script>
+  <script defer src="js/luckyjet-ui.js?v=20261230c"></script>
+  <script defer src="js/account-ui.js?v=20261230c"></script>
+  <script defer src="js/app.js?v=20261230c"></script>
 </body>
 </html>
