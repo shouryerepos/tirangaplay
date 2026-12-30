@@ -592,62 +592,87 @@ TP.AviatorUI = (function () {
     renderFeed();
   }
 
-  // ---------- Canvas Renderer ----------
+  // ---------- Canvas Renderer (Reference Red Monoplane + Cyan Sunburst) ----------
   function drawStage(canvas, m, flyAwayProg) {
     const ctx = canvas.getContext('2d');
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    const bg = ctx.createRadialGradient(w * 0.45, h * 0.72, 10, w * 0.45, h * 0.72, w * 0.75);
-    bg.addColorStop(0, phase === 'flying' ? '#24143e' : phase === 'crashed' ? '#291016' : '#161b29');
-    bg.addColorStop(1, '#090b12');
-    ctx.fillStyle = bg;
+    // Base dark canvas
+    ctx.fillStyle = '#06080d';
     ctx.fillRect(0, 0, w, h);
 
+    // Atmospheric radial glow centered behind multiplier (cyan-blue <2x, violet 2-10x, magenta >=10x)
+    const cx = w * 0.56;
+    const cy = h * 0.48;
+    const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, w * 0.58);
+    if (phase === 'crashed') {
+      glow.addColorStop(0, 'rgba(180, 26, 48, 0.48)');
+      glow.addColorStop(0.55, 'rgba(92, 14, 28, 0.22)');
+      glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
+    } else if (m >= 10 && phase === 'flying') {
+      glow.addColorStop(0, 'rgba(192, 38, 128, 0.55)');
+      glow.addColorStop(0.55, 'rgba(88, 22, 92, 0.25)');
+      glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
+    } else if (m >= 2 && phase === 'flying') {
+      glow.addColorStop(0, 'rgba(124, 58, 237, 0.52)');
+      glow.addColorStop(0.55, 'rgba(56, 30, 118, 0.24)');
+      glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
+    } else {
+      glow.addColorStop(0, 'rgba(56, 168, 212, 0.58)');
+      glow.addColorStop(0.45, 'rgba(20, 96, 134, 0.34)');
+      glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
+    }
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+
+    const ox = 22;
+    const oy = h - 22;
+
+    // Rotating sunburst beams anchored bottom-left
     ctx.save();
-    ctx.translate(18, h - 18);
+    ctx.translate(ox, oy);
     ctx.rotate(sunAngle);
-    const rayCount = 18;
+    const rayCount = 22;
     for (let i = 0; i < rayCount; i++) {
       const a0 = (i / rayCount) * Math.PI * 2;
-      const a1 = a0 + Math.PI / rayCount;
+      const a1 = a0 + (Math.PI / rayCount) * 0.92;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, w * 1.4, a0, a1);
+      ctx.arc(0, 0, w * 1.45, a0, a1);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(255,255,255,0.032)';
+      ctx.fillStyle = phase === 'flying' ? 'rgba(255, 255, 255, 0.055)' : 'rgba(255, 255, 255, 0.036)';
       ctx.fill();
     }
     ctx.restore();
 
-    const ox = 22;
-    const oy = h - 22;
+    // Axis ticks (cyan left, warm cream bottom)
     for (let i = 1; i <= 7; i++) {
       const off = phase === 'flying' ? ((performance.now() * 0.035) % 24) : 0;
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.arc(8, (oy - i * 24 + off + 168) % (oy - 8) + 8, 1.8, 0, Math.PI * 2);
+      ctx.arc(8, (oy - i * 24 + off + 168) % (oy - 8) + 8, 1.9, 0, Math.PI * 2);
       ctx.fill();
     }
     for (let i = 1; i <= 7; i++) {
       const off = phase === 'flying' ? ((performance.now() * 0.05) % 44) : 0;
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.fillStyle = '#fef3c7';
       ctx.beginPath();
-      ctx.arc(ox + ((i * 46 - off + 322) % (w - ox - 10)), h - 9, 1.8, 0, Math.PI * 2);
+      ctx.arc(ox + ((i * 46 - off + 322) % (w - ox - 10)), h - 9, 1.9, 0, Math.PI * 2);
       ctx.fill();
     }
 
     if (phase === 'waiting') {
-      drawPlane(ctx, ox + 22, oy - 16, -0.1);
+      drawPlane(ctx, ox + 28, oy - 12, -0.06);
       return;
     }
 
     const prog = Math.min(1, Math.log(Math.max(1, m)) / Math.log(8));
-    const endX = ox + 12 + prog * (w - ox - 76);
-    const endY = oy - 10 - Math.pow(prog, 1.25) * (h - 68);
-    const cpX = ox + (endX - ox) * 0.58;
-    const cpY = oy - 4;
+    const endX = ox + 16 + prog * (w - ox - 86);
+    const endY = oy - 6 - Math.pow(prog, 1.32) * (h - 68);
+    const cpX = ox + (endX - ox) * 0.56;
+    const cpY = oy - 2;
 
     if (phase === 'flying') {
       ctx.beginPath();
@@ -656,24 +681,25 @@ TP.AviatorUI = (function () {
       ctx.lineTo(endX, oy);
       ctx.closePath();
       const fill = ctx.createLinearGradient(0, endY, 0, oy);
-      fill.addColorStop(0, 'rgba(244, 59, 71, 0.42)');
-      fill.addColorStop(1, 'rgba(244, 59, 71, 0.06)');
+      fill.addColorStop(0, 'rgba(235, 38, 62, 0.62)');
+      fill.addColorStop(1, 'rgba(210, 28, 48, 0.36)');
       ctx.fillStyle = fill;
       ctx.fill();
 
       ctx.beginPath();
       ctx.moveTo(ox, oy);
       ctx.quadraticCurveTo(cpX, cpY, endX, endY);
-      ctx.strokeStyle = '#ff1f38';
-      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#ff2a48';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
       ctx.stroke();
 
-      const wobble = Math.sin(performance.now() * 0.008) * 3;
-      drawPlane(ctx, endX, endY + wobble, -0.22 - prog * 0.2);
+      const wobble = Math.sin(performance.now() * 0.008) * 2.5;
+      drawPlane(ctx, endX + 8, endY - 5 + wobble, -0.14 - prog * 0.22);
     } else if (phase === 'crashed') {
-      const fx = endX + flyAwayProg * 190;
-      const fy = endY - flyAwayProg * 95;
-      if (flyAwayProg < 1.1) drawPlane(ctx, fx, fy, -0.42);
+      const fx = endX + 8 + flyAwayProg * 195;
+      const fy = endY - 5 - flyAwayProg * 95;
+      if (flyAwayProg < 1.15) drawPlane(ctx, fx, fy, -0.34);
     }
   }
 
@@ -681,42 +707,110 @@ TP.AviatorUI = (function () {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
-    ctx.shadowColor = '#ff2a44';
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = '#ff1f38';
-    ctx.strokeStyle = '#ff8a96';
+    ctx.scale(1.12, 1.12);
+
+    // Soft crimson glow matching reference neon-coral monoplane
+    ctx.shadowColor = '#ff2d55';
+    ctx.shadowBlur = 12;
+
+    // 1. Sleek fuselage + swept upturned tail fin (filled crimson body)
+    ctx.fillStyle = '#e52546';
+    ctx.strokeStyle = '#ff7d95';
+    ctx.lineWidth = 1.35;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-25, 2);
+    ctx.quadraticCurveTo(-28, -9, -22, -10);   // curved tail tip
+    ctx.quadraticCurveTo(-18, -10, -16, -2);   // inner tail scoop
+    ctx.quadraticCurveTo(-10, -3, -3, -3);     // rear spine
+    ctx.quadraticCurveTo(2, -9, 9, -6);        // cockpit canopy hump
+    ctx.lineTo(18, -5);                        // forward cowling
+    ctx.quadraticCurveTo(25, -4, 24, 1);       // rounded nose
+    ctx.quadraticCurveTo(24, 5, 16, 6);        // lower nose
+    ctx.quadraticCurveTo(2, 7, -19, 6);        // belly keel
+    ctx.quadraticCurveTo(-24, 5, -25, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 2. Classic hollow-style cutout highlight inside fuselage (airy logo look)
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255, 145, 168, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(-19, 2);
+    ctx.quadraticCurveTo(-8, 0, 12, -1);
+    ctx.quadraticCurveTo(18, 0, 18, 2.5);
+    ctx.quadraticCurveTo(2, 4, -18, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Swept main wing with coral edge highlight
+    ctx.fillStyle = '#f13456';
+    ctx.strokeStyle = '#ff9cb0';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(-24, 3);
-    ctx.quadraticCurveTo(-8, -7, 14, -5);
-    ctx.lineTo(22, 0);
-    ctx.lineTo(14, 7);
-    ctx.lineTo(-18, 8);
+    ctx.moveTo(-10, -1);
+    ctx.quadraticCurveTo(-3, -7, 6, -5);
+    ctx.lineTo(2, 1.5);
+    ctx.quadraticCurveTo(-6, 3, -10, -1);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // 4. Tail fin stylized emblem stripe (X / ribbon detail)
+    ctx.strokeStyle = '#ffb3c2';
+    ctx.lineWidth = 1.15;
     ctx.beginPath();
-    ctx.moveTo(-16, 2);
-    ctx.lineTo(-27, -11);
-    ctx.lineTo(-18, -11);
-    ctx.lineTo(-9, 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-6, 1);
-    ctx.lineTo(8, -10);
-    ctx.lineTo(12, -8);
-    ctx.lineTo(4, 3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    const propH = 5 + Math.abs(Math.sin(performance.now() * 0.06)) * 11;
-    ctx.strokeStyle = '#ffd1d6';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(23, -propH);
-    ctx.lineTo(23, propH);
+    ctx.moveTo(-22, -6);
+    ctx.quadraticCurveTo(-18, -1, -12, 1);
     ctx.stroke();
+
+    // 5. Nose cowling ring & cockpit visor glint
+    ctx.strokeStyle = '#ffd6de';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(8, -4.5, 2.2, Math.PI, Math.PI * 1.9);
+    ctx.stroke();
+
+    // 6. Tucked undercarriage landing gear strut + wheel
+    ctx.strokeStyle = '#ff7d95';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(8, 5.5);
+    ctx.lineTo(9, 8.8);
+    ctx.stroke();
+    ctx.fillStyle = '#ff6b86';
+    ctx.beginPath();
+    ctx.ellipse(9, 9.2, 2.4, 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 7. Rear horizontal tail bar
+    ctx.strokeStyle = '#ff9cb0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-26, 4.5);
+    ctx.lineTo(-16, 4.8);
+    ctx.stroke();
+
+    // 8. Spinning translucent propeller blades + hub at nose
+    const t = performance.now() * 0.055;
+    const h1 = 6 + Math.abs(Math.sin(t)) * 10;
+    const h2 = 5 + Math.abs(Math.cos(t)) * 9;
+    ctx.strokeStyle = 'rgba(255, 214, 224, 0.92)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(25.2, 0.5, 1.6, h1, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 130, 158, 0.65)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(25.2, 0.5, 2.2, h2, 0.28, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffe6ec';
+    ctx.beginPath();
+    ctx.arc(25, 0.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
