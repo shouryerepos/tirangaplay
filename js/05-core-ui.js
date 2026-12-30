@@ -92,7 +92,7 @@ TP.UI = (function () {
         <button type="button" class="collapse-chip" data-nav-go="all/slots">Slots (30)</button>
         <button type="button" class="collapse-chip" data-nav-go="all/fishing">Fishing (8)</button>
         <button type="button" class="collapse-chip" data-nav-go="all/rummy">Rummy (7)</button>
-        <button type="button" class="collapse-chip" data-nav-go="admin">Admin</button>
+        <button type="button" class="collapse-chip" data-nav-go="all/sports">Sports (5)</button>
       </div>
     `;
   }

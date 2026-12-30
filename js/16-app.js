@@ -1,7 +1,7 @@
 /* =====================================================================
-   PART 8b — 16-app.js · Hash Router, Maintenance Gate, Boot & Ticker
+   PART 8b — 16-app.js · Hash Router, Boot & Ticker (Player App)
    Routes: #login, #register, #home, #all/<cat>, #game/<id>,
-           #activity, #promotion, #account, #admin
+           #activity, #promotion, #account
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -9,32 +9,26 @@ TP.App = (function () {
   const outlet = document.getElementById('screenOutlet');
   const nav = document.getElementById('bottomNav');
   const addPill = document.getElementById('addDesktopPill');
-  const adminFab = document.getElementById('adminFab');
-  const adminBadge = document.getElementById('adminFabBadge');
-  const maintOverlay = document.getElementById('maintOverlay');
 
   function parseHash() {
     const raw = (location.hash || '').replace(/^#/, '').trim();
     const logged = TP.Store.get().session.loggedIn;
-    if (!logged && raw !== 'register' && raw !== 'admin') return 'login';
+    if (!logged && raw !== 'register') {
+      if (raw === 'admin') { try { history.replaceState(null, '', '#login'); } catch { /* */ } }
+      return 'login';
+    }
+    if (raw === 'admin') {
+      try { history.replaceState(null, '', '#home'); } catch { /* */ }
+      return 'home';
+    }
     return raw || (logged ? 'home' : 'login');
-  }
-
-  function updateAdminBadge() {
-    const cnt = Object.keys(TP.Store.get().admin.forcedResults).length;
-    adminFab.classList.toggle('forced', cnt > 0);
-    adminBadge.textContent = cnt > 0 ? String(cnt) : 'A';
   }
 
   function render() {
     const route = parseHash();
     const isAuth = route === 'login' || route === 'register';
-    const isAdmin = route === 'admin';
-    const isMaint = !!TP.Store.get().admin.maintenance;
 
-    maintOverlay.hidden = !isMaint || isAdmin;
     nav.hidden = isAuth;
-    adminFab.hidden = isAuth || isAdmin;
     addPill.hidden = route !== 'home';
 
     nav.querySelectorAll('[data-nav]').forEach((el) => {
@@ -50,10 +44,8 @@ TP.App = (function () {
     else if (route === 'activity') TP.Screens.renderActivity(outlet);
     else if (route === 'promotion') TP.Screens.renderPromotion(outlet);
     else if (route === 'account') TP.Screens.renderAccount(outlet);
-    else if (route === 'admin') { TP.Screens.stopTimers(); TP.Admin.render(outlet); }
     else TP.Screens.renderHome(outlet);
 
-    updateAdminBadge();
     TP.UI.syncBalance();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -67,11 +59,8 @@ TP.App = (function () {
   function init() {
     document.getElementById('navGoWheel').addEventListener('click', () => { TP.Sound.tap(); go('game/1'); });
     addPill.addEventListener('click', () => { TP.Sound.tap(); TP.UI.toast('Browser menu → Add to Home screen / Desktop.', 'info'); });
-    adminFab.addEventListener('click', () => { TP.Sound.tap(); go('admin'); });
-    document.getElementById('maintAdminBtn').addEventListener('click', () => go('admin'));
 
     window.addEventListener('hashchange', render);
-    TP.Engine.onSettle(() => updateAdminBadge());
     TP.Engine.onTick((activeRounds) => {
       document.querySelectorAll('[data-atimer]').forEach((el) => {
         const gid = Number(el.dataset.atimer);

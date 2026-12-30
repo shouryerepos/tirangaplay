@@ -74,9 +74,9 @@ TP.Engine = (function () {
   function placeBet(gameId, type, selection, rawStake, mult) {
     const game = TP.Store.effectiveGame(gameId);
     if (!game) return { ok: false, msg: 'Game not found.' };
-    if (!game.enabled) return { ok: false, msg: `${game.name} is disabled by Admin.` };
+    if (!game.enabled) return { ok: false, msg: `${game.name} is currently unavailable.` };
     const u = TP.Store.getUser();
-    if (u.blocked) return { ok: false, msg: 'Account is blocked by Admin.' };
+    if (u.blocked) return { ok: false, msg: 'Account is currently paused.' };
 
     const scale = [1, 2, 5, 10].includes(Number(mult)) ? Number(mult) : 1;
     const stake = Math.round(Number(rawStake) * scale * 100) / 100;

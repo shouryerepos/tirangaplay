@@ -20,34 +20,44 @@ TP.Screens = (function () {
       card.addEventListener('click', () => {
         const id = Number(card.dataset.openGame);
         const g = TP.Store.effectiveGame(id);
-        if (!g || !g.enabled) return TP.UI.toast(`${g ? g.name : 'Game'} is disabled by Admin.`, 'warning');
+        if (!g || !g.enabled) return TP.UI.toast(`${g ? g.name : 'Game'} is currently unavailable.`, 'warning');
         TP.Sound.tap();
         TP.App.go(`game/${id}`);
       });
     });
   }
 
+  function openInfoDialog() {
+    const st = TP.Store.get();
+    TP.UI.openDialog({
+      title: 'Announcements & Info',
+      body: `
+        <p class="text-sm mb-2">${TP.Fmt.esc(st.admin.ticker)}</p>
+        <div class="ledger-row"><span class="text-sm"><strong>Win Go</strong></span><span class="badge badge-blue">4 Modes Inside</span></div>
+        <div class="ledger-row"><span class="text-sm"><strong>Aviator & Crash</strong></span><span class="badge badge-green">Auto Cash Out</span></div>
+        <div class="ledger-row"><span class="text-sm"><strong>Total Library</strong></span><span class="badge badge-orange">100 Games</span></div>
+        <p class="text-xs text-muted mt-2">Entertainment prototype using virtual, non-redeemable demo coins in browser localStorage. No real-money payments are supported.</p>
+      `
+    });
+  }
+
   function openRechargeDialog() {
     TP.UI.openDialog({
-      title: 'Recharge Request (Demo)',
+      title: 'Add Demo Coins (Virtual)',
       body: `
-        <p class="text-xs text-muted mb-2">Submits to Admin Queue — approve in Admin Console or credit instantly below.</p>
-        <div class="field"><label class="field-label">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="rcAmt" value="500" min="10"></div></div>
-        <div class="field"><label class="field-label">Method</label><div class="input-wrap"><select id="rcMeth"><option>UPI Demo</option><option>Paytm Demo</option><option>PhonePe Demo</option></select></div></div>
-        <div class="field"><label class="field-label">Reference (optional)</label><div class="input-wrap"><input type="text" id="rcRef" placeholder="UTR123456"></div></div>
+        <p class="text-xs text-muted mb-2">Virtual demo coins only — non-redeemable, no real money or payment required.</p>
+        <div class="field"><label class="field-label">Virtual Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="rcAmt" value="500" min="10" max="50000"></div></div>
+        <div class="field"><label class="field-label">Note (optional)</label><div class="input-wrap"><input type="text" id="rcNote" placeholder="Demo top-up"></div></div>
       `,
-      foot: `<button type="button" class="btn btn-green" style="flex:1" id="rcInstant">Instant +₹</button><button type="button" class="btn btn-primary" style="flex:1" id="rcQueue">Send to Admin</button>`,
+      foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="rcCancel">Cancel</button><button type="button" class="btn btn-green" style="flex:1.4" id="rcInstant">Add Virtual Coins</button>`,
       onMount(d, close) {
+        d.querySelector('#rcCancel').addEventListener('click', close);
         d.querySelector('#rcInstant').addEventListener('click', () => {
           const amt = Number(d.querySelector('#rcAmt').value) || 0;
-          if (amt < 10) return TP.UI.toast('Minimum ₹10', 'error');
-          TP.Store.credit(amt, 'Instant Demo Credit', 'deposit');
-          TP.UI.syncBalance(); TP.Sound.coin(); TP.UI.toast(`Credited ${TP.Fmt.money(amt)}!`, 'success'); close();
-        });
-        d.querySelector('#rcQueue').addEventListener('click', () => {
-          const r = TP.Store.requestRecharge(d.querySelector('#rcAmt').value, d.querySelector('#rcMeth').value, d.querySelector('#rcRef').value.trim());
-          if (!r.ok) return TP.UI.toast(r.msg, 'error');
-          TP.UI.toast('Recharge sent to Admin Console queue!', 'info'); close();
+          if (amt < 10) return TP.UI.toast('Minimum ₹10 demo coins', 'error');
+          const note = (d.querySelector('#rcNote').value || '').trim();
+          TP.Store.credit(amt, note ? `Demo Top-Up (${note})` : 'Virtual Demo Top-Up', 'deposit');
+          TP.UI.syncBalance(); TP.Sound.coin(); TP.UI.toast(`Added ${TP.Fmt.money(amt)} virtual coins!`, 'success'); close();
         });
       }
     });
@@ -55,19 +65,20 @@ TP.Screens = (function () {
 
   function openWithdrawDialog() {
     TP.UI.openDialog({
-      title: 'Withdraw Request (Demo)',
+      title: 'Demo Vault Transfer (Virtual)',
       body: `
-        <p class="text-xs text-muted mb-2">Available: <strong class="text-gold">${TP.Fmt.money(TP.Store.getUser().balance)}</strong></p>
+        <p class="text-xs text-muted mb-2">Virtual balance: <strong class="text-gold">${TP.Fmt.money(TP.Store.getUser().balance)}</strong></p>
+        <p class="text-xs text-muted mb-2">Demo only — moves virtual coins out of your play balance into your local log. Non-redeemable.</p>
         <div class="field"><label class="field-label">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="wdAmt" value="200" min="10"></div></div>
-        <div class="field"><label class="field-label">UPI / Account</label><div class="input-wrap"><input type="text" id="wdDest" value="player@upi"></div></div>
+        <div class="field"><label class="field-label">Label (optional)</label><div class="input-wrap"><input type="text" id="wdDest" value="Demo Vault"></div></div>
       `,
-      foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="wdCancel">Cancel</button><button type="button" class="btn btn-orange" style="flex:1.4" id="wdSubmit">Submit Request</button>`,
+      foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="wdCancel">Cancel</button><button type="button" class="btn btn-orange" style="flex:1.4" id="wdSubmit">Move to Vault</button>`,
       onMount(d, close) {
         d.querySelector('#wdCancel').addEventListener('click', close);
         d.querySelector('#wdSubmit').addEventListener('click', () => {
-          const r = TP.Store.requestWithdraw(d.querySelector('#wdAmt').value, d.querySelector('#wdDest').value.trim());
+          const r = TP.Store.requestWithdraw(d.querySelector('#wdAmt').value, (d.querySelector('#wdDest').value || '').trim() || 'Demo Vault');
           if (!r.ok) return TP.UI.toast(r.msg, 'error');
-          TP.UI.syncBalance(); TP.UI.toast('Withdrawal queued for Admin approval!', 'success'); close();
+          TP.UI.syncBalance(); TP.UI.toast('Virtual coins moved to Demo Vault log!', 'success'); close();
         });
       }
     });
@@ -92,7 +103,7 @@ TP.Screens = (function () {
         <div class="acct-grid" style="grid-template-columns:repeat(3,1fr)">
           <div class="card text-center"><strong class="text-gold">100</strong><div class="text-xs text-muted">Games</div></div>
           <div class="card text-center"><strong class="text-green">₹500</strong><div class="text-xs text-muted">Start Bal</div></div>
-          <div class="card text-center"><strong class="text-orange">Admin</strong><div class="text-xs text-muted">Built-In</div></div>
+          <div class="card text-center"><strong class="text-orange">Demo</strong><div class="text-xs text-muted">Virtual</div></div>
         </div>
       </div>
     `;
@@ -132,9 +143,9 @@ TP.Screens = (function () {
 
   // ---------- 2. HOME ----------
   const BANNERS = [
-    { img: 'assets/banner-bonus.jpg', title: 'FIRST DEPOSIT BONUS', pfx: 'GET UP TO', big: '₹800', sfx: 'EXTRA', sub: '100 playable games on one shared engine.', cta: 'DEPOSIT & CLAIM', act: 'deposit' },
-    { img: 'assets/banner-wingo.jpg', title: 'WIN GO 30S LIVE', pfx: 'EXACT NUMBER', big: '9×', sfx: 'WIN', sub: 'Green/Red 2× · Violet 4.5× · K3 Triple 207×.', cta: 'PLAY NOW', act: 'game/1' },
-    { img: 'assets/banner-invite.jpg', title: 'ADMIN & RNG ENGINE', pfx: 'FULL', big: '100', sfx: 'GAMES', sub: 'Lottery, Original, Casino, Slots, Fishing & Sports.', cta: 'OPEN ADMIN', act: 'admin' }
+    { img: 'assets/banner-bonus.jpg', title: 'FIRST DEPOSIT BONUS', pfx: 'GET UP TO', big: '₹800', sfx: 'EXTRA', sub: '100 playable demo games on one shared engine.', cta: 'ADD DEMO COINS', act: 'deposit' },
+    { img: 'assets/banner-wingo.jpg', title: 'WIN GO 4 MODES LIVE', pfx: 'EXACT NUMBER', big: '9×', sfx: 'WIN', sub: '30s · 1m · 3m · 5m · K3 Triple 207×.', cta: 'PLAY NOW', act: 'game/1' },
+    { img: 'assets/banner-invite.jpg', title: 'PLAY ALL 100 GAMES', pfx: 'FULL', big: '100', sfx: 'GAMES', sub: 'Lottery, Original, Casino, Slots, Fishing & Sports.', cta: 'EXPLORE ALL', act: 'all/all' }
   ];
 
   function renderHome(root) {
@@ -182,7 +193,7 @@ TP.Screens = (function () {
         <div class="notice-bar">
           <span style="color:var(--orange)">📢</span>
           <div class="notice-marquee"><span class="notice-track">${TP.Fmt.esc(st.admin.ticker)}</span></div>
-          <button type="button" class="notice-detail" data-nav-go="admin">Detail</button>
+          <button type="button" class="notice-detail" id="noticeDetailBtn">Detail</button>
         </div>
 
         <div class="cat-tabs" role="tablist">
@@ -223,6 +234,7 @@ TP.Screens = (function () {
     TP.UI.bindShellChrome(root);
     bindGameCards(root);
     root.querySelectorAll('[data-open-rc]').forEach((b) => b.addEventListener('click', openRechargeDialog));
+    root.querySelector('#noticeDetailBtn')?.addEventListener('click', openInfoDialog);
     root.querySelectorAll('[data-htab]').forEach((t) => t.addEventListener('click', () => { homeTab = t.dataset.htab; TP.Sound.tap(); renderHome(root); }));
     const setDot = (idx) => {
       bannerIdx = (idx + BANNERS.length) % BANNERS.length;
@@ -373,13 +385,13 @@ TP.Screens = (function () {
           </div>
         </div>
         <div class="acct-grid">
-          <button type="button" class="btn btn-green" id="acDep">Recharge</button>
-          <button type="button" class="btn btn-orange" id="acWd">Withdraw</button>
+          <button type="button" class="btn btn-green" id="acDep">Add Coins</button>
+          <button type="button" class="btn btn-orange" id="acWd">Demo Vault</button>
         </div>
         <div class="mt-3">
           <button type="button" class="list-tile" id="acBets"><span class="tile-icon">🎲</span><span class="tile-text"><strong>My Bets</strong><span>${st.bets.length} records</span></span>${TP.UI.ICONS.chev}</button>
           <button type="button" class="list-tile" id="acTxs"><span class="tile-icon green">₹</span><span class="tile-text"><strong>Transactions</strong><span>${st.transactions.length} entries</span></span>${TP.UI.ICONS.chev}</button>
-          <button type="button" class="list-tile" data-nav-go="admin"><span class="tile-icon orange">⚙</span><span class="tile-text"><strong>Admin Console</strong><span>100 games, force results, RTP & users</span></span>${TP.UI.ICONS.chev}</button>
+          <button type="button" class="list-tile" id="acInfo"><span class="tile-icon orange">ℹ</span><span class="tile-text"><strong>Game Info & Rules</strong><span>100 demo games · Virtual coins only</span></span>${TP.UI.ICONS.chev}</button>
           <button type="button" class="list-tile" id="acSound"><span class="tile-icon violet">🔊</span><span class="tile-text"><strong>Sound Effects</strong><span>${st.settings.sound ? 'Enabled' : 'Muted'}</span></span></button>
           <button type="button" class="list-tile" id="acLogout"><span class="tile-icon red">↪</span><span class="tile-text"><strong>Log Out</strong><span>Return to login</span></span></button>
         </div>
@@ -388,6 +400,7 @@ TP.Screens = (function () {
     TP.UI.bindShellChrome(root);
     root.querySelector('#acDep').addEventListener('click', openRechargeDialog);
     root.querySelector('#acWd').addEventListener('click', openWithdrawDialog);
+    root.querySelector('#acInfo').addEventListener('click', openInfoDialog);
     root.querySelector('#acBets').addEventListener('click', () => TP.UI.openDialog({
       title: 'Bet History',
       body: st.bets.slice(0, 40).map((b) => `<div class="ledger-row"><div><strong class="text-sm">#${b.gameId} ${b.type}: ${b.selection}</strong><div class="text-xs text-muted">Stake ${TP.Fmt.money(b.stake)}</div></div><span class="badge ${b.status === 'win' ? 'badge-green' : b.status === 'loss' ? 'badge-red' : 'badge-blue'}">${b.status === 'win' ? `+₹${b.payout}` : b.status}</span></div>`).join('') || '<div class="text-muted text-center">No bets yet.</div>'

@@ -23,15 +23,15 @@ TP.Store = (function () {
         { id: 'tx_init', userId: 'u_demo', type: 'bonus', label: 'Welcome Balance', amount: START_BAL, balanceAfter: START_BAL, ts: Date.now() }
       ],
       recharges: [
-        { id: 'rc_seed1', userId: 'u_vip2', amount: 500, method: 'UPI Demo', ref: 'UTR902184', status: 'pending', ts: Date.now() - 180000 }
+        { id: 'rc_seed1', userId: 'u_vip2', amount: 500, method: 'Virtual Top-Up (Demo)', ref: 'DEMO902184', status: 'pending', ts: Date.now() - 180000 }
       ],
       withdrawals: [
-        { id: 'wd_seed1', userId: 'u_new3', amount: 200, dest: 'priya@upi', status: 'pending', ts: Date.now() - 120000 }
+        { id: 'wd_seed1', userId: 'u_new3', amount: 200, dest: 'Demo Vault', status: 'pending', ts: Date.now() - 120000 }
       ],
       activity: { checkIns: [], lastCheckIn: '', claimedTasks: [], redeemedCodes: [] },
       settings: { sound: true, language: 'English', showResultModal: true },
       admin: {
-        ticker: 'Welcome to Tiranga Play (100 Games Demo) · All games run on one shared engine with seeded RNG · Admin Gear console controls live results & payouts!',
+        ticker: 'Welcome to Tiranga Play · 100 playable games · Virtual demo coins only · Daily check-in rewards inside Activity!',
         maintenance: false,
         globalRtp: null,   // null = per-game default, or number 94-97
         gameOverrides: {}, // [gameId]: { enabled, minStake, maxStake, rtp, autoRandom, payoutMap }
@@ -49,16 +49,20 @@ TP.Store = (function () {
       if (!raw) return makeInitial();
       const p = JSON.parse(raw);
       const base = makeInitial();
+      const mergedAdmin = {
+        ...base.admin, ...(p.admin || {}),
+        gameOverrides: { ...((p.admin && p.admin.gameOverrides) || {}) },
+        forcedResults: { ...((p.admin && p.admin.forcedResults) || {}) }
+      };
+      if (typeof mergedAdmin.ticker === 'string' && /admin gear/i.test(mergedAdmin.ticker)) {
+        mergedAdmin.ticker = base.admin.ticker;
+      }
       return {
         ...base, ...p,
         session: { ...base.session, ...(p.session || {}) },
         activity: { ...base.activity, ...(p.activity || {}) },
         settings: { ...base.settings, ...(p.settings || {}) },
-        admin: {
-          ...base.admin, ...(p.admin || {}),
-          gameOverrides: { ...((p.admin && p.admin.gameOverrides) || {}) },
-          forcedResults: { ...((p.admin && p.admin.forcedResults) || {}) }
-        }
+        admin: mergedAdmin
       };
     } catch { return makeInitial(); }
   }
@@ -76,7 +80,7 @@ TP.Store = (function () {
   function atomicAdjust(userId, delta, type, label) {
     const u = getUser(userId);
     if (!u) return { ok: false, msg: 'User not found.' };
-    if (u.blocked && delta < 0 && type === 'bet') return { ok: false, msg: 'Account is blocked by Admin.' };
+    if (u.blocked && delta < 0 && type === 'bet') return { ok: false, msg: 'Account is currently paused.' };
     const amt = Math.round(Number(delta) * 100) / 100;
     if (!Number.isFinite(amt)) return { ok: false, msg: 'Invalid amount.' };
     if (amt < 0 && Math.round((u.balance + amt) * 100) / 100 < 0) {
@@ -133,8 +137,8 @@ TP.Store = (function () {
 
   function requestRecharge(amount, method, ref) {
     const val = Math.round(Number(amount) * 100) / 100;
-    if (!Number.isFinite(val) || val < 10) return { ok: false, msg: 'Minimum recharge is ₹10.' };
-    const rec = { id: TP.Fmt.uid('rc'), userId: getUser().id, amount: val, method: method || 'UPI Demo', ref: ref || `UTR${Math.floor(100000 + Math.random() * 899999)}`, status: 'pending', ts: Date.now() };
+    if (!Number.isFinite(val) || val < 10) return { ok: false, msg: 'Minimum amount is ₹10.' };
+    const rec = { id: TP.Fmt.uid('rc'), userId: getUser().id, amount: val, method: method || 'Virtual Top-Up (Demo)', ref: ref || `DEMO${Math.floor(100000 + Math.random() * 899999)}`, status: 'pending', ts: Date.now() };
     state.recharges.unshift(rec);
     save();
     return { ok: true, rec };
@@ -142,12 +146,12 @@ TP.Store = (function () {
 
   function requestWithdraw(amount, dest) {
     const val = Math.round(Number(amount) * 100) / 100;
-    if (!Number.isFinite(val) || val < 10) return { ok: false, msg: 'Minimum withdrawal is ₹10.' };
+    if (!Number.isFinite(val) || val < 10) return { ok: false, msg: 'Minimum amount is ₹10.' };
     const u = getUser();
     if (val > u.balance) return { ok: false, msg: 'Insufficient balance.' };
-    const deb = debit(val, `Withdraw Request (${dest || 'UPI'})`, 'withdraw', u.id);
+    const deb = debit(val, `Demo Withdraw (${dest || 'Demo Vault'})`, 'withdraw', u.id);
     if (!deb.ok) return deb;
-    const wd = { id: TP.Fmt.uid('wd'), userId: u.id, amount: val, dest: dest || 'demo@upi', status: 'pending', ts: Date.now() };
+    const wd = { id: TP.Fmt.uid('wd'), userId: u.id, amount: val, dest: dest || 'Demo Vault', status: 'pending', ts: Date.now() };
     state.withdrawals.unshift(wd);
     save();
     return { ok: true, wd };

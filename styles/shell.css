@@ -243,13 +243,14 @@
   background: rgba(11,21,51,0.85); color: var(--gold); border: 1px solid rgba(255,194,71,0.4);
 }
 .game-scrim {
-  position: absolute; inset: auto 0 0 0; height: 40px; padding: 0 5px 7px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+  position: absolute; inset: auto 0 0 0; height: 52px; padding: 0 5px 6px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.88));
   display: flex; align-items: flex-end; justify-content: center;
 }
 .game-name {
-  font-size: 13px; font-weight: 700; line-height: 1.1; text-transform: uppercase;
-  color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  font-size: 11.5px; font-weight: 800; line-height: 1.15; text-transform: uppercase;
+  color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; text-overflow: ellipsis; max-width: 100%; word-break: break-word;
 }
 .game-rtp {
   height: 22px; width: 100%; border-radius: 4px; background: var(--blue-rtp);
@@ -332,23 +333,6 @@
 }
 .nav-wheel-label { position: relative; z-index: 3; padding: 2px 8px; border-radius: 5px; background: var(--card); color: #fff; font-size: 10px; font-weight: 700; white-space: nowrap; }
 
-/* Floating Admin / Gear Button */
-.admin-fab {
-  position: fixed;
-  right: max(8px, calc(50% - var(--shell-w) / 2 + 8px));
-  bottom: calc(var(--nav-h) + 12px);
-  z-index: 80; width: 44px; height: 44px; border-radius: 50%;
-  background: var(--accent); border: 2px solid rgba(255,255,255,0.45);
-  box-shadow: 0 6px 20px rgba(61,123,255,0.45); color: #fff;
-  display: inline-flex; align-items: center; justify-content: center;
-}
-.admin-fab.forced { background: linear-gradient(135deg, var(--orange), var(--red)); }
-.admin-fab-badge {
-  position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px;
-  border-radius: 99px; background: var(--bg-deep); border: 1.5px solid var(--gold);
-  color: var(--gold); font-size: 9px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
-}
-
 /* Native Dialogs */
 dialog.tp-dialog {
   width: min(calc(100% - 20px), 372px); max-height: 86dvh; margin: auto; padding: 0;
@@ -363,9 +347,9 @@ dialog.tp-dialog[open] { display: flex; flex-direction: column; }
 .dlg-body { padding: 13px 14px; overflow-y: auto; max-height: calc(86dvh - 108px); }
 .dlg-foot { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: rgba(11,21,51,0.45); }
 
-/* Toast Region */
+/* Toast Region (anchored cleanly above bottom nav & center GO wheel) */
 .toast-region {
-  position: fixed; inset: calc(var(--header-h) + 8px) auto auto 50%; transform: translateX(-50%);
+  position: fixed; inset: auto auto calc(var(--nav-h) + 36px) 50%; transform: translateX(-50%);
   margin: 0; padding: 0; border: 0; background: transparent; z-index: 950;
   width: min(calc(100% - 20px), 370px); display: flex; flex-direction: column; gap: 6px; pointer-events: none;
 }
@@ -395,13 +379,6 @@ dialog.tp-dialog[open] { display: flex; flex-direction: column; }
 .data-table th { padding: 8px 5px; background: rgba(11,21,51,0.75); color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; text-align: center; border-bottom: 1px solid var(--line); }
 .data-table td { padding: 7px 5px; text-align: center; border-bottom: 1px solid rgba(147,162,205,0.1); }
 .data-table tr:last-child td { border-bottom: 0; }
-
-/* Maintenance Overlay */
-.maint-overlay {
-  position: fixed; inset: 0; z-index: 900; background: rgba(11,21,51,0.97);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: 24px;
-}
 
 /* Switch */
 .tp-switch {
