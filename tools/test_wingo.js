@@ -68,11 +68,34 @@ const CFG = sandbox.TP_CONFIG;
   assert.strictEqual(TP.Fmt.settleBet({ type: 'size', selection: 'big', stake: 10 }, 8), 20);
   assert.strictEqual(TP.Fmt.settleBet({ type: 'size', selection: 'small', stake: 10 }, 8), 0);
 
-  // Verify gift code & check-in
-  TP.API.claimDailyCheckIn();
-  assert.strictEqual(TP.API.getUser().balance, 575);
+  // Verify 7-day attendance, gift code history, first gift, rebate, missions & wheel
+  const attAmt = TP.API.claimDailyCheckIn();
+  assert.strictEqual(attAmt, 5);
+  assert.strictEqual(TP.API.getUser().balance, 555);
   TP.API.redeemCode('TIRANGA50');
-  assert.strictEqual(TP.API.getUser().balance, 625);
+  assert.strictEqual(TP.API.getUser().balance, 605);
+  assert.strictEqual(TP.API.getGiftHistory().length, 1);
 
-  console.log('FRONTEND WINGO TESTS PASSED!');
+  // First gift unlocked by addDemoCoins(100) earlier -> 30% = ₹30
+  assert.strictEqual(TP.API.getFirstGiftInfo().canClaim, true);
+  assert.strictEqual(TP.API.claimFirstGift(), 30);
+
+  // Real-time rebate after placing ₹500 bet (0.1% = ₹0.50) + daily mission ₹500 -> ₹2
+  await TP.API.placeBet({ mode: 30, type: 'color', selection: 'green', unit: 100, qty: 5, mult: 1 });
+  assert.strictEqual(TP.API.getRebateInfo().claimable, 0.5);
+  assert.strictEqual(TP.API.claimRebate(), 0.5);
+  assert.strictEqual(TP.API.getRebateInfo().history.length, 1);
+
+  const ms = TP.API.getActivityMissions();
+  assert.strictEqual(ms.daily[0].canClaim, true);
+  assert.strictEqual(TP.API.claimMission('d_500'), 2);
+
+  // Daily spin wheel works once
+  const wh = TP.API.spinInviteWheel();
+  assert.ok(wh.reward >= 5);
+  assert.strictEqual(TP.API.getWheelInfo().spunToday, true);
+
+  assert.ok(TP.API.getBonusSummary().totalBonus > 85);
+
+  console.log('FRONTEND WINGO + ACTIVITY TESTS PASSED!');
 })().catch((e) => { console.error(e); process.exit(1); });

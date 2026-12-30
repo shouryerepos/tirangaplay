@@ -333,48 +333,6 @@ TP.App = (function () {
     } catch { /* ignore */ }
   }
 
-  function renderActivity(root) {
-    const act = TP.API.getActivity();
-    const today = TP.Fmt.dateStamp();
-    const claimed = act.lastCheckIn === today;
-    root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'Activity', back: 'home', rightBadge: true })}
-        <div class="card">
-          <div class="flex items-center justify-between gap-2">
-            <div><strong class="text-sm">Daily Check-In Bonus</strong><div class="text-xs text-muted">Streak: ${act.checkIns.length} day(s)</div></div>
-            <button type="button" class="btn btn-orange btn-sm" id="actClaim" ${claimed ? 'disabled' : ''}>${claimed ? 'Claimed' : 'Claim +₹25'}</button>
-          </div>
-        </div>
-        <div class="card">
-          <strong class="text-sm">Redeem Demo Gift Code</strong>
-          <div class="text-xs text-muted mb-2">TIRANGA50 · WINGO100 · WELCOME500</div>
-          <div class="flex gap-2">
-            <div class="input-wrap" style="flex:1"><input type="text" id="actCode" placeholder="Enter code" style="text-transform:uppercase"></div>
-            <button type="button" class="btn btn-primary btn-sm" style="height:42px" id="actRedeem">Redeem</button>
-          </div>
-        </div>
-      </div>
-    `;
-    TP.UI.bindTopBar(root);
-    root.querySelector('#actClaim').addEventListener('click', () => {
-      try {
-        TP.API.claimDailyCheckIn();
-        TP.Sound.win();
-        TP.UI.toast('+₹25 virtual bonus claimed!', 'success');
-        renderActivity(root);
-      } catch (err) { TP.UI.toast(err.message, 'warning'); }
-    });
-    root.querySelector('#actRedeem').addEventListener('click', () => {
-      try {
-        const res = TP.API.redeemCode(root.querySelector('#actCode').value);
-        TP.Sound.win();
-        TP.UI.toast(`+${TP.Fmt.money(res.amount)} added!`, 'success');
-        renderActivity(root);
-      } catch (err) { TP.UI.toast(err.message, 'error'); }
-    });
-  }
-
   function renderPromotion(root) {
     const u = TP.API.getUser();
     root.innerHTML = `
@@ -460,7 +418,7 @@ TP.App = (function () {
     TP.WinGoUI.unmount();
 
     nav.hidden = isAuth;
-    const navKey = route.startsWith('wingo') ? 'wingo' : route;
+    const navKey = route.startsWith('wingo') ? 'wingo' : route.startsWith('activity') ? 'activity' : route;
     nav.querySelectorAll('[data-nav]').forEach((el) => {
       if (el.dataset.nav === navKey) el.setAttribute('aria-current', 'page');
       else el.removeAttribute('aria-current');
@@ -472,8 +430,9 @@ TP.App = (function () {
     else if (route === 'wingo' || route.startsWith('wingo/')) {
       const m = Number(route.split('/')[1]) || 30;
       TP.WinGoUI.render(outlet, m);
-    } else if (route === 'activity') renderActivity(outlet);
-    else if (route === 'promotion') renderPromotion(outlet);
+    } else if (route === 'activity' || route.startsWith('activity/')) {
+      TP.ActivityUI.render(outlet, route.split('/')[1] || '');
+    } else if (route === 'promotion') renderPromotion(outlet);
     else if (route === 'account') renderAccount(outlet);
     else renderHome(outlet);
 

@@ -451,36 +451,305 @@ TP.API = (function () {
     return { balance: local.user.balance };
   }
 
-  function claimDailyCheckIn() {
-    const today = TP.Fmt.dateStamp();
-    if (local.activity.lastCheckIn === today) throw new Error('Already claimed today.');
-    local.activity.lastCheckIn = today;
-    local.activity.checkIns.push(today);
-    local.user.balance = Math.round((local.user.balance + 25) * 100) / 100;
-    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'bonus', label: 'Daily Check-In Bonus', amount: 25, balanceAfter: local.user.balance, ts: Date.now() });
+  const DAILY_MISSIONS = [
+    { id: 'd_500', period: 'daily', title: 'Daily betting bonus', target: 500, reward: 2 },
+    { id: 'd_5000', period: 'daily', title: 'Daily betting bonus', target: 5000, reward: 20 },
+    { id: 'd_50000', period: 'daily', title: 'Daily betting bonus', target: 50000, reward: 200 },
+    { id: 'd_100000', period: 'daily', title: 'Daily betting bonus', target: 100000, reward: 500 }
+  ];
+  const WEEKLY_MISSIONS = [
+    { id: 'w_50000', period: 'weekly', title: 'Win Go weekly task', target: 50000, reward: 100 }
+  ];
+  const ATTENDANCE_REWARDS = [5, 15, 30, 60, 100, 200, 500];
+  const JACKPOT_TIERS = [
+    { id: 'j_3', wins: 3, reward: 50, label: '3 Win Streak' },
+    { id: 'j_5', wins: 5, reward: 150, label: '5 Win Streak' },
+    { id: 'j_8', wins: 8, reward: 500, label: '8 Win Streak' }
+  ];
+  const WHEEL_SLICES = [5, 10, 20, 50, 15, 25, 100, 200];
+
+  function ensureActivity() {
+    if (!local.activity || typeof local.activity !== 'object') local.activity = {};
+    const a = local.activity;
+    if (!Array.isArray(a.checkIns)) a.checkIns = [];
+    if (!Array.isArray(a.redeemedCodes)) a.redeemedCodes = [];
+    if (!Array.isArray(a.giftHistory)) a.giftHistory = [];
+    if (!Array.isArray(a.bonusLog)) a.bonusLog = [];
+    if (!Array.isArray(a.rebateHistory)) a.rebateHistory = [];
+    if (!a.claimedMissions || typeof a.claimedMissions !== 'object') a.claimedMissions = {};
+    if (!Array.isArray(a.claimedJackpots)) a.claimedJackpots = [];
+    if (typeof a.rebatedTurnover !== 'number') a.rebatedTurnover = 0;
+    if (typeof a.firstTopupAmount !== 'number') a.firstTopupAmount = 0;
+    if (typeof a.firstGiftClaimed !== 'boolean') a.firstGiftClaimed = false;
+    if (typeof a.lastWheelDate !== 'string') a.lastWheelDate = '';
+    if (typeof a.lastCheckIn !== 'string') a.lastCheckIn = '';
+    return a;
+  }
+
+  function recordBonus(kind, label, amount) {
+    const a = ensureActivity();
+    const val = Math.round(Number(amount) * 100) / 100;
+    local.user.balance = Math.round((local.user.balance + val) * 100) / 100;
+    const ts = Date.now();
+    const date = TP.Fmt.dateStamp(ts);
+    a.bonusLog.unshift({ id: TP.Fmt.uid('bn'), kind, label, amount: val, date, ts });
+    if (a.bonusLog.length > 200) a.bonusLog.length = 200;
+    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'bonus', label, amount: val, balanceAfter: local.user.balance, ts });
+    if (local.transactions.length > 300) local.transactions.length = 300;
     saveLocal();
     emit('wallet', local.user.balance);
-    return local.user.balance;
+    return val;
+  }
+
+  function weekKey(ms) {
+    const d = new Date(ms || Date.now());
+    const day = (d.getDay() + 6) % 7; // Mon=0
+    d.setDate(d.getDate() - day);
+    return TP.Fmt.dateStamp(d.getTime());
+  }
+
+  function getTurnoverStats() {
+    const today = TP.Fmt.dateStamp();
+    const weekStart = Date.now() - 7 * 86400 * 1000;
+    let daily = 0;
+    let weekly = 0;
+    let total = 0;
+    for (const b of local.bets) {
+      const s = Number(b.stake) || 0;
+      total += s;
+      if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
+      if (b.createdAt >= weekStart) weekly += s;
+    }
+    return {
+      daily: Math.round(daily * 100) / 100,
+      weekly: Math.round(weekly * 100) / 100,
+      total: Math.round(total * 100) / 100
+    };
+  }
+
+  function getBonusSummary() {
+    const a = ensureActivity();
+    const today = TP.Fmt.dateStamp();
+    let todayBonus = 0;
+    let totalBonus = 0;
+    for (const b of a.bonusLog) {
+      totalBonus += Number(b.amount) || 0;
+      if (b.date === today) todayBonus += Number(b.amount) || 0;
+    }
+    return {
+      todayBonus: Math.round(todayBonus * 100) / 100,
+      totalBonus: Math.round(totalBonus * 100) / 100,
+      records: a.bonusLog.slice(0, 60)
+    };
+  }
+
+  function getActivityMissions() {
+    const a = ensureActivity();
+    const today = TP.Fmt.dateStamp();
+    const wk = weekKey();
+    const tv = getTurnoverStats();
+    const mapM = (m) => {
+      const scope = m.period === 'daily' ? today : wk;
+      const progress = m.period === 'daily' ? tv.daily : tv.weekly;
+      const claimed = Boolean(a.claimedMissions[`${m.id}:${scope}`]);
+      return { ...m, progress, claimed, canClaim: !claimed && progress >= m.target };
+    };
+    return {
+      daily: DAILY_MISSIONS.map(mapM),
+      weekly: WEEKLY_MISSIONS.map(mapM),
+      records: a.bonusLog.filter((x) => x.kind === 'mission').slice(0, 40)
+    };
+  }
+
+  function claimMission(id) {
+    const a = ensureActivity();
+    const all = getActivityMissions();
+    const item = [...all.daily, ...all.weekly].find((x) => x.id === id);
+    if (!item) throw new Error('Mission not found.');
+    if (item.claimed) throw new Error('Already claimed.');
+    if (!item.canClaim) throw new Error(`Need ₹${item.target - item.progress} more Win Go volume.`);
+    const scope = item.period === 'daily' ? TP.Fmt.dateStamp() : weekKey();
+    a.claimedMissions[`${item.id}:${scope}`] = true;
+    return recordBonus('mission', `${item.title} (₹${item.target})`, item.reward);
+  }
+
+  function getRebateInfo() {
+    const a = ensureActivity();
+    const tv = getTurnoverStats();
+    const rate = 0.001 + Math.min(4, Math.max(0, (local.user.vip || 1) - 1)) * 0.0005; // 0.1% - 0.3%
+    const pendingTurnover = Math.max(0, Math.round((tv.total - a.rebatedTurnover) * 100) / 100);
+    const claimable = Math.round(pendingTurnover * rate * 100) / 100;
+    const today = TP.Fmt.dateStamp();
+    let todayRebate = 0;
+    let totalRebate = 0;
+    for (const r of a.rebateHistory) {
+      totalRebate += Number(r.amount) || 0;
+      if (TP.Fmt.dateStamp(r.ts) === today) todayRebate += Number(r.amount) || 0;
+    }
+    return {
+      rate,
+      ratePct: `${(rate * 100).toFixed(2).replace(/\.?0+$/, '')}%`,
+      pendingTurnover,
+      claimable,
+      todayRebate: Math.round(todayRebate * 100) / 100,
+      totalRebate: Math.round(totalRebate * 100) / 100,
+      history: a.rebateHistory.slice(0, 40)
+    };
+  }
+
+  function claimRebate() {
+    const a = ensureActivity();
+    const info = getRebateInfo();
+    if (info.claimable < 0.01) throw new Error('Play more Win Go rounds to accumulate rebate (min ₹0.01).');
+    a.rebatedTurnover = Math.round((a.rebatedTurnover + info.pendingTurnover) * 100) / 100;
+    a.rebateHistory.unshift({
+      id: TP.Fmt.uid('rb'),
+      game: 'Win Go',
+      turnover: info.pendingTurnover,
+      ratePct: info.ratePct,
+      amount: info.claimable,
+      ts: Date.now()
+    });
+    if (a.rebateHistory.length > 60) a.rebateHistory.length = 60;
+    return recordBonus('rebate', `Betting Rebate (${info.ratePct})`, info.claimable);
+  }
+
+  function getFirstGiftInfo() {
+    const a = ensureActivity();
+    const potential = a.firstTopupAmount > 0 ? Math.min(200, Math.round(a.firstTopupAmount * 0.3 * 100) / 100) : 0;
+    return {
+      firstTopupAmount: a.firstTopupAmount,
+      potential,
+      claimed: a.firstGiftClaimed,
+      canClaim: !a.firstGiftClaimed && potential > 0
+    };
+  }
+
+  function claimFirstGift() {
+    const a = ensureActivity();
+    const info = getFirstGiftInfo();
+    if (info.claimed) throw new Error('First gift already claimed.');
+    if (!info.canClaim) throw new Error('Add virtual demo coins once to unlock this 30% bonus!');
+    a.firstGiftClaimed = true;
+    return recordBonus('firstgift', 'First Gift Demo Bonus (30%)', info.potential);
+  }
+
+  function getAttendanceInfo() {
+    const a = ensureActivity();
+    const today = TP.Fmt.dateStamp();
+    const claimedToday = a.lastCheckIn === today;
+    const dayIndex = Math.min(6, a.checkIns.length % 7);
+    const nextReward = ATTENDANCE_REWARDS[dayIndex];
+    return {
+      streak: a.checkIns.length,
+      dayNumber: (a.checkIns.length % 7) + 1,
+      claimedToday,
+      nextReward,
+      tiers: ATTENDANCE_REWARDS.map((r, i) => ({
+        day: i + 1,
+        reward: r,
+        done: i < (a.checkIns.length % 7) || (claimedToday && a.checkIns.length % 7 === 0 && a.checkIns.length > 0),
+        active: !claimedToday && i === (a.checkIns.length % 7)
+      }))
+    };
+  }
+
+  function claimDailyCheckIn() {
+    const a = ensureActivity();
+    const today = TP.Fmt.dateStamp();
+    if (a.lastCheckIn === today) throw new Error('Already checked in today.');
+    const idx = a.checkIns.length % 7;
+    const reward = ATTENDANCE_REWARDS[idx];
+    a.lastCheckIn = today;
+    a.checkIns.push(today);
+    return recordBonus('attendance', `Attendance Bonus · Day ${idx + 1}`, reward);
+  }
+
+  function getJackpotInfo() {
+    const a = ensureActivity();
+    let bestStreak = 0;
+    let cur = 0;
+    const settled = [...local.bets].filter((b) => b.status === 'win' || b.status === 'loss').reverse();
+    for (const b of settled) {
+      if (b.status === 'win') {
+        cur++;
+        if (cur > bestStreak) bestStreak = cur;
+      } else {
+        cur = 0;
+      }
+    }
+    return {
+      bestStreak,
+      currentStreak: cur,
+      tiers: JACKPOT_TIERS.map((t) => {
+        const claimed = a.claimedJackpots.includes(t.id);
+        return { ...t, claimed, canClaim: !claimed && bestStreak >= t.wins };
+      })
+    };
+  }
+
+  function claimJackpot(id) {
+    const a = ensureActivity();
+    const info = getJackpotInfo();
+    const tier = info.tiers.find((t) => t.id === id);
+    if (!tier) throw new Error('Jackpot tier not found.');
+    if (tier.claimed) throw new Error('Already claimed.');
+    if (!tier.canClaim) throw new Error(`Reach a ${tier.wins}-win streak in Win Go first.`);
+    a.claimedJackpots.push(tier.id);
+    return recordBonus('jackpot', `Super Jackpot · ${tier.label}`, tier.reward);
+  }
+
+  function getWheelInfo() {
+    const a = ensureActivity();
+    const today = TP.Fmt.dateStamp();
+    return { slices: WHEEL_SLICES, spunToday: a.lastWheelDate === today };
+  }
+
+  function spinInviteWheel() {
+    const a = ensureActivity();
+    const today = TP.Fmt.dateStamp();
+    if (a.lastWheelDate === today) throw new Error('Daily spin already used. Come back tomorrow!');
+    const idx = Math.floor(TP.RNG.randomDigit() % WHEEL_SLICES.length);
+    const reward = WHEEL_SLICES[idx];
+    a.lastWheelDate = today;
+    recordBonus('wheel', 'Invite Wheel Daily Spin', reward);
+    return { index: idx, reward };
   }
 
   function redeemCode(code) {
-    const table = { TIRANGA50: 50, WINGO100: 100, WELCOME500: 500 };
+    const a = ensureActivity();
+    const table = { TIRANGA50: 50, WINGO100: 100, WELCOME500: 500, BONUS25: 25 };
     const c = String(code || '').trim().toUpperCase();
+    if (!c) throw new Error('Please enter a gift code.');
     if (!table[c]) throw new Error('Invalid demo gift code.');
-    if (local.activity.redeemedCodes.includes(c)) throw new Error('Code already redeemed.');
-    local.activity.redeemedCodes.push(c);
+    if (a.redeemedCodes.includes(c)) throw new Error('Code already redeemed.');
+    a.redeemedCodes.push(c);
     const amt = table[c];
-    local.user.balance = Math.round((local.user.balance + amt) * 100) / 100;
-    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'bonus', label: `Gift Code (${c})`, amount: amt, balanceAfter: local.user.balance, ts: Date.now() });
-    saveLocal();
-    emit('wallet', local.user.balance);
+    a.giftHistory.unshift({ code: c, amount: amt, ts: Date.now() });
+    recordBonus('gift', `Gift Code (${c})`, amt);
     return { code: c, amount: amt, balance: local.user.balance };
+  }
+
+  function getGiftHistory() {
+    return ensureActivity().giftHistory.slice(0, 40);
   }
 
   function setSound(on) {
     local.settings.sound = !!on;
     TP.Sound.setEnabled(local.settings.sound);
     saveLocal();
+  }
+
+  // Wrap addDemoCoins to record first virtual top-up for First Gift bonus unlock
+  const origAddDemoCoins = addDemoCoins;
+  async function addDemoCoinsTracked(amount, note) {
+    const res = await origAddDemoCoins(amount, note);
+    const a = ensureActivity();
+    if (a.firstTopupAmount === 0) {
+      a.firstTopupAmount = Number(amount) || 0;
+      saveLocal();
+    }
+    return res;
   }
 
   return {
@@ -490,7 +759,7 @@ TP.API = (function () {
     getTicker: () => local.ticker,
     getTransactions: () => local.transactions,
     getAllLocalBets: () => local.bets,
-    getActivity: () => local.activity,
+    getActivity: () => ensureActivity(),
     getSound: () => local.settings.sound !== false,
     setSound,
     login,
@@ -502,10 +771,23 @@ TP.API = (function () {
     getChart,
     getMyHistory,
     placeBet,
-    addDemoCoins,
+    addDemoCoins: addDemoCoinsTracked,
     moveDemoVault,
+    getBonusSummary,
+    getActivityMissions,
+    claimMission,
+    getRebateInfo,
+    claimRebate,
+    getFirstGiftInfo,
+    claimFirstGift,
+    getAttendanceInfo,
     claimDailyCheckIn,
+    getJackpotInfo,
+    claimJackpot,
+    getWheelInfo,
+    spinInviteWheel,
     redeemCode,
+    getGiftHistory,
     startSync,
     onTick: (fn) => listeners.tick.add(fn),
     onReveal: (fn) => listeners.reveal.add(fn),

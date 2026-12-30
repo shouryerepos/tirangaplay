@@ -1,0 +1,354 @@
+/* =====================================================================
+   Tiranga Play · Win Go — Activity Hub & Sub-Screens Styling
+   (Activity Award, Betting Rebate, Super Jackpot, First Gift,
+    Invite Wheel, Gifts Redemption, 7-Day Attendance Bonus)
+   ===================================================================== */
+
+.act-summary {
+  padding: 16px 14px;
+  border-radius: 16px;
+  background: linear-gradient(150deg, #1b2f72, #152150 65%, #221d58);
+  border: 1px solid var(--line-strong);
+  text-align: center;
+}
+.act-sum-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.act-sum-col { padding: 4px 6px; }
+.act-sum-col + .act-sum-col { border-left: 1px solid var(--line); }
+.act-sum-col span { display: block; font-size: 11.5px; color: var(--muted); }
+.act-sum-col strong { display: block; font-size: 20px; font-weight: 900; color: #fff; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.act-bonus-btn {
+  margin-top: 12px;
+  height: 36px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(130, 175, 255, 0.55);
+  background: rgba(59, 123, 255, 0.14);
+  color: #b7d2ff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.act-bonus-btn:hover { background: rgba(59, 123, 255, 0.25); }
+
+/* 5 Quick Tiles (4 + 1 layout matching clean mobile grid) */
+.act-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 6px;
+  margin-top: 14px;
+}
+.act-tile-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #dbe6ff;
+  line-height: 1.2;
+}
+.act-tile-btn:active { transform: scale(0.94); }
+.act-tile-ico {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+}
+.act-tile-ico.coral { background: linear-gradient(145deg, #ff9982, #f15246); }
+.act-tile-ico.amber { background: linear-gradient(145deg, #ffd15c, #f59316); }
+.act-tile-ico.mint { background: linear-gradient(145deg, #6df7cb, #12b886); }
+.act-tile-ico.violet { background: linear-gradient(145deg, #b898ff, #7442eb); }
+.act-tile-ico.rose { background: linear-gradient(145deg, #ff9d7a, #f04d66); }
+.act-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff4438;
+  border: 2px solid #0e1940;
+}
+
+/* 2 Side-by-Side Feature Cards (Gifts & Attendance bonus) */
+.act-dual-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+.act-feature-card {
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.14s;
+}
+.act-feature-card:active { transform: scale(0.97); }
+.act-fc-art {
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+}
+.act-fc-art.gifts { background: linear-gradient(135deg, #ff786b, #ffad5c); }
+.act-fc-art.attend { background: linear-gradient(135deg, #ff9f43, #ffcb52); }
+.act-fc-body { padding: 10px 10px 12px; }
+.act-fc-body strong { display: block; font-size: 13.5px; color: #fff; }
+.act-fc-body span { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.3; margin-top: 3px; }
+
+/* Activity Promo Banners (skipping duplicate Daily Check-In banner) */
+.act-promo-card {
+  margin-top: 12px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.act-promo-art {
+  padding: 16px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.act-promo-art.teal { background: linear-gradient(125deg, #0b3c46, #0d6e66 58%, #168077); }
+.act-promo-art.sky { background: linear-gradient(125deg, #1b3f8f, #2d70e8 60%, #5c4fe0); }
+.act-promo-art strong { display: block; font-size: 16px; font-weight: 900; color: #fff; }
+.act-promo-art small { display: block; font-size: 11px; color: rgba(255, 255, 255, 0.85); margin-top: 2px; }
+.act-promo-foot { padding: 9px 12px; font-size: 12.5px; font-weight: 700; color: #eef3ff; }
+
+/* Sub-screen Hero Banners */
+.sub-banner {
+  border-radius: 14px;
+  padding: 16px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #fff;
+}
+.sub-banner.orange { background: linear-gradient(130deg, #ff7e29, #ffa73b); }
+.sub-banner.blue { background: linear-gradient(130deg, #1e88ff, #45b3ff); }
+.sub-banner.violet { background: linear-gradient(130deg, #6842f5, #9a6bff); }
+.sub-banner h2 { margin: 0 0 4px; font-size: 17px; font-weight: 900; }
+.sub-banner p { margin: 0; font-size: 11px; line-height: 1.35; opacity: 0.94; }
+.sub-banner-ico { font-size: 40px; flex-shrink: 0; }
+
+/* Segmented Pills (Daily mission / Weekly tasks) */
+.act-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.act-seg-btn {
+  height: 36px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.act-seg-btn.active {
+  background: linear-gradient(135deg, #3c98ff, #2760e8);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(59, 123, 255, 0.35);
+}
+
+/* Mission Card */
+.mission-card {
+  margin-top: 10px;
+  border-radius: 13px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.mission-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.mission-tag {
+  padding: 6px 14px;
+  border-bottom-right-radius: 14px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fff;
+}
+.mission-tag.daily { background: #12c173; }
+.mission-tag.weekly { background: #f14a3f; }
+.mission-body { padding: 11px 12px; }
+.mission-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 700; }
+.mission-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-deep);
+  margin: 9px 0;
+  overflow: hidden;
+}
+.mission-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3b7bff, #12c173); }
+.mission-award { display: flex; align-items: center; justify-content: space-between; font-size: 12px; margin-bottom: 9px; }
+
+/* Rebate Cards & Timeline */
+.rebate-hero {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+}
+.rebate-val { font-size: 26px; font-weight: 900; color: #fff; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.rebate-dual {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.rebate-mini {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(10, 18, 44, 0.55);
+  border: 1px solid var(--line);
+}
+.rebate-mini span { display: block; font-size: 10.5px; color: var(--muted); }
+.rebate-mini strong { display: block; font-size: 16px; color: var(--orange); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+.rebate-tl {
+  margin-top: 6px;
+  border-left: 1.5px dashed rgba(130, 175, 255, 0.35);
+  margin-left: 6px;
+  padding-left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rebate-tl-row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; }
+.rebate-tl-row span { color: var(--muted); }
+
+/* 7-Day Attendance Grid */
+.attend-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.attend-cell {
+  padding: 10px 4px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.attend-cell.day7 { grid-column: span 2; }
+.attend-cell.active { border-color: var(--gold); background: rgba(255, 197, 77, 0.14); }
+.attend-cell.done { border-color: rgba(18, 193, 115, 0.55); background: rgba(18, 193, 115, 0.12); }
+.attend-cell strong { display: block; font-size: 14px; color: var(--gold); margin-top: 3px; }
+.attend-cell span { font-size: 10.5px; color: var(--muted); }
+
+/* First Gift Condition Table */
+.gift-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  margin-top: 10px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.gift-table th { background: #233c88; color: #fff; padding: 9px 6px; font-weight: 800; }
+.gift-table td { background: var(--bg-card); padding: 11px 6px; text-align: center; border-top: 1px solid var(--line); }
+
+/* Invite Spin Wheel */
+.wheel-wrap {
+  position: relative;
+  width: 248px;
+  height: 248px;
+  margin: 14px auto;
+}
+.wheel-disc {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 6px solid var(--gold);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  background: conic-gradient(
+    #f14a3f 0deg 45deg,
+    #3b7bff 45deg 90deg,
+    #12c173 90deg 135deg,
+    #8b5cf6 135deg 180deg,
+    #ff8c24 180deg 225deg,
+    #2563eb 225deg 270deg,
+    #0f9d58 270deg 315deg,
+    #d946ef 315deg 360deg
+  );
+  position: relative;
+  transition: transform 3.2s cubic-bezier(0.14, 0.85, 0.22, 1);
+}
+.wheel-lbl {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 82px;
+  margin-left: -41px;
+  margin-top: -10px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  transform-origin: center center;
+}
+.wheel-pointer {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 20px solid #fff;
+  z-index: 4;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+.wheel-center {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #0b1433;
+  border: 3px solid var(--gold);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 900;
+  z-index: 5;
+}
+.wheel-center:disabled {
+  opacity: 1;
+  background: #141f46;
+  border-color: #6c7ba8;
+  color: var(--muted);
+}
