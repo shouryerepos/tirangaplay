@@ -97,5 +97,20 @@ const CFG = sandbox.TP_CONFIG;
 
   assert.ok(TP.API.getBonusSummary().totalBonus > 85);
 
-  console.log('FRONTEND WINGO + ACTIVITY TESTS PASSED!');
+  // Aviator persistence, refund, cash-out & turnover rebate check
+  const balBeforeAv = TP.API.getUser().balance;
+  const av1 = TP.API.createAviatorBet({ roundId: 99, stake: 50, panel: 1 });
+  assert.strictEqual(av1.ok, true);
+  assert.strictEqual(TP.API.getUser().balance, balBeforeAv - 50);
+  assert.strictEqual(TP.API.refundAviatorBet(av1.bet.id), true);
+  assert.strictEqual(TP.API.getUser().balance, balBeforeAv);
+
+  const av2 = TP.API.createAviatorBet({ roundId: 100, stake: 100, panel: 2 });
+  assert.strictEqual(TP.API.settleAviatorBet(av2.bet.id, 250, 3.12, 2.50), true);
+  assert.strictEqual(TP.API.getUser().balance, balBeforeAv + 150);
+  assert.strictEqual(TP.API.getAviatorBets().length, 1);
+  // Aviator ₹100 bet should appear in claimable rebate (0.1% -> ₹0.10)
+  assert.strictEqual(TP.API.getRebateInfo().claimable, 0.1);
+
+  console.log('FRONTEND WINGO + ACTIVITY + AVIATOR TESTS PASSED!');
 })().catch((e) => { console.error(e); process.exit(1); });

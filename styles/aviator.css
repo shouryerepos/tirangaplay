@@ -1,0 +1,546 @@
+/* =====================================================================
+   Tiranga Play · Aviator — Continuous Crash Stage, Dual Bet Panels,
+   Round History Drawer, All Bets / My Bets / Top Tabs & Provably Fair
+   ===================================================================== */
+
+.av-screen { padding-bottom: calc(var(--nav-h) + 34px); }
+
+/* Header Strip */
+.av-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.av-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #f43b47;
+  font-size: 20px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.03em;
+}
+.av-help-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #dbe6ff;
+  font-size: 12px;
+  font-weight: 800;
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.av-meta-right { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.av-sound-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Round History Pills Strip + Drawer */
+.av-hist-wrap { position: relative; margin-bottom: 6px; }
+.av-hist-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.av-hist-pills {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.av-hist-pills::-webkit-scrollbar { display: none; }
+.av-pill {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(14, 18, 28, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.av-pill.low { color: #38bdf8; }
+.av-pill.mid { color: #c084fc; }
+.av-pill.high { color: #f472b6; border-color: rgba(244, 114, 182, 0.45); }
+
+.av-hist-toggle {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #1b2234;
+  border: 1px solid var(--line-strong);
+  color: #dbe6ff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.av-hist-drawer {
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #121723;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+.av-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #dbe6ff;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.av-drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+.av-drawer-grid .av-pill { text-align: center; padding: 3px 2px; font-size: 10.5px; }
+
+.av-round-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.av-fair-chip {
+  border: 0;
+  background: rgba(18, 193, 115, 0.14);
+  color: #5ef2ad;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Flight Stage Canvas */
+.av-stage {
+  position: relative;
+  height: 196px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0b0d14;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
+}
+.av-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.av-center-hud {
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+.av-hud-sub {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #eef3ff;
+  margin-bottom: 4px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+.av-hud-mult {
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.78);
+}
+.av-hud-mult.crashed { color: #ff3b47; }
+.av-wait-bar {
+  width: 168px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.av-wait-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff3b47, #ff8c24);
+  transition: width 0.1s linear;
+}
+
+/* Dual Independent Bet Control Panels */
+.av-panel {
+  margin-top: 9px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #171c29;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.av-panel.queued { border-color: rgba(241, 74, 63, 0.65); }
+.av-panel.active { border-color: rgba(255, 140, 36, 0.78); }
+
+.av-ptabs {
+  width: 170px;
+  margin: 0 auto 9px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #0d1018;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.av-ptab {
+  height: 24px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #8f9bb8;
+}
+.av-ptab.active { background: #262e42; color: #fff; }
+
+.av-prow {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 9px;
+  align-items: stretch;
+}
+.av-amt-box { display: flex; flex-direction: column; gap: 5px; }
+.av-stepper {
+  height: 33px;
+  border-radius: 999px;
+  background: #0b0e15;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+.av-step-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.av-stepper input {
+  width: 68px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fff;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.av-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.av-chip {
+  height: 22px;
+  border-radius: 999px;
+  background: #0e121b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #a9b4cc;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.av-chip:hover { background: #262e42; color: #fff; }
+
+.av-action-col { display: flex; flex-direction: column; }
+.av-wait-lbl {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: #dbe6ff;
+  margin-bottom: 3px;
+  text-transform: uppercase;
+}
+.av-act-btn {
+  flex: 1;
+  min-height: 76px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font-weight: 900;
+  font-size: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-transform: uppercase;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.35);
+  transition: transform 0.1s, filter 0.12s;
+}
+.av-act-btn:active:not(:disabled) { transform: scale(0.97); }
+.av-act-btn span { font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.av-act-btn.bet { background: linear-gradient(180deg, #32b817, #22960e); border-color: #79ff60; }
+.av-act-btn.cancel { background: linear-gradient(180deg, #da1d33, #a81023); border-color: #ff7c89; }
+.av-act-btn.cashout { background: linear-gradient(180deg, #f3a11a, #cf7906); border-color: #ffe08a; }
+
+.av-auto-row {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.av-autoplay-btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #234978;
+  border: 1px solid rgba(90, 165, 255, 0.5);
+  color: #e6f2ff;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.av-autoplay-btn.on { background: #1d7e42; border-color: #6df7a6; }
+.av-auto-cash { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #b7c2dc; }
+.av-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 34px;
+  height: 19px;
+  border-radius: 999px;
+  background: #0b0e15;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  position: relative;
+  cursor: pointer;
+}
+.av-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #b7c2dc;
+  transition: transform 0.16s;
+}
+.av-switch:checked { background: #26a65b; border-color: #6df7a6; }
+.av-switch:checked::before { transform: translateX(15px); background: #fff; }
+.av-target-inp {
+  width: 56px;
+  height: 26px;
+  border-radius: 999px;
+  background: #0b0e15;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bottom Feed Tabs: All Bets / My Bets / Top */
+.av-feed-tabs {
+  margin: 12px auto 8px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #101420;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.av-ftab {
+  height: 30px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #93a0be;
+}
+.av-ftab.active { background: #252d42; color: #fff; }
+
+.av-feed-box {
+  border-radius: 14px;
+  background: #121724;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 10px;
+}
+.av-feed-head {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr 0.6fr 0.9fr;
+  font-size: 10.5px;
+  color: #8894b3;
+  padding: 0 6px 6px;
+  font-weight: 600;
+}
+.av-feed-head span:nth-child(n+2) { text-align: right; }
+.av-bet-row {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr 0.6fr 0.9fr;
+  align-items: center;
+  padding: 6px 7px;
+  margin-bottom: 4px;
+  border-radius: 9px;
+  background: #0c101a;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.av-bet-row.won {
+  background: rgba(18, 193, 115, 0.14);
+  border-color: rgba(18, 193, 115, 0.45);
+}
+.av-bet-row.lost { background: rgba(241, 74, 63, 0.08); }
+.av-bet-row span:nth-child(n+2) { text-align: right; }
+.av-user-cell { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #dbe6ff; overflow: hidden; white-space: nowrap; }
+.av-av {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.av-top-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+.av-top-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: #0c101a;
+  padding: 2px;
+  border-radius: 999px;
+}
+.av-top-fbtn {
+  height: 24px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #8f9bb8;
+}
+.av-top-fbtn.active { background: #262e42; color: #fff; }
+.av-top-card {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: #0c101a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.av-top-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  margin-top: 6px;
+  font-size: 11px;
+}
+.av-top-stats div { display: flex; justify-content: space-between; }
+.av-top-stats span { color: #8894b3; }
+
+.av-fair-foot {
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #0b0e15;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #8f9bb8;
+}
+
+/* Home 2-Game Grid (Win Go + Aviator) */
+.home-games-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.home-gcard {
+  border-radius: 15px;
+  overflow: hidden;
+  background: linear-gradient(155deg, #1b2c66, #131e46 65%, #1d1b4d);
+  border: 1px solid rgba(255, 197, 77, 0.34);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+}
+.home-gcard.av { border-color: rgba(244, 59, 71, 0.5); }
+.home-gcard-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 721 / 1024;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  display: block;
+}
+.home-gcard-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-gcard-tag {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(8, 15, 38, 0.88);
+  border: 1px solid rgba(255, 197, 77, 0.55);
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+.home-gcard-tag.red { border-color: rgba(244, 59, 71, 0.7); color: #ff7c89; }
+.home-gcard-foot { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.home-gcard-title { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 900; }
+.home-gcard-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.home-gcard-modes .wm-pill { padding: 5px 5px; font-size: 9.5px; }

@@ -520,6 +520,12 @@ TP.API = (function () {
       if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
       if (b.createdAt >= weekStart) weekly += s;
     }
+    for (const b of (local.aviatorBets || [])) {
+      const s = Number(b.stake) || 0;
+      total += s;
+      if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
+      if (b.createdAt >= weekStart) weekly += s;
+    }
     return {
       daily: Math.round(daily * 100) / 100,
       weekly: Math.round(weekly * 100) / 100,
@@ -752,6 +758,101 @@ TP.API = (function () {
     return res;
   }
 
+  // ---------- Aviator Virtual Persistence ----------
+  function ensureAviator() {
+    if (!Array.isArray(local.aviatorBets)) local.aviatorBets = [];
+    if (!Array.isArray(local.aviatorHistory)) local.aviatorHistory = [];
+  }
+  function getAviatorHistory() {
+    ensureAviator();
+    return local.aviatorHistory;
+  }
+  function setAviatorHistory(arr) {
+    ensureAviator();
+    local.aviatorHistory = Array.isArray(arr) ? arr.slice(0, 60) : [];
+    saveLocal();
+  }
+  function getAviatorBets() {
+    ensureAviator();
+    return local.aviatorBets;
+  }
+  function createAviatorBet({ roundId, stake, panel }) {
+    ensureAviator();
+    const s = Math.round(Number(stake) * 100) / 100;
+    if (!Number.isFinite(s) || s < 1 || s > 10000) return { ok: false, msg: 'Bet must be ₹1 – ₹10,000.' };
+    if (local.user.balance < s) return { ok: false, msg: 'Insufficient virtual balance.' };
+    local.user.balance = Math.round((local.user.balance - s) * 100) / 100;
+    const bet = {
+      id: TP.Fmt.uid('av'),
+      roundId,
+      panel,
+      stake: s,
+      payout: 0,
+      cashedAt: 0,
+      crashAt: 0,
+      status: 'pending',
+      createdAt: Date.now()
+    };
+    local.aviatorBets.unshift(bet);
+    if (local.aviatorBets.length > 200) local.aviatorBets.length = 200;
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'bet',
+      label: `Aviator #${roundId} (Bet ${panel})`,
+      amount: -s,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    if (local.transactions.length > 300) local.transactions.length = 300;
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return { ok: true, bet };
+  }
+  function refundAviatorBet(betId) {
+    ensureAviator();
+    const idx = local.aviatorBets.findIndex((b) => b.id === betId && b.status === 'pending');
+    if (idx === -1) return false;
+    const b = local.aviatorBets[idx];
+    local.user.balance = Math.round((local.user.balance + b.stake) * 100) / 100;
+    local.aviatorBets.splice(idx, 1);
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'refund',
+      label: `Aviator Cancelled (#${b.roundId})`,
+      amount: b.stake,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return true;
+  }
+  function settleAviatorBet(betId, payout, crashAt, cashedAt) {
+    ensureAviator();
+    const b = local.aviatorBets.find((x) => x.id === betId);
+    if (!b || b.status !== 'pending') return false;
+    const pay = Math.round((Number(payout) || 0) * 100) / 100;
+    b.payout = pay;
+    if (crashAt) b.crashAt = Number(crashAt);
+    if (cashedAt) b.cashedAt = Number(cashedAt);
+    b.status = pay > 0 ? 'win' : 'loss';
+    if (pay > 0) {
+      local.user.balance = Math.round((local.user.balance + pay) * 100) / 100;
+      local.transactions.unshift({
+        id: TP.Fmt.uid('tx'),
+        type: 'win',
+        label: `Aviator Cash Out (${Number(cashedAt).toFixed(2)}×)`,
+        amount: pay,
+        balanceAfter: local.user.balance,
+        ts: Date.now()
+      });
+      if (local.transactions.length > 300) local.transactions.length = 300;
+    }
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return true;
+  }
+
   return {
     isLive,
     getUser: () => local.user,
@@ -788,6 +889,12 @@ TP.API = (function () {
     spinInviteWheel,
     redeemCode,
     getGiftHistory,
+    getAviatorHistory,
+    setAviatorHistory,
+    getAviatorBets,
+    createAviatorBet,
+    refundAviatorBet,
+    settleAviatorBet,
     startSync,
     onTick: (fn) => listeners.tick.add(fn),
     onReveal: (fn) => listeners.reveal.add(fn),

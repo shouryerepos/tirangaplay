@@ -120,15 +120,15 @@ TP.ActivityUI = (function () {
           <div class="act-promo-foot">💸 First Demo Top-Up Bonus</div>
         </button>
 
-        <button type="button" class="act-promo-card" data-go="activity/jackpot">
+        <button type="button" class="act-promo-card" data-go="aviator">
           <div class="act-promo-art sky">
             <div>
-              <strong>WIN GO STREAK CHALLENGE</strong>
-              <small>Win 3, 5 or 8 rounds in a row for bonus coins</small>
+              <strong>AVIATOR SPECIAL CHALLENGE</strong>
+              <small>Fly high, cash out before crash & build rebate volume</small>
             </div>
-            <span style="font-size:36px">🔥</span>
+            <span style="font-size:36px">✈️</span>
           </div>
-          <div class="act-promo-foot">⚡ Win Go Streak Jackpot</div>
+          <div class="act-promo-foot">✈️ Aviator Multiplier Challenge</div>
         </button>
       </div>
     `;

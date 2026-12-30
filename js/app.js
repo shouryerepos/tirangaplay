@@ -189,8 +189,8 @@ TP.App = (function () {
       <div class="screen no-nav">
         <div class="card mt-3" style="background:linear-gradient(155deg,#1d3580,#271f66);padding:22px 16px">
           <div class="wordmark">${TP.UI.LOGO_SVG}<span>Tiranga<span class="wm-accent">Play</span></span></div>
-          <h1 style="font-size:24px;font-weight:900;margin:12px 0 4px">Win Go Live</h1>
-          <p class="text-sm text-muted" style="margin:0">Automatic 30s, 1m, 3m & 5m colour prediction rounds with virtual starting balance.</p>
+          <h1 style="font-size:24px;font-weight:900;margin:12px 0 4px">Win Go & Aviator</h1>
+          <p class="text-sm text-muted" style="margin:0">Auto-synced Win Go (30s–5m) & live continuous Aviator crash game with virtual demo coins.</p>
         </div>
         <form class="card mt-3" id="loginForm">
           <div class="field"><label class="field-label" for="lgPhone">Mobile Number</label><div class="input-wrap"><span class="input-prefix">+91</span><input type="text" id="lgPhone" value="9876543210" autocomplete="tel"></div></div>
@@ -199,8 +199,8 @@ TP.App = (function () {
           <button type="button" class="btn btn-ghost btn-block mt-2" data-go="register">Create Account</button>
         </form>
         <div class="home-stats">
-          <div class="hstat"><strong class="text-gold">1</strong><span>Game · Win Go</span></div>
-          <div class="hstat"><strong class="text-green">4 Modes</strong><span>30s to 5m</span></div>
+          <div class="hstat"><strong class="text-gold">2</strong><span>Live Games</span></div>
+          <div class="hstat"><strong class="text-green">4 Modes</strong><span>Win Go Timers</span></div>
           <div class="hstat"><strong class="text-orange">₹500</strong><span>Virtual Start</span></div>
         </div>
       </div>
@@ -213,7 +213,7 @@ TP.App = (function () {
       try {
         await TP.API.login(root.querySelector('#lgPhone').value, root.querySelector('#lgPass').value);
         TP.Sound.coin();
-        TP.UI.toast('Welcome to Win Go!', 'success');
+        TP.UI.toast('Welcome to Tiranga Play!', 'success');
         go('home');
       } catch (err) {
         TP.UI.toast(err.message || 'Login failed.', 'error');
@@ -267,11 +267,14 @@ TP.App = (function () {
         ${TP.UI.topBar({ rightBadge: true })}
 
         <section class="home-hero">
-          <img src="assets/banner-wingo.jpg" alt="Win Go banner">
+          <img src="assets/banner-wingo.jpg" alt="Win Go and Aviator banner">
           <div class="home-hero-copy">
-            <h1>WIN GO<br>LIVE ROUNDS</h1>
-            <p>Auto-synced 30s, 1m, 3m & 5m rounds. Continuous draw engine.</p>
-            <button type="button" class="btn btn-orange btn-sm" data-go="wingo/30">Play Win Go</button>
+            <h1>WIN GO &<br>AVIATOR LIVE</h1>
+            <p>Auto-synced 30s–5m draws and continuous live crash flights.</p>
+            <div class="flex gap-2">
+              <button type="button" class="btn btn-orange btn-sm" data-go="wingo/30">Win Go</button>
+              <button type="button" class="btn btn-red btn-sm" data-go="aviator">Aviator</button>
+            </div>
           </div>
         </section>
 
@@ -282,55 +285,60 @@ TP.App = (function () {
         </div>
 
         <div class="sec-head">
-          <div class="sec-title"><span class="sec-bar"></span><span>Featured Game</span></div>
-          <span class="badge badge-orange">4 Modes Inside</span>
+          <div class="sec-title"><span class="sec-bar"></span><span>Featured Games</span></div>
+          <span class="badge badge-orange">2 Live</span>
         </div>
 
-        <section class="wingo-showcase">
-          <button type="button" class="wingo-art-btn" data-go="wingo/30" aria-label="Open Win Go">
-            <img src="assets/wingo-card.jpg" alt="Win Go">
-            <span class="wingo-art-tag">HOT</span>
-          </button>
-          <div class="wingo-show-info">
-            <div>
-              <h2>Win Go</h2>
-              <div class="text-xs text-muted mt-1">Green/Red 2× · Violet 4.5× · Exact 9×</div>
-              <div class="home-last5" id="homeLast5"></div>
+        <section class="home-games-2">
+          <div class="home-gcard">
+            <button type="button" class="home-gcard-art" data-go="wingo/30" aria-label="Open Win Go">
+              <img src="assets/wingo-card.jpg" alt="Win Go">
+              <span class="home-gcard-tag">4 MODES</span>
+            </button>
+            <div class="home-gcard-foot">
+              <div class="home-gcard-title"><span>Win Go</span><span class="text-gold text-xs">9×</span></div>
+              <div class="home-gcard-modes">
+                ${TP_CONFIG.MODES.map((m) => `
+                  <button type="button" class="wm-pill" data-go="wingo/${m.id}">
+                    <span>${m.short}</span>
+                    <span data-hm-t="${m.id}">--:--</span>
+                  </button>
+                `).join('')}
+              </div>
             </div>
-            <div class="wingo-mode-pills">
-              ${TP_CONFIG.MODES.map((m) => `
-                <button type="button" class="wm-pill" data-go="wingo/${m.id}">
-                  <span>${m.short}</span>
-                  <span data-hm-t="${m.id}">--:--</span>
-                </button>
-              `).join('')}
+          </div>
+
+          <div class="home-gcard av">
+            <button type="button" class="home-gcard-art" data-go="aviator" aria-label="Open Aviator">
+              <img src="assets/aviator-card.jpg" alt="Aviator">
+              <span class="home-gcard-tag red">CRASH</span>
+            </button>
+            <div class="home-gcard-foot">
+              <div class="home-gcard-title"><span>Aviator</span><span class="text-red text-xs">1000×</span></div>
+              <div class="text-xs text-muted">Last: <strong class="text-gold tabular">${TP.AviatorUI.getLatestMult().toFixed(2)}×</strong> · Dual Bet</div>
+              <button type="button" class="btn btn-red btn-sm w-full" data-go="aviator">Play Aviator</button>
             </div>
           </div>
         </section>
 
         <div class="home-stats">
           <div class="hstat"><strong class="text-green">2× / 4.5×</strong><span>Colour / Violet</span></div>
-          <div class="hstat"><strong class="text-gold">9×</strong><span>Exact Number</span></div>
-          <div class="hstat"><strong class="text-orange">24/7</strong><span>Auto Draw</span></div>
+          <div class="hstat"><strong class="text-gold">97% RTP</strong><span>Aviator Curve</span></div>
+          <div class="hstat"><strong class="text-orange">24/7</strong><span>Auto Rounds</span></div>
         </div>
 
         <div class="sec-head">
-          <div class="sec-title"><span class="sec-bar"></span><span>Included Features</span></div>
+          <div class="sec-title"><span class="sec-bar"></span><span>Quick Links</span></div>
         </div>
         <div class="feature-list">
-          <button type="button" class="list-tile" data-go="wingo/30"><span class="tile-icon">⏱</span><span class="tile-text"><strong>4 Continuous Timers</strong><span>30sec · 1Min · 3Min · 5Min synced automatically</span></span></button>
-          <button type="button" class="list-tile" data-go="wingo/30"><span class="tile-icon green">📈</span><span class="tile-text"><strong>Game History & Trend Chart</strong><span>Paginated results + last-100 stats & SVG trend line</span></span></button>
-          <button type="button" class="list-tile" data-go="wingo/30"><span class="tile-icon violet">🧾</span><span class="tile-text"><strong>My History & Bet Slip</strong><span>Unit × Quantity × X1–X100 bottom sheet + full Detail</span></span></button>
+          <button type="button" class="list-tile" data-go="wingo/30"><span class="tile-icon">⏱</span><span class="tile-text"><strong>Win Go · 4 Timers</strong><span>30sec · 1Min · 3Min · 5Min + Chart & Bet Slip</span></span></button>
+          <button type="button" class="list-tile" data-go="aviator"><span class="tile-icon red">✈️</span><span class="tile-text"><strong>Aviator · Auto Flight</strong><span>Dual bet panels, Auto Cash Out, History & Top</span></span></button>
+          <button type="button" class="list-tile" data-go="activity"><span class="tile-icon green">🎁</span><span class="tile-text"><strong>Activity & Rebate</strong><span>Daily missions, real-time rebate, Gifts & Wheel</span></span></button>
         </div>
       </div>
     `;
     TP.UI.bindTopBar(root);
     root.querySelector('#homeDetailBtn').addEventListener('click', TP.UI.openInfoDialog);
-    try {
-      const snap = await TP.API.getState(30);
-      const l5 = root.querySelector('#homeLast5');
-      if (l5 && snap.last5) l5.innerHTML = snap.last5.map((r) => TP.WinGoUI.ballHTML(r.number, 'sm')).join('');
-    } catch { /* ignore */ }
   }
 
   function renderPromotion(root) {
@@ -416,9 +424,10 @@ TP.App = (function () {
     const isAuth = route === 'login' || route === 'register';
     homeMounted = false;
     TP.WinGoUI.unmount();
+    if (TP.AviatorUI) TP.AviatorUI.unmount();
 
     nav.hidden = isAuth;
-    const navKey = route.startsWith('wingo') ? 'wingo' : route.startsWith('activity') ? 'activity' : route;
+    const navKey = route.startsWith('wingo') || route === 'aviator' ? 'wingo' : route.startsWith('activity') ? 'activity' : route;
     nav.querySelectorAll('[data-nav]').forEach((el) => {
       if (el.dataset.nav === navKey) el.setAttribute('aria-current', 'page');
       else el.removeAttribute('aria-current');
@@ -430,6 +439,8 @@ TP.App = (function () {
     else if (route === 'wingo' || route.startsWith('wingo/')) {
       const m = Number(route.split('/')[1]) || 30;
       TP.WinGoUI.render(outlet, m);
+    } else if (route === 'aviator') {
+      TP.AviatorUI.render(outlet);
     } else if (route === 'activity' || route.startsWith('activity/')) {
       TP.ActivityUI.render(outlet, route.split('/')[1] || '');
     } else if (route === 'promotion') renderPromotion(outlet);
