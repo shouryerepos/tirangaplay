@@ -1,30 +1,46 @@
 /* =====================================================================
-   Tiranga Play · Aviator — Continuous Auto-Looping Flight Engine
-   - Phases: WAITING (5.0s) -> FLYING (smooth exponential curve) ->
-             FLEW AWAY! (2.6s) -> next round automatically!
-   - Crash distribution: crypto random P(crash >= m) = 0.97 / m
-     (3% instant bust @1.00x, max 1000x). Zero repeating values.
-   - Dual independent bet panels (Bet / Auto tabs, AUTO PLAY,
-     Auto Cash Out switch + target multiplier, Cancel queued bets).
-   - Round history pills strip + expandable 54-round drawer.
-   - All Bets (clearly labeled demo sim), My Bets (persisted), Top
-     (X / Win / Rounds × Day / Month / Year) + Provably Fair hash modal.
+   Tiranga Play · Aviator — Synchronized Continuous Flight Engine
+   - LIVE MODE (TP.API.isLive): Streams authoritative rounds, commitHash,
+     real multiplayer bets, cashouts & crashes straight from the backend
+     server (/api/aviator/stream + REST) so EVERY mobile sees the exact
+     same flight & crash point!
+   - DEMO MODE (API_BASE empty): Uses deterministic UTC clock-synced
+     10-minute epochs so every device sees the exact same demo round ID,
+     multiplier curve & history strip even before Render is connected.
+     (NOTE: Deploy /server & set API_BASE in js/config.js for real secret
+     unpredictable server-side RNG!)
    ===================================================================== */
 window.TP = window.TP || {};
 
 TP.AviatorUI = (function () {
   const WAIT_MS = 5000;
   const CRASH_MS = 2600;
+  const GROWTH_RATE = 0.22;
   const MAX_MULT = 1000;
+  const EPOCH_MS = 600000; // 10-minute UTC demo epochs
 
   let mountedRoot = null;
   let raf = null;
+  let stopStream = null;
+
   let phase = 'waiting'; // 'waiting' | 'flying' | 'crashed'
-  let phaseStart = 0;
-  let roundId = 36498420;
+  let phaseStartMs = 0;
+  let flyingAtMs = 0;
+  let roundId = 0;
   let crashPoint = 1.00;
   let curMult = 1.00;
   let commitHash = '';
+  let secretSeed = '';
+  let historyCache = [];
+  let serverBets = [];
+  let myRemoteBets = [];
+  let lastHandledRoundId = 0;
+  let lastCrashRoundId = 0;
+  let activeGrowthRate = GROWTH_RATE;
+  let activeWaitMs = WAIT_MS;
+  let activeCrashMs = CRASH_MS;
+  let streamConnected = false;
+
   let drawerOpen = false;
   let feedTab = 'all';       // 'all' | 'my' | 'top'
   let topMetric = 'x';       // 'x' | 'win' | 'rounds'
@@ -35,11 +51,10 @@ TP.AviatorUI = (function () {
 
   // Two independent panels matching dual-bet Aviator UX
   const panels = [
-    { idx: 0, mode: 'bet', stake: 10, autoPlay: false, autoCashOn: false, autoCashAt: 1.50, state: 'idle', betId: null, activeStake: 0, queuedStake: 0, cashedAt: 0 },
-    { idx: 1, mode: 'bet', stake: 10, autoPlay: false, autoCashOn: false, autoCashAt: 2.00, state: 'idle', betId: null, activeStake: 0, queuedStake: 0, cashedAt: 0 }
+    { idx: 0, mode: 'bet', stake: 10, autoPlay: false, autoCashOn: false, autoCashAt: 1.50, state: 'idle', betId: null, betRoundId: 0, activeStake: 0, queuedStake: 0, cashedAt: 0 },
+    { idx: 1, mode: 'bet', stake: 10, autoPlay: false, autoCashOn: false, autoCashAt: 2.00, state: 'idle', betId: null, betRoundId: 0, activeStake: 0, queuedStake: 0, cashedAt: 0 }
   ];
 
-  // Demo simulated lobby handles (transparently virtual)
   const SIM_HANDLES = [
     ['1***3', '#3b7bff'], ['1***5', '#ff8c24'], ['1***8', '#12c173'], ['1***9', '#8b5cf6'],
     ['1***0', '#f14a3f'], ['1***2', '#0ea5e9'], ['1***6', '#ec4899'], ['1***1', '#14b8a6'],
@@ -53,18 +68,15 @@ TP.AviatorUI = (function () {
     { user: '1***7', date: '26-12-28', bet: 100, mult: 984.50, win: 98450.00, max: 999.00, rounds: 908, winScope: 'year', col: '#ef4444' }
   ];
 
-  function genCrashPoint() {
-    let u = 0;
-    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-      const arr = new Uint32Array(1);
-      crypto.getRandomValues(arr);
-      u = arr[0] / 4294967296;
-    } else {
-      u = Math.random();
-    }
-    if (u < 0.03) return 1.00; // 3% instant bust
-    const m = Math.floor((0.97 / Math.max(0.0009, 1 - u)) * 100) / 100;
-    return Math.max(1.01, Math.min(MAX_MULT, m));
+  function multAtElapsed(elapsedMs, rate) {
+    const sec = Math.max(0, Number(elapsedMs) || 0) / 1000;
+    return Math.max(1.00, Math.floor(Math.exp(sec * (rate || GROWTH_RATE)) * 100) / 100);
+  }
+
+  function durationForCrash(cp) {
+    const v = Number(cp) || 1.00;
+    if (v <= 1.00) return 0;
+    return Math.ceil((Math.log(v) / GROWTH_RATE) * 1000);
   }
 
   function pillClass(v) {
@@ -73,142 +85,115 @@ TP.AviatorUI = (function () {
     return 'low';
   }
 
-  function buildSimBets() {
+  // ---------- Deterministic UTC Clock-Sync (OFFLINE DEMO ONLY) ----------
+  function seededU(seedStr) {
+    const h = TP.RNG.hash32(seedStr);
+    const t = Math.imul(h ^ (h >>> 15), 2246822507);
+    const u = Math.imul(t ^ (t >>> 13), 3266489909);
+    return ((u ^ (u >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function seededCrash(epochId, seq) {
+    const u = seededU(`av_sync_v1:${epochId}:${seq}`);
+    if (u < 0.03) return 1.00;
+    const m = Math.floor((0.97 / Math.max(0.0009, 1 - u)) * 100) / 100;
+    return Math.max(1.01, Math.min(MAX_MULT, m));
+  }
+
+  function computeDemoEpochHistory(epochId) {
+    const arr = [];
+    let t = 0;
+    let seq = 0;
+    while (t < EPOCH_MS && seq < 120) {
+      const cp = seededCrash(epochId, seq);
+      arr.push(cp);
+      t += WAIT_MS + durationForCrash(cp) + CRASH_MS;
+      seq++;
+    }
+    return arr;
+  }
+
+  function getDemoClockSnapshot(nowMs) {
+    const now = typeof nowMs === 'number' ? nowMs : Date.now();
+    const epochId = Math.floor(now / EPOCH_MS);
+    const epochStart = epochId * EPOCH_MS;
+    const inEpoch = now - epochStart;
+
+    let t = 0;
+    let seq = 0;
+    const histCur = [];
+    let cur = null;
+
+    while (seq < 150) {
+      const cp = seededCrash(epochId, seq);
+      const flyDur = durationForCrash(cp);
+      const total = WAIT_MS + flyDur + CRASH_MS;
+      const rid = epochId * 100 + seq;
+      if (inEpoch < t + total) {
+        const localOff = inEpoch - t;
+        let ph = 'waiting';
+        let phStart = epochStart + t;
+        let flyStart = epochStart + t + WAIT_MS;
+        if (localOff < WAIT_MS) {
+          ph = 'waiting';
+        } else if (localOff < WAIT_MS + flyDur) {
+          ph = 'flying';
+          phStart = flyStart;
+        } else {
+          ph = 'crashed';
+          phStart = flyStart + flyDur;
+        }
+        cur = {
+          roundId: rid,
+          phase: ph,
+          phaseStartMs: phStart,
+          flyingAtMs: flyStart,
+          crashPoint: cp,
+          flyDur,
+          commitHash: TP.RNG.fakeHash(`av_demo:${rid}:${cp.toFixed(2)}`),
+          seq
+        };
+        break;
+      }
+      histCur.push(cp);
+      t += total;
+      seq++;
+    }
+
+    if (!cur) {
+      const rid = epochId * 100 + seq;
+      const cp = seededCrash(epochId, seq);
+      cur = {
+        roundId: rid,
+        phase: 'waiting',
+        phaseStartMs: now,
+        flyingAtMs: now + WAIT_MS,
+        crashPoint: cp,
+        flyDur: durationForCrash(cp),
+        commitHash: TP.RNG.fakeHash(`av_demo:${rid}:${cp.toFixed(2)}`),
+        seq
+      };
+    }
+
+    const hist = [...histCur].reverse();
+    if (hist.length < 54) {
+      const prev = computeDemoEpochHistory(epochId - 1).reverse();
+      for (const v of prev) {
+        if (hist.length >= 54) break;
+        hist.push(v);
+      }
+    }
+    cur.history = hist.slice(0, 54);
+    return cur;
+  }
+
+  function buildSimBets(rid) {
     simBets = SIM_HANDLES.map(([name, color], i) => {
       const stakes = [8000, 6900, 5900, 3900, 3800, 950, 940, 820, 790, 500];
-      const u = (TP.RNG.randomDigit() + i) % 10;
-      const target = Math.round((1.12 + u * 0.48 + (Math.random() * 1.4)) * 100) / 100;
+      const u = seededU(`av_sim:${rid}:${i}`);
+      const target = Math.round((1.12 + u * 2.8) * 100) / 100;
       return { name, color, stake: stakes[i] || 200, target, cashedAt: 0, payout: 0, won: false };
     });
-  }
-
-  function ensureHistory() {
-    let h = TP.API.getAviatorHistory();
-    if (!h.length) {
-      const seed = [];
-      for (let i = 0; i < 54; i++) seed.push(genCrashPoint());
-      TP.API.setAviatorHistory(seed);
-      h = seed;
-    }
-    return h;
-  }
-
-  function startWaiting() {
-    phase = 'waiting';
-    phaseStart = performance.now();
-    curMult = 1.00;
-    roundId++;
-    crashPoint = genCrashPoint();
-    commitHash = TP.RNG.fakeHash(`av:${roundId}:${crashPoint}:${Date.now()}`);
-    buildSimBets();
-
-    // Activate queued bets & auto-play bets for the new round
-    for (const p of panels) {
-      if (p.state === 'queued') {
-        p.state = 'active';
-        p.activeStake = p.queuedStake;
-        p.queuedStake = 0;
-        p.cashedAt = 0;
-      } else if (p.state === 'idle' && p.autoPlay) {
-        tryPlaceBet(p, true);
-      }
-      refreshPanelUI(p);
-    }
-    renderFeed();
-    updateHeaderMeta();
-  }
-
-  function startFlying() {
-    phase = 'flying';
-    phaseStart = performance.now();
-    curMult = 1.00;
-    // Any idle panel tapped during takeoff can still queue for next round
-    for (const p of panels) refreshPanelUI(p);
-    updateHeaderMeta();
-  }
-
-  function triggerCrash() {
-    phase = 'crashed';
-    phaseStart = performance.now();
-    curMult = crashPoint;
-
-    // Settle remaining active bets as loss
-    let hadLoss = false;
-    for (const p of panels) {
-      if (p.state === 'active' && p.betId) {
-        TP.API.settleAviatorBet(p.betId, 0, crashPoint, 0);
-        p.betId = null;
-        p.activeStake = 0;
-        p.state = 'idle';
-        hadLoss = true;
-      }
-      refreshPanelUI(p);
-    }
-    if (hadLoss) TP.Sound.loss();
-
-    // Record multiplier into history strip
-    const hist = ensureHistory();
-    hist.unshift(crashPoint);
-    if (hist.length > 60) hist.length = 60;
-    TP.API.setAviatorHistory(hist);
-    renderHistoryStrip();
-    renderFeed();
-  }
-
-  function tryPlaceBet(p, forCurrentRound) {
-    const stake = Math.max(1, Math.min(10000, Math.round(Number(p.stake) * 100) / 100));
-    p.stake = stake;
-    const bet = TP.API.createAviatorBet({ roundId, stake, panel: p.idx + 1 });
-    if (!bet.ok) {
-      if (p.autoPlay) p.autoPlay = false;
-      TP.UI.toast(bet.msg, 'error');
-      refreshPanelUI(p);
-      return false;
-    }
-    TP.Sound.tap();
-    p.betId = bet.bet.id;
-    if (forCurrentRound) {
-      p.state = 'active';
-      p.activeStake = stake;
-      p.queuedStake = 0;
-    } else {
-      p.state = 'queued';
-      p.queuedStake = stake;
-      p.activeStake = 0;
-    }
-    updateWalletEls();
-    refreshPanelUI(p);
-    if (feedTab === 'my') renderFeed();
-    return true;
-  }
-
-  function cancelQueued(p) {
-    if (p.state !== 'queued' || !p.betId) return;
-    TP.API.refundAviatorBet(p.betId);
-    p.betId = null;
-    p.queuedStake = 0;
-    p.state = 'idle';
-    TP.Sound.tap();
-    TP.UI.toast('Queued bet cancelled & refunded.', 'info');
-    updateWalletEls();
-    refreshPanelUI(p);
-    if (feedTab === 'my') renderFeed();
-  }
-
-  function cashOutPanel(p) {
-    if (p.state !== 'active' || phase !== 'flying' || !p.betId) return;
-    const mult = curMult;
-    const payout = Math.round(p.activeStake * mult * 100) / 100;
-    TP.API.settleAviatorBet(p.betId, payout, null, mult);
-    p.betId = null;
-    p.activeStake = 0;
-    p.cashedAt = mult;
-    p.state = 'idle';
-    TP.Sound.win();
-    TP.UI.toast(`Cashed out ${TP.Fmt.money(payout)} at ${mult.toFixed(2)}×!`, 'success');
-    updateWalletEls();
-    refreshPanelUI(p);
-    renderFeed();
   }
 
   function updateWalletEls() {
@@ -219,22 +204,31 @@ TP.AviatorUI = (function () {
   function updateHeaderMeta() {
     if (!mountedRoot) return;
     const rid = mountedRoot.querySelector('#avRoundId');
-    if (rid) rid.textContent = `Round ID: ${roundId}`;
+    if (rid) rid.textContent = `Round ID: ${roundId || '—'}`;
+    const modeEl = mountedRoot.querySelector('#avSyncLbl');
+    if (modeEl) {
+      if (TP.API.isLive) {
+        modeEl.textContent = streamConnected ? 'Live Server' : 'Connecting…';
+        modeEl.style.color = streamConnected ? 'var(--green)' : 'var(--gold)';
+      } else {
+        modeEl.textContent = 'Clock Demo';
+        modeEl.style.color = 'var(--gold)';
+      }
+    }
   }
 
   function renderHistoryStrip() {
     if (!mountedRoot) return;
-    const hist = ensureHistory();
     const strip = mountedRoot.querySelector('#avHistPills');
     if (strip) {
-      strip.innerHTML = hist.slice(0, 12).map((v) => `<span class="av-pill ${pillClass(v)}">${v.toFixed(2)}×</span>`).join('');
+      strip.innerHTML = historyCache.slice(0, 12).map((v) => `<span class="av-pill ${pillClass(v)}">${Number(v).toFixed(2)}×</span>`).join('');
     }
     const drawer = mountedRoot.querySelector('#avHistDrawer');
     if (drawer) {
       drawer.hidden = !drawerOpen;
       if (drawerOpen) {
         const grid = drawer.querySelector('#avDrawerGrid');
-        if (grid) grid.innerHTML = hist.slice(0, 54).map((v) => `<span class="av-pill ${pillClass(v)}">${v.toFixed(2)}×</span>`).join('');
+        if (grid) grid.innerHTML = historyCache.slice(0, 54).map((v) => `<span class="av-pill ${pillClass(v)}">${Number(v).toFixed(2)}×</span>`).join('');
       }
     }
   }
@@ -285,24 +279,42 @@ TP.AviatorUI = (function () {
     const box = mountedRoot.querySelector('#avFeedBox');
     if (!box) return;
     if (feedTab === 'all') {
-      const cnt = 580 + ((roundId * 7) % 90);
-      box.innerHTML = `
-        <div class="flex items-center justify-between mb-2">
-          <div><strong class="text-sm">ALL BETS</strong><div class="text-xs text-muted">${cnt} demo lobby entries</div></div>
-          <span class="badge badge-blue">Simulated Feed</span>
-        </div>
-        <div class="av-feed-head"><span>User</span><span>Bet</span><span>X</span><span>Cash out</span></div>
-        ${simBets.map((s) => `
-          <div class="av-bet-row ${s.won ? 'won' : phase === 'crashed' && !s.won ? 'lost' : ''}">
-            <span class="av-user-cell"><i class="av-av" style="background:${s.color}">${s.name.slice(-1)}</i>${s.name}</span>
-            <span>${s.stake.toFixed(2)}</span>
-            <span class="${s.won ? 'text-green' : 'text-muted'}">${s.won ? `${s.cashedAt.toFixed(2)}×` : ''}</span>
-            <span class="${s.won ? 'text-green font-bold' : 'text-muted'}">${s.won ? s.payout.toFixed(2) : ''}</span>
+      if (TP.API.isLive) {
+        box.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <div><strong class="text-sm">ALL BETS</strong><div class="text-xs text-muted">${serverBets.length} live server bets</div></div>
+            <span class="badge badge-green">Live Server</span>
           </div>
-        `).join('')}
-      `;
+          <div class="av-feed-head"><span>User</span><span>Bet</span><span>X</span><span>Cash out</span></div>
+          ${serverBets.length ? serverBets.map((s) => `
+            <div class="av-bet-row ${s.status === 'win' ? 'won' : s.status === 'loss' ? 'lost' : ''}">
+              <span class="av-user-cell"><i class="av-av" style="background:#3b7bff">${TP.Fmt.esc(String(s.user || 'P').slice(-1))}</i>${TP.Fmt.esc(s.user)}</span>
+              <span>${Number(s.stake).toFixed(2)}</span>
+              <span class="${s.status === 'win' ? 'text-green' : 'text-muted'}">${s.cashedAt ? `${Number(s.cashedAt).toFixed(2)}×` : ''}</span>
+              <span class="${s.status === 'win' ? 'text-green font-bold' : 'text-muted'}">${s.status === 'win' ? Number(s.payout).toFixed(2) : ''}</span>
+            </div>
+          `).join('') : '<div class="text-center text-muted text-sm" style="padding:20px 0">No bets in this round yet.</div>'}
+        `;
+      } else {
+        const cnt = 580 + (Math.abs(roundId * 7) % 90);
+        box.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <div><strong class="text-sm">ALL BETS</strong><div class="text-xs text-muted">${cnt} demo lobby entries</div></div>
+            <span class="badge badge-blue">Clock Demo</span>
+          </div>
+          <div class="av-feed-head"><span>User</span><span>Bet</span><span>X</span><span>Cash out</span></div>
+          ${simBets.map((s) => `
+            <div class="av-bet-row ${s.won ? 'won' : phase === 'crashed' && !s.won ? 'lost' : ''}">
+              <span class="av-user-cell"><i class="av-av" style="background:${s.color}">${s.name.slice(-1)}</i>${s.name}</span>
+              <span>${s.stake.toFixed(2)}</span>
+              <span class="${s.won ? 'text-green' : 'text-muted'}">${s.won ? `${s.cashedAt.toFixed(2)}×` : ''}</span>
+              <span class="${s.won ? 'text-green font-bold' : 'text-muted'}">${s.won ? s.payout.toFixed(2) : ''}</span>
+            </div>
+          `).join('')}
+        `;
+      }
     } else if (feedTab === 'my') {
-      const myBets = TP.API.getAviatorBets();
+      const myBets = TP.API.isLive ? myRemoteBets : TP.API.getAviatorBets();
       if (!myBets.length) {
         box.innerHTML = `<div class="av-feed-head"><span>Date</span><span>Bet</span><span>X</span><span>Cash out</span></div><div class="text-center text-muted text-sm" style="padding:26px 0">No Aviator bets yet.</div>`;
       } else {
@@ -319,7 +331,8 @@ TP.AviatorUI = (function () {
         `;
       }
     } else {
-      const myWins = TP.API.getAviatorBets()
+      const src = TP.API.isLive ? myRemoteBets : TP.API.getAviatorBets();
+      const myWins = src
         .filter((b) => b.status === 'win')
         .map((b) => ({
           user: TP.API.getUser().name.slice(0, 6),
@@ -369,21 +382,229 @@ TP.AviatorUI = (function () {
     }
   }
 
-  // ---------- Canvas Renderer (Sunburst + Axis Dots + Curve + Red Prop Plane) ----------
+  // ---------- Remote Mode Hydration & Actions ----------
+  async function syncRemoteMyBets() {
+    if (!TP.API.isLive) return;
+    try {
+      const data = await TP.API.getAviatorMyBetsRemote();
+      myRemoteBets = Array.isArray(data.items) ? data.items : [];
+      // Reconcile panel states against authoritative DB pending bets
+      for (const p of panels) {
+        const match = myRemoteBets.find((b) => b.status === 'pending' && Number(b.panel) === p.idx + 1);
+        if (match) {
+          p.betId = match.id;
+          p.betRoundId = Number(match.roundId);
+          if (Number(match.roundId) > roundId) {
+            p.state = 'queued';
+            p.queuedStake = Number(match.stake);
+            p.activeStake = 0;
+          } else {
+            p.state = 'active';
+            p.activeStake = Number(match.stake);
+            p.queuedStake = 0;
+          }
+        } else if (p.state !== 'idle') {
+          p.betId = null;
+          p.betRoundId = 0;
+          p.activeStake = 0;
+          p.queuedStake = 0;
+          p.state = 'idle';
+        }
+        refreshPanelUI(p);
+      }
+      if (feedTab === 'my' || feedTab === 'top') renderFeed();
+    } catch { /* ignore */ }
+  }
+
+  function applyServerState(s) {
+    if (!s) return;
+    const prevRound = roundId;
+    const prevPhase = phase;
+    streamConnected = true;
+    roundId = Number(s.roundId) || roundId;
+    phase = s.phase || 'waiting';
+    phaseStartMs = Number(s.phaseStartMs) || Date.now();
+    flyingAtMs = Number(s.flyingAtMs) || 0;
+    activeWaitMs = Number(s.waitMs) || WAIT_MS;
+    activeCrashMs = Number(s.crashMs) || CRASH_MS;
+    activeGrowthRate = Number(s.growthRate) || GROWTH_RATE;
+    commitHash = s.commitHash || '';
+    if (s.crashPoint !== undefined) crashPoint = Number(s.crashPoint);
+    if (s.secretSeed !== undefined) secretSeed = s.secretSeed;
+    if (Array.isArray(s.history)) {
+      historyCache = s.history.map(Number);
+      renderHistoryStrip();
+    }
+    if (Array.isArray(s.bets)) {
+      serverBets = s.bets;
+      if (feedTab === 'all') renderFeed();
+    }
+    if (roundId !== prevRound) {
+      secretSeed = '';
+      for (const p of panels) {
+        if (p.state === 'queued' && p.betRoundId === roundId) {
+          p.state = 'active';
+          p.activeStake = p.queuedStake;
+          p.queuedStake = 0;
+          p.cashedAt = 0;
+        } else if (p.state === 'idle' && p.autoPlay && phase === 'waiting') {
+          tryPlaceBet(p, true);
+        }
+        refreshPanelUI(p);
+      }
+      syncRemoteMyBets();
+    } else if (phase !== prevPhase) {
+      if (phase === 'crashed') {
+        TP.API.refreshUser().catch(() => {});
+        syncRemoteMyBets();
+      }
+      panels.forEach(refreshPanelUI);
+    }
+    updateHeaderMeta();
+  }
+
+  function handleServerCrash(s) {
+    if (!s) return;
+    crashPoint = Number(s.crashPoint) || crashPoint;
+    secretSeed = s.secretSeed || '';
+    const hadActive = panels.some((p) => p.state === 'active');
+    if (hadActive) TP.Sound.loss();
+    applyServerState(s);
+    TP.API.refreshUser().catch(() => {});
+    syncRemoteMyBets();
+  }
+
+  // ---------- Unified Bet / Cancel / Cashout ----------
+  async function tryPlaceBet(p, forCurrentRound) {
+    const stake = Math.max(1, Math.min(10000, Math.round(Number(p.stake) * 100) / 100));
+    p.stake = stake;
+
+    if (TP.API.isLive) {
+      const targetRid = forCurrentRound ? roundId : roundId + 1;
+      try {
+        const res = await TP.API.placeAviatorBetRemote({
+          panel: p.idx + 1,
+          stake,
+          autoCashAt: p.autoCashOn ? p.autoCashAt : null,
+          roundId: targetRid
+        });
+        TP.Sound.tap();
+        p.betId = res.bet.id;
+        p.betRoundId = Number(res.bet.roundId);
+        if (res.bet.queued || Number(res.bet.roundId) > roundId) {
+          p.state = 'queued';
+          p.queuedStake = stake;
+          p.activeStake = 0;
+        } else {
+          p.state = 'active';
+          p.activeStake = stake;
+          p.queuedStake = 0;
+        }
+        updateWalletEls();
+        refreshPanelUI(p);
+        syncRemoteMyBets();
+        return true;
+      } catch (err) {
+        if (p.autoPlay) p.autoPlay = false;
+        TP.UI.toast(err.message || 'Bet failed.', 'error');
+        refreshPanelUI(p);
+        return false;
+      }
+    }
+
+    // Local clock-synced demo mode
+    const targetRid = forCurrentRound ? roundId : roundId + 1;
+    const bet = TP.API.createAviatorBet({ roundId: targetRid, stake, panel: p.idx + 1 });
+    if (!bet.ok) {
+      if (p.autoPlay) p.autoPlay = false;
+      TP.UI.toast(bet.msg, 'error');
+      refreshPanelUI(p);
+      return false;
+    }
+    TP.Sound.tap();
+    p.betId = bet.bet.id;
+    p.betRoundId = targetRid;
+    if (forCurrentRound) {
+      p.state = 'active';
+      p.activeStake = stake;
+      p.queuedStake = 0;
+    } else {
+      p.state = 'queued';
+      p.queuedStake = stake;
+      p.activeStake = 0;
+    }
+    updateWalletEls();
+    refreshPanelUI(p);
+    if (feedTab === 'my') renderFeed();
+    return true;
+  }
+
+  async function cancelBetPanel(p) {
+    if (!p.betId) return;
+    if (TP.API.isLive) {
+      try {
+        await TP.API.cancelAviatorBetRemote(p.betId);
+        p.betId = null; p.betRoundId = 0; p.queuedStake = 0; p.activeStake = 0; p.state = 'idle';
+        TP.Sound.tap();
+        TP.UI.toast('Bet cancelled & refunded.', 'info');
+        updateWalletEls();
+        refreshPanelUI(p);
+        syncRemoteMyBets();
+      } catch (err) {
+        TP.UI.toast(err.message || 'Cancel failed.', 'error');
+      }
+      return;
+    }
+    TP.API.refundAviatorBet(p.betId);
+    p.betId = null; p.betRoundId = 0; p.queuedStake = 0; p.activeStake = 0; p.state = 'idle';
+    TP.Sound.tap();
+    TP.UI.toast('Bet cancelled & refunded.', 'info');
+    updateWalletEls();
+    refreshPanelUI(p);
+    if (feedTab === 'my') renderFeed();
+  }
+
+  async function cashOutPanel(p) {
+    if (p.state !== 'active' || phase !== 'flying' || !p.betId) return;
+    if (TP.API.isLive) {
+      try {
+        const res = await TP.API.cashOutAviatorBetRemote(p.betId);
+        p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.cashedAt = res.cashedAt; p.state = 'idle';
+        TP.Sound.win();
+        TP.UI.toast(`Cashed out ${TP.Fmt.money(res.payout)} at ${Number(res.cashedAt).toFixed(2)}×!`, 'success');
+        updateWalletEls();
+        refreshPanelUI(p);
+        syncRemoteMyBets();
+      } catch (err) {
+        TP.UI.toast(err.message || 'Too late — plane flew away!', 'error');
+        syncRemoteMyBets();
+      }
+      return;
+    }
+    const mult = curMult;
+    const payout = Math.round(p.activeStake * mult * 100) / 100;
+    TP.API.settleAviatorBet(p.betId, payout, null, mult);
+    p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.cashedAt = mult; p.state = 'idle';
+    TP.Sound.win();
+    TP.UI.toast(`Cashed out ${TP.Fmt.money(payout)} at ${mult.toFixed(2)}×!`, 'success');
+    updateWalletEls();
+    refreshPanelUI(p);
+    renderFeed();
+  }
+
+  // ---------- Canvas Renderer ----------
   function drawStage(canvas, m, flyAwayProg) {
     const ctx = canvas.getContext('2d');
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle dark gradient
     const bg = ctx.createRadialGradient(w * 0.45, h * 0.72, 10, w * 0.45, h * 0.72, w * 0.75);
     bg.addColorStop(0, phase === 'flying' ? '#24143e' : phase === 'crashed' ? '#291016' : '#161b29');
     bg.addColorStop(1, '#090b12');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Rotating sunburst rays anchored bottom-left
     ctx.save();
     ctx.translate(18, h - 18);
     ctx.rotate(sunAngle);
@@ -400,7 +621,6 @@ TP.AviatorUI = (function () {
     }
     ctx.restore();
 
-    // Axis ticks (cyan left, white bottom)
     const ox = 22;
     const oy = h - 22;
     for (let i = 1; i <= 7; i++) {
@@ -451,7 +671,6 @@ TP.AviatorUI = (function () {
       const wobble = Math.sin(performance.now() * 0.008) * 3;
       drawPlane(ctx, endX, endY + wobble, -0.22 - prog * 0.2);
     } else if (phase === 'crashed') {
-      // Plane flies away quickly off top-right
       const fx = endX + flyAwayProg * 190;
       const fy = endY - flyAwayProg * 95;
       if (flyAwayProg < 1.1) drawPlane(ctx, fx, fy, -0.42);
@@ -462,13 +681,11 @@ TP.AviatorUI = (function () {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
-    // Glow
     ctx.shadowColor = '#ff2a44';
     ctx.shadowBlur = 14;
     ctx.fillStyle = '#ff1f38';
     ctx.strokeStyle = '#ff8a96';
     ctx.lineWidth = 1.1;
-    // Fuselage
     ctx.beginPath();
     ctx.moveTo(-24, 3);
     ctx.quadraticCurveTo(-8, -7, 14, -5);
@@ -478,7 +695,6 @@ TP.AviatorUI = (function () {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Tail fin
     ctx.beginPath();
     ctx.moveTo(-16, 2);
     ctx.lineTo(-27, -11);
@@ -486,7 +702,6 @@ TP.AviatorUI = (function () {
     ctx.lineTo(-9, 2);
     ctx.closePath();
     ctx.fill();
-    // Wing
     ctx.beginPath();
     ctx.moveTo(-6, 1);
     ctx.lineTo(8, -10);
@@ -494,7 +709,6 @@ TP.AviatorUI = (function () {
     ctx.lineTo(4, 3);
     ctx.closePath();
     ctx.fill();
-    // Spinning propeller
     ctx.shadowBlur = 0;
     const propH = 5 + Math.abs(Math.sin(performance.now() * 0.06)) * 11;
     ctx.strokeStyle = '#ffd1d6';
@@ -506,14 +720,65 @@ TP.AviatorUI = (function () {
     ctx.restore();
   }
 
+  function stepDemoClock(serverNow) {
+    const snap = getDemoClockSnapshot(serverNow);
+    const isNewRound = snap.roundId !== lastHandledRoundId;
+    roundId = snap.roundId;
+    phase = snap.phase;
+    phaseStartMs = snap.phaseStartMs;
+    flyingAtMs = snap.flyingAtMs;
+    crashPoint = snap.crashPoint;
+    commitHash = snap.commitHash;
+    historyCache = snap.history;
+    TP.API.setAviatorHistory(historyCache);
+
+    if (isNewRound) {
+      lastHandledRoundId = roundId;
+      buildSimBets(roundId);
+      for (const p of panels) {
+        if (p.state === 'queued' && p.betRoundId <= roundId) {
+          p.state = 'active';
+          p.activeStake = p.queuedStake;
+          p.queuedStake = 0;
+          p.cashedAt = 0;
+        } else if (p.state === 'idle' && p.autoPlay && phase === 'waiting') {
+          tryPlaceBet(p, true);
+        }
+        refreshPanelUI(p);
+      }
+      renderHistoryStrip();
+      renderFeed();
+      updateHeaderMeta();
+    }
+
+    if (phase === 'crashed' && lastCrashRoundId !== roundId) {
+      lastCrashRoundId = roundId;
+      let hadLoss = false;
+      for (const p of panels) {
+        if (p.state === 'active' && p.betId && p.betRoundId === roundId) {
+          TP.API.settleAviatorBet(p.betId, 0, crashPoint, 0);
+          p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.state = 'idle';
+          hadLoss = true;
+        }
+        refreshPanelUI(p);
+      }
+      if (hadLoss) TP.Sound.loss();
+      renderHistoryStrip();
+      renderFeed();
+    }
+  }
+
   function loop(now) {
     if (!mountedRoot) return;
     const dt = lastFrameMs ? Math.min(0.1, (now - lastFrameMs) / 1000) : 0.016;
     lastFrameMs = now;
-    if (phase === 'flying') sunAngle += dt * 0.25;
-    else sunAngle += dt * 0.05;
+    sunAngle += dt * (phase === 'flying' ? 0.25 : 0.05);
 
-    const elapsed = now - phaseStart;
+    const serverNow = TP.API.getServerNow();
+    if (!TP.API.isLive) {
+      stepDemoClock(serverNow);
+    }
+
     const canvas = mountedRoot.querySelector('#avCanvas');
     const sub = mountedRoot.querySelector('#avHudSub');
     const multEl = mountedRoot.querySelector('#avHudMult');
@@ -521,55 +786,55 @@ TP.AviatorUI = (function () {
     const barFill = mountedRoot.querySelector('#avWaitFill');
 
     if (phase === 'waiting') {
-      const pct = Math.max(0, 100 - (elapsed / WAIT_MS) * 100);
+      const elapsed = Math.max(0, serverNow - phaseStartMs);
+      const leftMs = Math.max(0, activeWaitMs - elapsed);
+      const pct = Math.max(0, (leftMs / activeWaitMs) * 100);
+      curMult = 1.00;
       if (sub) sub.textContent = 'WAITING FOR NEXT ROUND';
-      if (multEl) { multEl.textContent = `${Math.max(0, (WAIT_MS - elapsed) / 1000).toFixed(1)}s`; multEl.className = 'av-hud-mult'; }
+      if (multEl) { multEl.textContent = `${(leftMs / 1000).toFixed(1)}s`; multEl.className = 'av-hud-mult'; }
       if (barWrap) barWrap.hidden = false;
       if (barFill) barFill.style.width = `${pct}%`;
       if (canvas) drawStage(canvas, 1.00, 0);
-      if (elapsed >= WAIT_MS) startFlying();
     } else if (phase === 'flying') {
       if (barWrap) barWrap.hidden = true;
-      curMult = Math.max(1.00, Math.floor(Math.exp((elapsed / 1000) * 0.22) * 100) / 100);
+      const flyElapsed = Math.max(0, serverNow - flyingAtMs);
+      curMult = multAtElapsed(flyElapsed, activeGrowthRate);
+      if (!TP.API.isLive) {
+        curMult = Math.min(curMult, crashPoint);
+        let simChanged = false;
+        for (const s of simBets) {
+          if (!s.won && curMult >= s.target && s.target < crashPoint) {
+            s.won = true; s.cashedAt = s.target;
+            s.payout = Math.round(s.stake * s.target * 100) / 100;
+            simChanged = true;
+          }
+        }
+        if (simChanged && feedTab === 'all') renderFeed();
 
-      // Simulate demo lobby cash-outs
-      let simChanged = false;
-      for (const s of simBets) {
-        if (!s.won && curMult >= s.target) {
-          s.won = true;
-          s.cashedAt = s.target;
-          s.payout = Math.round(s.stake * s.target * 100) / 100;
-          simChanged = true;
+        for (const p of panels) {
+          if (p.state === 'active' && p.autoCashOn && p.autoCashAt >= 1.10 && curMult >= p.autoCashAt && p.autoCashAt <= crashPoint && crashPoint > 1.00) {
+            curMult = Math.min(curMult, p.autoCashAt);
+            cashOutPanel(p);
+          }
         }
       }
-      if (simChanged && feedTab === 'all') renderFeed();
 
-      // Check player auto cash-out
       for (const p of panels) {
-        if (p.state === 'active' && p.autoCashOn && p.autoCashAt >= 1.10 && curMult >= p.autoCashAt) {
-          curMult = Math.min(curMult, p.autoCashAt);
-          cashOutPanel(p);
-        } else if (p.state === 'active') {
+        if (p.state === 'active') {
           const btn = mountedRoot.querySelector(`[data-av-panel="${p.idx}"] .av-act-btn span`);
           if (btn) btn.textContent = `₹${(p.activeStake * curMult).toFixed(2)}`;
         }
       }
 
-      if (curMult >= crashPoint) {
-        if (sub) sub.textContent = 'FLEW AWAY!';
-        if (multEl) { multEl.textContent = `${crashPoint.toFixed(2)}×`; multEl.className = 'av-hud-mult crashed'; }
-        triggerCrash();
-      } else {
-        if (sub) sub.textContent = '';
-        if (multEl) { multEl.textContent = `${curMult.toFixed(2)}×`; multEl.className = 'av-hud-mult'; }
-        if (canvas) drawStage(canvas, curMult, 0);
-      }
+      if (sub) sub.textContent = '';
+      if (multEl) { multEl.textContent = `${curMult.toFixed(2)}×`; multEl.className = 'av-hud-mult'; }
+      if (canvas) drawStage(canvas, curMult, 0);
     } else if (phase === 'crashed') {
       if (barWrap) barWrap.hidden = true;
+      const elapsed = Math.max(0, serverNow - phaseStartMs);
       if (sub) sub.textContent = 'FLEW AWAY!';
-      if (multEl) { multEl.textContent = `${crashPoint.toFixed(2)}×`; multEl.className = 'av-hud-mult crashed'; }
+      if (multEl) { multEl.textContent = `${Number(crashPoint).toFixed(2)}×`; multEl.className = 'av-hud-mult crashed'; }
       if (canvas) drawStage(canvas, crashPoint, Math.min(1.2, elapsed / 700));
-      if (elapsed >= CRASH_MS) startWaiting();
     }
 
     raf = requestAnimationFrame(loop);
@@ -615,11 +880,12 @@ TP.AviatorUI = (function () {
     TP.UI.openDialog({
       title: 'How to Play Aviator',
       body: `
-        <p class="text-sm text-muted mb-2">A continuous live flight round starts automatically every few seconds: <strong>Wait (5s) → Takeoff → Flew Away!</strong></p>
+        <p class="text-sm text-muted mb-2">A single synchronized flight round runs continuously: <strong>Wait (5s) → Takeoff → Flew Away!</strong></p>
+        <div class="ledger-row"><span>Sync Source</span><strong class="${TP.API.isLive ? 'text-green' : 'text-gold'}">${TP.API.isLive ? 'Live Backend Server (SSE)' : 'UTC Clock Demo Sync'}</strong></div>
         <div class="ledger-row"><span>Dual Panels</span><strong class="text-gold">Bet 1 & Bet 2</strong></div>
         <div class="ledger-row"><span>Auto Cash Out</span><strong class="text-green">1.10× – 1000×</strong></div>
         <div class="ledger-row"><span>Crash Formula</span><strong class="text-orange">P(m) = 0.97 / m</strong></div>
-        <p class="text-xs text-muted mt-2">Tap <strong>CASH OUT</strong> before the red plane flies away to lock your multiplier. You can queue bets during flight for the next round, or tap <strong>CANCEL</strong> to refund. Virtual demo coins only.</p>
+        <p class="text-xs text-muted mt-2">Tap <strong>CASH OUT</strong> before the red plane flies away. In Live Server mode, Auto Cash Out runs directly on the backend even if your phone lags. Virtual demo coins only.</p>
       `
     });
   }
@@ -628,21 +894,24 @@ TP.AviatorUI = (function () {
     TP.UI.openDialog({
       title: 'Provably Fair · Round Info',
       body: `
+        <div class="ledger-row"><span>Sync Mode</span><strong class="${TP.API.isLive ? 'text-green' : 'text-gold'}">${TP.API.isLive ? 'Live Server (Secret RNG)' : 'UTC Clock Demo'}</strong></div>
         <div class="ledger-row"><span>Round ID</span><strong>#${roundId}</strong></div>
         <div class="ledger-row"><span>Instant Bust Chance</span><strong>3%</strong></div>
         <div class="ledger-row"><span>RTP Curve</span><strong class="text-green">97.0%</strong></div>
         <div class="field mt-2">
-          <label class="field-label">Round Commitment Hash</label>
-          <div class="input-wrap"><input type="text" value="${commitHash}" readonly style="font-family:monospace;font-size:11px"></div>
+          <label class="field-label">Round Commitment Hash (SHA-256)</label>
+          <div class="input-wrap"><input type="text" value="${TP.Fmt.esc(commitHash)}" readonly style="font-family:monospace;font-size:11px"></div>
         </div>
-        <p class="text-xs text-muted">Generated locally using Web Crypto API (virtual demo mode). The server backend uses <code>crypto.randomInt</code> with SHA-256 commit hashes.</p>
+        ${TP.API.isLive && secretSeed ? `<div class="field mt-2"><label class="field-label">Revealed Server Seed</label><div class="input-wrap"><input type="text" value="${TP.Fmt.esc(secretSeed)}" readonly style="font-family:monospace;font-size:11px"></div></div>` : ''}
+        <p class="text-xs text-muted">${TP.API.isLive
+          ? 'Generated strictly on the backend using crypto.randomBytes. Every mobile receives the exact same round and hash.'
+          : 'UTC Clock Demo keeps every phone synced to the same preview round. For secret unpredictable server-side draws, deploy /server and paste your Render URL into js/config.js (API_BASE).'}</p>
       `
     });
   }
 
   function render(root) {
     mountedRoot = root;
-    ensureHistory();
     const soundOn = TP.API.getSound();
 
     root.innerHTML = `
@@ -672,8 +941,8 @@ TP.AviatorUI = (function () {
         </div>
 
         <div class="av-round-meta">
-          <span><span id="avRoundId">Round ID: ${roundId}</span> · <button type="button" class="av-fair-chip" id="avFairBtn">🛡 Fair</button></span>
-          <span>Auto Live</span>
+          <span><span id="avRoundId">Round ID: —</span> · <button type="button" class="av-fair-chip" id="avFairBtn">🛡 Fair</button></span>
+          <span id="avSyncLbl">${TP.API.isLive ? 'Connecting…' : 'Clock Demo'}</span>
         </div>
 
         <section class="av-stage">
@@ -697,7 +966,7 @@ TP.AviatorUI = (function () {
 
         <div class="av-fair-foot">
           <span>This game is <strong class="text-green">Provably Fair</strong></span>
-          <span>Demo · Virtual Coins</span>
+          <span>${TP.API.isLive ? 'Backend Synced' : 'Demo · Clock Sync'}</span>
         </div>
       </div>
     `;
@@ -720,7 +989,6 @@ TP.AviatorUI = (function () {
       renderHistoryStrip();
     });
 
-    // Bind both independent bet panels
     panels.forEach((p) => {
       const card = root.querySelector(`[data-av-panel="${p.idx}"]`);
       card.querySelectorAll('.av-ptab').forEach((btn) => btn.addEventListener('click', () => {
@@ -764,17 +1032,12 @@ TP.AviatorUI = (function () {
         if (Number.isFinite(v) && v >= 1.1) p.autoCashAt = Math.min(MAX_MULT, v);
       });
       card.querySelector('.av-act-btn').addEventListener('click', () => {
-        if (p.state === 'queued') return cancelQueued(p);
-        if (p.state === 'active' && phase === 'waiting') {
-          TP.API.refundAviatorBet(p.betId);
-          p.betId = null; p.activeStake = 0; p.state = 'idle';
-          updateWalletEls();
-          TP.UI.toast('Bet cancelled & refunded.', 'info');
-          refreshPanelUI(p);
-          return;
+        if (p.state === 'queued' || (p.state === 'active' && phase === 'waiting')) {
+          return cancelBetPanel(p);
         }
-        if (p.state === 'active' && phase === 'flying') return cashOutPanel(p);
-        // Idle -> place for current round if waiting, otherwise queue for next round!
+        if (p.state === 'active' && phase === 'flying') {
+          return cashOutPanel(p);
+        }
         tryPlaceBet(p, phase === 'waiting');
       });
     });
@@ -786,35 +1049,68 @@ TP.AviatorUI = (function () {
       renderFeed();
     }));
 
+    if (raf) cancelAnimationFrame(raf);
+    if (stopStream) { stopStream(); stopStream = null; }
+    lastFrameMs = performance.now();
+
+    if (TP.API.isLive) {
+      streamConnected = false;
+      TP.API.getAviatorStateRemote().then(applyServerState).catch(() => {});
+      syncRemoteMyBets();
+      stopStream = TP.API.connectAviatorStream({
+        onState: applyServerState,
+        onCrash: handleServerCrash,
+        onBets: (d) => {
+          if (d && Array.isArray(d.bets)) {
+            serverBets = d.bets;
+            if (feedTab === 'all') renderFeed();
+          }
+        },
+        onError: () => {
+          streamConnected = false;
+          updateHeaderMeta();
+        }
+      });
+    } else {
+      lastHandledRoundId = 0;
+      lastCrashRoundId = 0;
+      stepDemoClock(TP.API.getServerNow());
+    }
+
     renderHistoryStrip();
     renderFeed();
     panels.forEach(refreshPanelUI);
-
-    // Start continuous loop cleanly
-    if (raf) cancelAnimationFrame(raf);
-    lastFrameMs = performance.now();
-    startWaiting();
+    updateHeaderMeta();
     raf = requestAnimationFrame(loop);
   }
 
   function unmount() {
     mountedRoot = null;
     if (raf) { cancelAnimationFrame(raf); raf = null; }
-    // Refund queued bets or auto cash-out flying bets safely when navigating away
-    for (const p of panels) {
-      if (p.state === 'queued' && p.betId) {
-        TP.API.refundAviatorBet(p.betId);
-      } else if (p.state === 'active' && p.betId) {
-        if (phase === 'flying') {
-          const pay = Math.round(p.activeStake * curMult * 100) / 100;
-          TP.API.settleAviatorBet(p.betId, pay, null, curMult);
-        } else {
+    if (stopStream) { stopStream(); stopStream = null; }
+    // In LIVE mode, keep server bets untouched (server settles auto-cashout & crash cleanly).
+    if (!TP.API.isLive) {
+      for (const p of panels) {
+        if (p.state === 'queued' && p.betId) {
           TP.API.refundAviatorBet(p.betId);
+        } else if (p.state === 'active' && p.betId) {
+          if (phase === 'flying') {
+            const pay = Math.round(p.activeStake * curMult * 100) / 100;
+            TP.API.settleAviatorBet(p.betId, pay, null, curMult);
+          } else {
+            TP.API.refundAviatorBet(p.betId);
+          }
         }
+        p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.queuedStake = 0; p.state = 'idle'; p.autoPlay = false;
       }
-      p.betId = null; p.activeStake = 0; p.queuedStake = 0; p.state = 'idle'; p.autoPlay = false;
     }
   }
 
-  return { render, unmount, getLatestMult: () => ensureHistory()[0] || 1.00 };
+  function getLatestMult() {
+    if (TP.API.isLive) return historyCache[0] || TP.API.getAviatorHistory()[0] || 1.00;
+    const snap = getDemoClockSnapshot(TP.API.getServerNow());
+    return snap.history[0] || 1.00;
+  }
+
+  return { render, unmount, getLatestMult };
 })();

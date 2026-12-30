@@ -86,5 +86,43 @@ CREATE TABLE IF NOT EXISTS game_settings (
 );
 
 INSERT INTO game_settings (key, value)
-VALUES ('app', '{"ticker":"Welcome to Tiranga Play Win Go · Continuous server-synced 30s/1m/3m/5m rounds · Virtual demo coins only!","maintenance":false,"modesEnabled":{"30":true,"60":true,"180":true,"300":true}}'::jsonb)
+VALUES ('app', '{"ticker":"Welcome to Tiranga Play Win Go & Aviator · Continuous server-synced rounds · Virtual demo coins only!","maintenance":false,"modesEnabled":{"30":true,"60":true,"180":true,"300":true}}'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+
+-- ---------- Aviator Server-Authoritative Tables ----------
+CREATE TABLE IF NOT EXISTS aviator_rounds (
+  id BIGSERIAL PRIMARY KEY,
+  round_id BIGINT UNIQUE NOT NULL,
+  status VARCHAR(16) NOT NULL CHECK (status IN ('waiting', 'flying', 'crashed')),
+  crash_point NUMERIC(10, 2) NOT NULL,
+  secret_seed TEXT NOT NULL,
+  commit_hash VARCHAR(64) NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  flying_at TIMESTAMPTZ,
+  crashed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_av_rounds_status_id
+  ON aviator_rounds (status, round_id DESC);
+
+CREATE TABLE IF NOT EXISTS aviator_bets (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_name VARCHAR(60) NOT NULL,
+  round_id BIGINT NOT NULL,
+  panel SMALLINT NOT NULL CHECK (panel IN (1, 2)),
+  stake NUMERIC(14, 2) NOT NULL CHECK (stake >= 1),
+  auto_cash_at NUMERIC(10, 2),
+  payout NUMERIC(14, 2) NOT NULL DEFAULT 0,
+  cashed_at NUMERIC(10, 2),
+  crash_at NUMERIC(10, 2),
+  status VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'win', 'loss', 'cancelled')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  settled_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_av_bets_round_status
+  ON aviator_bets (round_id, status);
+CREATE INDEX IF NOT EXISTS idx_av_bets_user_created
+  ON aviator_bets (user_id, created_at DESC);
+

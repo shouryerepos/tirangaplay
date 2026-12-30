@@ -57,6 +57,12 @@ TP.API = (function () {
   function saveLocal() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(local)); } catch { /* quota */ }
   }
+  if (local.historySyncVer !== 'v2_utc_sync') {
+    local.history = {};
+    local.aviatorHistory = [];
+    local.historySyncVer = 'v2_utc_sync';
+    saveLocal();
+  }
 
   if (typeof TP.Sound !== 'undefined') TP.Sound.setEnabled(local.settings.sound !== false);
 
@@ -110,7 +116,7 @@ TP.API = (function () {
       for (let s = start; s <= lastSettledSlot; s++) {
         const key = `${mode}:${s}`;
         const com = committedHidden[key];
-        const number = com ? com.number : TP.RNG.randomDigit();
+        const number = com ? com.number : TP.RNG.pickDigitFromSeed(`wingo_local_v2:${mode}:${s}`);
         const hash = com ? com.hash : TP.RNG.fakeHash(`h:${mode}:${s}:${number}`);
         delete committedHidden[key];
         const period = TP.Fmt.periodForIndex(mode, s);
@@ -176,10 +182,10 @@ TP.API = (function () {
     const hist = local.history[mode] || [];
     const key = `${mode}:${slotIndex}`;
 
-    // Commit hidden result internally at <= 3s left (never returned in payload!)
+    // Commit hidden result internally at <= 3s left (UTC clock-synced in offline demo; real secret crypto RNG lives on backend server!)
     if (secondsLeft <= TP_CONFIG.COMMIT_SECONDS && !committedHidden[key]) {
-      const n = TP.RNG.randomDigit();
-      committedHidden[key] = { number: n, hash: TP.RNG.fakeHash(`c:${mode}:${slotIndex}:${n}:${Date.now()}`) };
+      const n = TP.RNG.pickDigitFromSeed(`wingo_local_v2:${mode}:${slotIndex}`);
+      committedHidden[key] = { number: n, hash: TP.RNG.fakeHash(`c:${mode}:${slotIndex}:${n}`) };
     }
 
     return {
@@ -1255,8 +1261,107 @@ TP.API = (function () {
     return true;
   }
 
+  // ---------- Aviator Live Backend Sync (when API_BASE is set) ----------
+  function setServerOffset(serverTimeMs) {
+    if (Number.isFinite(Number(serverTimeMs))) {
+      serverOffsetMs = Number(serverTimeMs) - Date.now();
+    }
+  }
+  async function getAviatorStateRemote() {
+    const data = await http('/api/aviator/state');
+    if (data && data.serverTime) setServerOffset(data.serverTime);
+    return data;
+  }
+  async function getAviatorMyBetsRemote() {
+    if (!local.session.token) return { items: [] };
+    return http('/api/aviator/my-bets');
+  }
+  async function placeAviatorBetRemote({ panel, stake, autoCashAt, roundId }) {
+    const data = await http('/api/aviator/bet', {
+      method: 'POST',
+      body: JSON.stringify({ panel, stake, autoCashAt: autoCashAt || null, roundId })
+    });
+    if (typeof data.balance === 'number') {
+      local.user.balance = data.balance;
+      saveLocal();
+      emit('wallet', local.user.balance);
+    }
+    return data;
+  }
+  async function cancelAviatorBetRemote(betId) {
+    const data = await http('/api/aviator/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ betId })
+    });
+    if (typeof data.balance === 'number') {
+      local.user.balance = data.balance;
+      saveLocal();
+      emit('wallet', local.user.balance);
+    }
+    return data;
+  }
+  async function cashOutAviatorBetRemote(betId) {
+    const data = await http('/api/aviator/cashout', {
+      method: 'POST',
+      body: JSON.stringify({ betId })
+    });
+    if (typeof data.balance === 'number') {
+      local.user.balance = data.balance;
+      saveLocal();
+      emit('wallet', local.user.balance);
+    }
+    return data;
+  }
+  function connectAviatorStream({ onState, onCrash, onBets, onError }) {
+    if (!isLive || typeof EventSource === 'undefined') return () => {};
+    let closed = false;
+    let es = null;
+    let retryTimer = null;
+    function open() {
+      if (closed) return;
+      try {
+        es = new EventSource(`${BASE}/api/aviator/stream`);
+        es.addEventListener('state', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            if (d.serverTime) setServerOffset(d.serverTime);
+            if (onState) onState(d);
+          } catch { /* ignore */ }
+        });
+        es.addEventListener('crash', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            if (d.serverTime) setServerOffset(d.serverTime);
+            if (onCrash) onCrash(d);
+          } catch { /* ignore */ }
+        });
+        es.addEventListener('bets', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            if (onBets) onBets(d);
+          } catch { /* ignore */ }
+        });
+        es.onerror = () => {
+          try { es.close(); } catch { /* */ }
+          es = null;
+          if (onError) onError();
+          if (!closed) retryTimer = setTimeout(open, 3000);
+        };
+      } catch {
+        if (!closed) retryTimer = setTimeout(open, 3000);
+      }
+    }
+    open();
+    return () => {
+      closed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (es) { try { es.close(); } catch { /* */ } es = null; }
+    };
+  }
+
   return {
     isLive,
+    getServerNow: nowMs,
     getUser: () => { ensureAccount(); return local.user; },
     isLoggedIn: () => Boolean(local.session.loggedIn),
     getTicker: () => local.ticker,
@@ -1315,6 +1420,12 @@ TP.API = (function () {
     createAviatorBet,
     refundAviatorBet,
     settleAviatorBet,
+    getAviatorStateRemote,
+    getAviatorMyBetsRemote,
+    placeAviatorBetRemote,
+    cancelAviatorBetRemote,
+    cashOutAviatorBetRemote,
+    connectAviatorStream,
     startSync,
     onTick: (fn) => listeners.tick.add(fn),
     onReveal: (fn) => listeners.reveal.add(fn),

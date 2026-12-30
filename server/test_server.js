@@ -39,4 +39,22 @@ assert.strictEqual(st.maxCons[5], 2);
 assert.strictEqual(st.missing[5], 0);
 assert.strictEqual(st.missing[0], 2);
 
-console.log('SERVER ENGINE TESTS PASSED!');
+// Aviator server engine unit tests
+const av = require('./aviator-engine');
+assert.strictEqual(av.WAIT_MS, 5000);
+assert.strictEqual(av.CRASH_MS, 2600);
+assert.strictEqual(av.multAtElapsed(0), 1.00);
+assert.ok(av.multAtElapsed(5000) > 2.5 && av.multAtElapsed(5000) < 3.5);
+assert.strictEqual(av.durationForCrash(1.00), 0);
+assert.ok(av.durationForCrash(2.00) > 3000 && av.durationForCrash(2.00) < 3300);
+for (let i = 0; i < 200; i++) {
+  const cp = av.genCrashPoint();
+  assert.ok(cp >= 1.00 && cp <= av.MAX_MULT, `Crash out of bounds: ${cp}`);
+}
+const ah1 = av.commitHashFor(36498401, 2.55, 'deadbeef');
+assert.strictEqual(ah1.length, 64);
+assert.strictEqual(ah1, av.commitHashFor(36498401, 2.55, 'deadbeef'));
+assert.notStrictEqual(ah1, av.commitHashFor(36498401, 2.56, 'deadbeef'));
+assert.strictEqual(av.maskHandle('PLAYER01'), 'P***1');
+
+console.log('SERVER ENGINE (WINGO + AVIATOR) TESTS PASSED!');

@@ -10,6 +10,7 @@ const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
 const engine = require('./engine');
+const aviatorEngine = require('./aviator-engine');
 
 const PORT = Number(process.env.PORT) || 4000;
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -101,10 +102,20 @@ function parseMode(raw) {
 
 // ---------- SSE Stream Clients ----------
 const sseClients = new Set();
+const avSseClients = new Set();
+let latestWingoState = null;
+
 function broadcastSSE(event, data) {
+  if (event === 'state') latestWingoState = data;
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of sseClients) {
     try { res.write(payload); } catch { sseClients.delete(res); }
+  }
+}
+function broadcastAvSSE(event, data) {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const res of avSseClients) {
+    try { res.write(payload); } catch { avSseClients.delete(res); }
   }
 }
 
@@ -113,23 +124,48 @@ const scheduler = engine.createScheduler(pool, {
   onReveal: (data) => broadcastSSE('reveal', data)
 });
 
+const aviator = aviatorEngine.createAviatorScheduler(pool, {
+  onState: (data) => broadcastAvSSE('state', data),
+  onCrash: (data) => broadcastAvSSE('crash', data),
+  onBets: (data) => broadcastAvSSE('bets', data)
+});
+
 // ---------- Public Health & Stream ----------
 app.get('/api/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ ok: true, service: 'tiranga-play-wingo', serverTime: Date.now() });
+    res.json({ ok: true, service: 'tiranga-play-api', games: ['wingo', 'aviator'], serverTime: Date.now() });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-app.get('/api/wingo/stream', (req, res) => {
+app.get('/api/wingo/stream', async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
   sseClients.add(res);
+  try {
+    const snap = latestWingoState || {
+      serverTime: Date.now(),
+      modes: await Promise.all(engine.MODES.map((m) => scheduler.buildModeState(m.id)))
+    };
+    res.write(`event: state\ndata: ${JSON.stringify(snap)}\n\n`);
+  } catch { /* next tick will push */ }
   req.on('close', () => sseClients.delete(res));
+});
+
+app.get('/api/aviator/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+  avSseClients.add(res);
+  try {
+    res.write(`event: state\ndata: ${JSON.stringify(aviator.getPublicState())}\n\n`);
+  } catch { /* ignore */ }
+  req.on('close', () => avSseClients.delete(res));
 });
 
 // ---------- Auth ----------
@@ -386,6 +422,73 @@ app.post('/api/wingo/bet', requireAuth, async (req, res) => {
   }
 });
 
+// ---------- Aviator Endpoints ----------
+app.get('/api/aviator/state', (req, res) => {
+  res.json(aviator.getPublicState());
+});
+
+app.get('/api/aviator/history', (req, res) => {
+  res.json({ items: aviator.getHistory() });
+});
+
+app.get('/api/aviator/my-bets', requireAuth, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT * FROM aviator_bets WHERE user_id = $1 AND status != 'cancelled' ORDER BY created_at DESC LIMIT 60`,
+      [req.user.id]
+    );
+    res.json({
+      items: rows.map((b) => ({
+        id: b.id,
+        roundId: Number(b.round_id),
+        panel: b.panel,
+        stake: Number(b.stake),
+        autoCashAt: b.auto_cash_at !== null ? Number(b.auto_cash_at) : null,
+        payout: Number(b.payout || 0),
+        cashedAt: b.cashed_at !== null ? Number(b.cashed_at) : 0,
+        crashAt: b.crash_at !== null ? Number(b.crash_at) : 0,
+        status: b.status,
+        createdAt: new Date(b.created_at).getTime()
+      }))
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to load Aviator bets.' });
+  }
+});
+
+app.post('/api/aviator/bet', requireAuth, async (req, res) => {
+  try {
+    const result = await aviator.placeBet({
+      user: req.user,
+      panel: req.body.panel,
+      stake: req.body.stake,
+      autoCashAt: req.body.autoCashAt,
+      targetRoundId: req.body.roundId
+    });
+    res.status(201).json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to place Aviator bet.' });
+  }
+});
+
+app.post('/api/aviator/cancel', requireAuth, async (req, res) => {
+  try {
+    const result = await aviator.cancelBet({ user: req.user, betId: String(req.body.betId || '') });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to cancel bet.' });
+  }
+});
+
+app.post('/api/aviator/cashout', requireAuth, async (req, res) => {
+  try {
+    const result = await aviator.cashOut({ user: req.user, betId: String(req.body.betId || '') });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Cash out failed.' });
+  }
+});
+
 // ---------- Env-Gated Foundation Routes for Future Separate Admin Dashboard ----------
 // (Read-only overview, user demo balances & settings — fair server-side crypto RNG only.)
 app.get('/api/admin/overview', requireAdmin, async (req, res) => {
@@ -395,7 +498,7 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
     pool.query(`SELECT COUNT(*)::int AS c FROM bets WHERE status = 'pending'`)
   ]);
   const modes = await Promise.all(engine.MODES.map((m) => scheduler.buildModeState(m.id)));
-  res.json({ users: uCnt.rows[0].c, settledRounds: rCnt.rows[0].c, pendingBets: bCnt.rows[0].c, modes });
+  res.json({ users: uCnt.rows[0].c, settledRounds: rCnt.rows[0].c, pendingBets: bCnt.rows[0].c, modes, aviator: aviator.getPublicState() });
 });
 
 app.get('/api/admin/users', requireAdmin, async (req, res) => {
@@ -419,7 +522,8 @@ async function boot() {
   const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
   await pool.query(schema);
   await scheduler.start();
-  app.listen(PORT, () => console.log(`Tiranga Play Win Go Server listening on :${PORT}`));
+  await aviator.start();
+  app.listen(PORT, () => console.log(`Tiranga Play Server (Win Go + Aviator) listening on :${PORT}`));
 }
 
 boot().catch((err) => {

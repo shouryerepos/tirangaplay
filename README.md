@@ -1,15 +1,16 @@
-# Tiranga Play — Win Go (Frontend + Render/Neon Backend)
+# Tiranga Play — Win Go & Aviator (Frontend + Render/Neon Backend)
 
-Focused, single-game **Win Go** mobile web app (`30sec`, `1Min`, `3Min`, `5Min`) with continuous automatic UTC-synced draws, glossy 0–9 ball board, slide-up Bet Slip bottom sheet (`Balance × Quantity × X1–X100`), last-5s countdown lock overlay, paginated **Game history** (`1/50`), **Trend Chart** (`Statistic last 100` + SVG line), and expandable **My history** details.
+Mobile web app featuring **Win Go** (`30sec`, `1Min`, `3Min`, `5Min`) and **Aviator** (continuous live crash flights), **Activity Hub**, **Account Hub / VIP / Safe**, and a complete **Node.js + Express + Neon PostgreSQL** backend (`server/`) so every mobile receives the **exact same** live round, number, plane flight, and crash point.
 
 > **Live Frontend (GitHub Pages):** https://shouryerepos.github.io/tirangaplay/
 >
 > **Demo Disclaimer:** Uses **virtual, non-redeemable demo coins** only. No real-money payments, UPI, banking, or cash-out features are included.
 
 ## Features
-- **Single Game (`Win Go`)** with custom card image (`assets/wingo-card.jpg`) and 4 continuous timer modes inside (`30sec`, `1Min`, `3Min`, `5Min`).
-- **Continuous Auto-Draw (`server/engine.js` & local fallback):** Balls never stop dropping; betting locks at `5s` left with a giant countdown overlay, result is generated randomly & committed privately (`SHA-256`) at `3s` left, and revealed/settled atomically at `0s`.
-- **No Admin Panel in Player App:** Kept separate for later. Env-gated foundation routes live inside `server/index.js` (`/api/admin/*`, disabled unless `ADMIN_API_KEY` is configured).
+- **Win Go (`server/engine.js`):** 4 continuous timer modes (`30sec`, `1Min`, `3Min`, `5Min`). Betting locks at `5s` left, hidden random draw (`crypto.randomInt`) is SHA-256 committed at `3s` left, revealed & settled atomically at `0s`.
+- **Aviator (`server/aviator-engine.js`):** Shared continuous `waiting (5s) -> flying -> crashed (2.6s)` loop (`crypto.randomBytes`, `P(m)=0.97/m`), live multiplayer bet feed, server-authoritative manual & auto cash-out (`/api/aviator/stream`, `/state`, `/bet`, `/cancel`, `/cashout`).
+- **Offline Preview Sync:** When `API_BASE` is empty (`''`), both Win Go and Aviator use deterministic UTC clock-sync so preview devices still show the same demo round — **not** secret/unpredictable. For real secret RNG across all phones, deploy `/server` and set `API_BASE`.
+- **No Admin Panel in Player App:** Env-gated foundation routes live inside `server/index.js` (`/api/admin/*`, disabled unless `ADMIN_API_KEY` is configured).
 
 ## Connect Neon PostgreSQL + Render (Recommended Backend)
 1. **Create Database on [Neon](https://neon.tech):**
@@ -18,10 +19,10 @@ Focused, single-game **Win Go** mobile web app (`30sec`, `1Min`, `3Min`, `5Min`)
    - Click **New → Blueprint** (or **Web Service**) and connect this GitHub repo (`shouryerepos/tirangaplay`).
    - Root Directory: `server` · Build: `npm install` · Start: `npm start` · Health Check: `/api/health`.
    - Set env var **`DATABASE_URL`** to your Neon connection string and **`CORS_ORIGIN`** to `https://shouryerepos.github.io`.
-   - On first boot, `server/index.js` automatically runs `server/schema.sql` and seeds 500 historical rounds per mode.
+   - On first boot, `server/index.js` automatically runs `server/schema.sql` and seeds Win Go (500 rounds/mode) + Aviator (54 rounds).
 3. **Link Frontend to Render:**
    - Open `js/config.js`, set `API_BASE` to your Render HTTPS URL (no trailing slash), and push to `main`.
-   - The top-right pill switches automatically from **`DEMO`** → **`LIVE`** and streams real-time ticks/reveals over SSE (`/api/wingo/stream`).
+   - Top-right pill switches automatically from **`DEMO`** → **`LIVE`**, streaming both `/api/wingo/stream` and `/api/aviator/stream`!
 
 ## Local Development & Tests
 ```bash

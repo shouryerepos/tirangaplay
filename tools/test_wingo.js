@@ -148,5 +148,29 @@ const CFG = sandbox.TP_CONFIG;
   assert.strictEqual(TP.API.getNotifications().length, 3);
   assert.strictEqual(TP.API.getCoupons().length, 4);
 
-  console.log('FRONTEND WINGO + ACTIVITY + AVIATOR + ACCOUNT TESTS PASSED!');
+  // Verify two separate devices (fresh VM context) see the EXACT same Win Go & Aviator fallback state at same UTC timestamp
+  const second = {
+    window: {},
+    localStorage: { _m: {}, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); }, removeItem(k) { delete this._m[k]; } },
+    crypto: { getRandomValues: (arr) => crypto.randomFillSync(arr) },
+    console, Math, Date, Set, Object, Array, Number, String, JSON, Error, Boolean, Uint32Array,
+    setInterval: () => 1, clearInterval: () => {}, setTimeout: () => 1,
+    document: { querySelectorAll: () => [] },
+    requestAnimationFrame: () => 1, cancelAnimationFrame: () => {}
+  };
+  second.window = second;
+  vm.createContext(second);
+  for (const f of ['config.js', 'rng.js', 'api.js', 'aviator-ui.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), second, { filename: f });
+  }
+  const h2 = await second.TP.API.getHistory(30, 1, 10);
+  assert.strictEqual(h.items[0].period, h2.items[0].period);
+  assert.strictEqual(h.items[0].number, h2.items[0].number);
+
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'aviator-ui.js'), 'utf8'), sandbox, { filename: 'aviator-ui.js' });
+  const avM1 = sandbox.TP.AviatorUI.getLatestMult();
+  const avM2 = second.TP.AviatorUI.getLatestMult();
+  assert.strictEqual(avM1, avM2, `Aviator latest mult mismatch: ${avM1} vs ${avM2}`);
+
+  console.log('FRONTEND WINGO + ACTIVITY + AVIATOR + ACCOUNT + CROSS-DEVICE SYNC TESTS PASSED!');
 })().catch((e) => { console.error(e); process.exit(1); });

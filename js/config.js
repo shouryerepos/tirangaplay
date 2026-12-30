@@ -1,9 +1,10 @@
 /* =====================================================================
-   Tiranga Play · Win Go — Runtime Configuration
-   Leave API_BASE empty ('') to run in Continuous Wall-Clock Demo Mode.
-   Once you deploy /server to Render + Neon PostgreSQL, paste your Render
-   HTTPS URL below (no trailing slash), e.g.:
-     API_BASE: 'https://tiranga-wingo-api.onrender.com'
+   Tiranga Play (Win Go + Aviator) — Runtime Configuration
+   Leave API_BASE empty ('') to run in UTC Clock-Synced Demo Mode.
+   For REAL secret server-side results shared across every mobile device,
+   deploy /server to Render + Neon PostgreSQL and paste your Render HTTPS
+   URL below (no trailing slash), e.g.:
+     API_BASE: 'https://tiranga-play-api.onrender.com'
    ===================================================================== */
 window.TP_CONFIG = {
   API_BASE: '',
