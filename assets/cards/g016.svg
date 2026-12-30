@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 430" width="300" height="430">
+  
+  <defs>
+    <linearGradient id="bg16" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(104 0.5 0.5)">
+      <stop offset="0%" stop-color="#3c155e"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <radialGradient id="gl16" cx="77%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#ff77c8" stop-opacity="0.52"/>
+      <stop offset="55%" stop-color="#8b5cf6" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#060d24" stop-opacity="0.5"/>
+    </radialGradient>
+    <linearGradient id="gold16" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4b8"/>
+      <stop offset="50%" stop-color="#ffc247"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="430" fill="url(#bg16)"/>
+  <rect width="300" height="430" fill="url(#gl16)"/>
+  <rect x="0" y="0" width="300" height="430" fill="#060d24" opacity="0.22"/>
+  <circle cx="150" cy="185" r="45" fill="none" stroke="#ff77c8" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="69" fill="none" stroke="#ff77c8" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="93" fill="none" stroke="#ff77c8" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="117" fill="none" stroke="#ff77c8" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="141" fill="none" stroke="#ff77c8" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="165" fill="none" stroke="#ff77c8" stroke-opacity="0.09" stroke-width="1.5"/>
+  <circle cx="53" cy="312" r="1.5" fill="#ffffff" opacity="0.25"/><circle cx="124" cy="55" r="2.4" fill="#ffffff" opacity="0.39"/><circle cx="195" cy="98" r="3.3" fill="#ffffff" opacity="0.53"/><circle cx="266" cy="141" r="1.5" fill="#ffffff" opacity="0.67"/><circle cx="67" cy="184" r="2.4" fill="#ffffff" opacity="0.25"/><circle cx="138" cy="227" r="3.3" fill="#ffffff" opacity="0.39"/><circle cx="209" cy="270" r="1.5" fill="#ffffff" opacity="0.53"/><circle cx="280" cy="313" r="2.4" fill="#ffffff" opacity="0.67"/><circle cx="81" cy="56" r="3.3" fill="#ffffff" opacity="0.25"/><circle cx="152" cy="99" r="1.5" fill="#ffffff" opacity="0.39"/>
+
+  <g><rect x="78" y="128" width="44" height="44" rx="10" fill="#12b76a" stroke="#a6ffd0" stroke-width="2"/><polygon points="100,138 105,150 100,162 95,150" fill="#ffc247"/><rect x="130" y="128" width="44" height="44" rx="10" fill="#1b2a5e" stroke="#4a7dff" stroke-width="2"/><rect x="182" y="128" width="44" height="44" rx="10" fill="#12b76a" stroke="#a6ffd0" stroke-width="2"/><polygon points="204,138 209,150 204,162 199,150" fill="#ffc247"/><rect x="78" y="180" width="44" height="44" rx="10" fill="#1b2a5e" stroke="#4a7dff" stroke-width="2"/><rect x="130" y="180" width="44" height="44" rx="10" fill="#f04438" stroke="#fff" stroke-width="2"/><circle cx="152" cy="204" r="12" fill="#0b1533"/><rect x="182" y="180" width="44" height="44" rx="10" fill="#1b2a5e" stroke="#4a7dff" stroke-width="2"/><rect x="78" y="232" width="44" height="44" rx="10" fill="#12b76a" stroke="#a6ffd0" stroke-width="2"/><polygon points="100,242 105,254 100,266 95,254" fill="#ffc247"/><rect x="130" y="232" width="44" height="44" rx="10" fill="#1b2a5e" stroke="#4a7dff" stroke-width="2"/><rect x="182" y="232" width="44" height="44" rx="10" fill="#12b76a" stroke="#a6ffd0" stroke-width="2"/><polygon points="204,242 209,254 204,266 199,254" fill="#ffc247"/></g>
+</svg>

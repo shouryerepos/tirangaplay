@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 430" width="300" height="430">
+  
+  <defs>
+    <linearGradient id="bg44" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(196 0.5 0.5)">
+      <stop offset="0%" stop-color="#4d173c"/>
+      <stop offset="100%" stop-color="#d946ef"/>
+    </linearGradient>
+    <radialGradient id="gl44" cx="58%" cy="34%" r="65%">
+      <stop offset="0%" stop-color="#ffc247" stop-opacity="0.52"/>
+      <stop offset="55%" stop-color="#d946ef" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#060d24" stop-opacity="0.5"/>
+    </radialGradient>
+    <linearGradient id="gold44" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4b8"/>
+      <stop offset="50%" stop-color="#ffc247"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="430" fill="url(#bg44)"/>
+  <rect width="300" height="430" fill="url(#gl44)"/>
+  <rect x="0" y="0" width="300" height="430" fill="#060d24" opacity="0.22"/>
+  <circle cx="150" cy="185" r="45" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="69" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="93" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="117" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="141" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="165" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/>
+  <circle cx="187" cy="148" r="1.5" fill="#ffffff" opacity="0.25"/><circle cx="258" cy="191" r="2.4" fill="#ffffff" opacity="0.39"/><circle cx="59" cy="234" r="3.3" fill="#ffffff" opacity="0.53"/><circle cx="130" cy="277" r="1.5" fill="#ffffff" opacity="0.67"/><circle cx="201" cy="20" r="2.4" fill="#ffffff" opacity="0.25"/><circle cx="272" cy="63" r="3.3" fill="#ffffff" opacity="0.39"/><circle cx="73" cy="106" r="1.5" fill="#ffffff" opacity="0.53"/><circle cx="144" cy="149" r="2.4" fill="#ffffff" opacity="0.67"/><circle cx="215" cy="192" r="3.3" fill="#ffffff" opacity="0.25"/><circle cx="16" cy="235" r="1.5" fill="#ffffff" opacity="0.39"/>
+
+  <g>
+        <g transform="translate(126,202) rotate(-14)"><rect x="-42" y="-62" width="84" height="124" rx="12" fill="#f5f7ff" stroke="url(#gold44)" stroke-width="4"/><text x="0" y="14" text-anchor="middle" fill="#f04438" font-family="Inter,sans-serif" font-size="44" font-weight="900">K</text></g>
+        <g transform="translate(172,192) rotate(12)"><rect x="-42" y="-62" width="84" height="124" rx="12" fill="#ffffff" stroke="url(#gold44)" stroke-width="4"/><text x="0" y="16" text-anchor="middle" fill="#16224f" font-family="Inter,sans-serif" font-size="46" font-weight="900">♥</text></g></g>
+</svg>

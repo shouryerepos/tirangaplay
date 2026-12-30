@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 430" width="300" height="430">
+  
+  <defs>
+    <linearGradient id="bg28" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(92 0.5 0.5)">
+      <stop offset="0%" stop-color="#0d4f43"/>
+      <stop offset="100%" stop-color="#12b76a"/>
+    </linearGradient>
+    <radialGradient id="gl28" cx="61%" cy="26%" r="65%">
+      <stop offset="0%" stop-color="#ffc247" stop-opacity="0.52"/>
+      <stop offset="55%" stop-color="#12b76a" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#060d24" stop-opacity="0.5"/>
+    </radialGradient>
+    <linearGradient id="gold28" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4b8"/>
+      <stop offset="50%" stop-color="#ffc247"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="430" fill="url(#bg28)"/>
+  <rect width="300" height="430" fill="url(#gl28)"/>
+  <rect x="0" y="0" width="300" height="430" fill="#060d24" opacity="0.22"/>
+  <circle cx="150" cy="185" r="45" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="69" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="93" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="117" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="141" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/><circle cx="150" cy="185" r="165" fill="none" stroke="#ffc247" stroke-opacity="0.09" stroke-width="1.5"/>
+  <circle cx="149" cy="156" r="1.5" fill="#ffffff" opacity="0.25"/><circle cx="220" cy="199" r="2.4" fill="#ffffff" opacity="0.39"/><circle cx="21" cy="242" r="3.3" fill="#ffffff" opacity="0.53"/><circle cx="92" cy="285" r="1.5" fill="#ffffff" opacity="0.67"/><circle cx="163" cy="28" r="2.4" fill="#ffffff" opacity="0.25"/><circle cx="234" cy="71" r="3.3" fill="#ffffff" opacity="0.39"/><circle cx="35" cy="114" r="1.5" fill="#ffffff" opacity="0.53"/><circle cx="106" cy="157" r="2.4" fill="#ffffff" opacity="0.67"/><circle cx="177" cy="200" r="3.3" fill="#ffffff" opacity="0.25"/><circle cx="248" cy="243" r="1.5" fill="#ffffff" opacity="0.39"/>
+
+  <g><circle cx="150" cy="196" r="70" fill="#ffffff" stroke="#0b1533" stroke-width="5"/><polygon points="150,152 186,178 172,220 128,220 114,178" fill="#0b1533"/></g>
+</svg>
