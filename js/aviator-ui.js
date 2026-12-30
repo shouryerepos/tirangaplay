@@ -476,7 +476,7 @@ TP.AviatorUI = (function () {
 
   // ---------- Unified Bet / Cancel / Cashout ----------
   async function tryPlaceBet(p, forCurrentRound) {
-    const stake = Math.max(1, Math.min(10000, Math.round(Number(p.stake) * 100) / 100));
+    const stake = Math.max(1, Math.min(100000, Math.round(Number(p.stake) * 100) / 100));
     p.stake = stake;
 
     if (TP.API.isLive) {
@@ -945,7 +945,7 @@ TP.AviatorUI = (function () {
           <div class="av-amt-box">
             <div class="av-stepper">
               <button type="button" class="av-step-btn" data-step="-1" aria-label="Decrease stake">−</button>
-              <input type="number" class="av-amt-inp" value="${p.stake.toFixed(2)}" min="1" max="10000" step="1" inputmode="decimal" aria-label="Stake amount">
+              <input type="number" class="av-amt-inp" value="${p.stake.toFixed(2)}" min="1" max="100000" step="1" inputmode="decimal" aria-label="Stake amount">
               <button type="button" class="av-step-btn" data-step="1" aria-label="Increase stake">+</button>
             </div>
             <div class="av-chips">
@@ -1092,7 +1092,7 @@ TP.AviatorUI = (function () {
       }));
       card.querySelectorAll('[data-step]').forEach((btn) => btn.addEventListener('click', () => {
         const delta = Number(btn.dataset.step) * (p.stake >= 100 ? 10 : 5);
-        p.stake = Math.max(1, Math.min(10000, p.stake + delta));
+        p.stake = Math.max(1, Math.min(100000, p.stake + delta));
         TP.Sound.tap();
         refreshPanelUI(p);
       }));
@@ -1103,7 +1103,7 @@ TP.AviatorUI = (function () {
       }));
       card.querySelector('.av-amt-inp').addEventListener('input', (e) => {
         const v = Number(e.target.value);
-        if (Number.isFinite(v) && v >= 1) p.stake = Math.min(10000, v);
+        if (Number.isFinite(v) && v >= 1) p.stake = Math.min(100000, v);
         if (p.state === 'idle') {
           const sp = card.querySelector('.av-act-btn span');
           if (sp) sp.textContent = `${p.stake.toFixed(2)} INR`;

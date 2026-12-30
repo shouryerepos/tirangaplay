@@ -336,7 +336,7 @@ function createAviatorScheduler(pool, { onState, onCrash, onBets }) {
   async function placeBet({ user, panel, stake, autoCashAt, targetRoundId }) {
     const p = Number(panel) === 2 ? 2 : 1;
     const s = round2(stake);
-    if (!Number.isFinite(s) || s < 1 || s > 10000) throw new Error('Bet must be ₹1 – ₹10,000.');
+    if (!Number.isFinite(s) || s < 1 || s > 100000) throw new Error('Bet must be ₹1 – ₹1,00,000.');
     const autoVal = autoCashAt !== undefined && autoCashAt !== null && Number(autoCashAt) >= 1.10
       ? Math.min(MAX_MULT, round2(autoCashAt))
       : null;

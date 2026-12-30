@@ -25,5 +25,5 @@ window.TP_CONFIG = {
     size: 2
   },
   MIN_BET: 1,
-  MAX_BET: 10000
+  MAX_BET: 100000
 };

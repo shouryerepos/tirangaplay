@@ -1187,7 +1187,7 @@ TP.API = (function () {
   function createAviatorBet({ roundId, stake, panel }) {
     ensureAviator();
     const s = Math.round(Number(stake) * 100) / 100;
-    if (!Number.isFinite(s) || s < 1 || s > 10000) return { ok: false, msg: 'Bet must be ₹1 – ₹10,000.' };
+    if (!Number.isFinite(s) || s < 1 || s > TP_CONFIG.MAX_BET) return { ok: false, msg: `Bet must be ₹1 – ₹${TP_CONFIG.MAX_BET.toLocaleString('en-IN')}.` };
     if (local.user.balance < s) return { ok: false, msg: 'Insufficient virtual balance.' };
     local.user.balance = Math.round((local.user.balance - s) * 100) / 100;
     const bet = {

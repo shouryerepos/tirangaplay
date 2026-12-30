@@ -376,7 +376,7 @@ app.post('/api/wingo/bet', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Invalid stake formula.' });
   }
   const stake = Math.round(unit * qty * mult * 100) / 100;
-  if (stake < 1 || stake > 10000) return res.status(400).json({ error: 'Bet must be between ₹1 and ₹10,000.' });
+  if (stake < 1 || stake > 100000) return res.status(400).json({ error: 'Bet must be between ₹1 and ₹1,00,000.' });
 
   const nowSec = Math.floor(Date.now() / 1000);
   const slotIndex = Math.floor(nowSec / mode);

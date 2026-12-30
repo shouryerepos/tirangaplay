@@ -163,7 +163,7 @@ TP.WinGoUI = (function () {
         <div class="ledger-row"><span><strong class="text-violet">Violet</strong> (0, 5)</span><strong class="text-gold">4.5×</strong></div>
         <div class="ledger-row"><span><strong>Big</strong> (5–9) / <strong>Small</strong> (0–4)</span><strong class="text-gold">2×</strong></div>
         <div class="ledger-row"><span><strong>Exact Number</strong> (0–9)</span><strong class="text-gold">9×</strong></div>
-        <p class="text-xs text-muted mt-2">Virtual demo coins only — non-redeemable, no real money involved. Minimum ₹1, maximum ₹10,000 per entry.</p>
+        <p class="text-xs text-muted mt-2">Virtual demo coins only — non-redeemable, no real money involved. Minimum ₹1, maximum ₹1,00,000 per entry.</p>
       `
     });
   }
