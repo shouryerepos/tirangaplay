@@ -318,8 +318,8 @@ TP.App = (function () {
     const pk = TP_CONFIG.CLERK_PUBLISHABLE_KEY.trim();
     const domain = getClerkDomain();
     const sources = [
-      domain ? `https://${domain}/npm/@clerk/clerk-js@5/dist/clerk.browser.js` : '',
-      'https://cdn.jsdelivr.net/npm/@clerk/clerk-js@5/dist/clerk.browser.js'
+      'https://cdn.jsdelivr.net/npm/@clerk/clerk-js@5/dist/clerk.browser.js',
+      domain ? `https://${domain}/npm/@clerk/clerk-js@5.128.3/dist/clerk.browser.js` : ''
     ].filter(Boolean);
 
     clerkReadyPromise = new Promise((resolve) => {
@@ -554,31 +554,57 @@ TP.App = (function () {
     const rgInvEl = root.querySelector('#rgInvite');
     if (rgInvEl && pendingRef && !rgInvEl.value) rgInvEl.value = pendingRef;
 
+    const makeUsername = (email) => {
+      const base = String(email || 'player').split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'player';
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      return `${base}${rand}`;
+    };
+
+    const otpInputWrap = root.querySelector('#rgOtp').closest('.auth-input-wrap');
+    const otpStatus = document.createElement('div');
+    otpStatus.id = 'rgOtpStatus';
+    otpStatus.style.cssText = 'font-size:11.5px;margin:4px 2px 8px;min-height:16px;color:#a9b3c1;';
+    otpInputWrap.insertAdjacentElement('afterend', otpStatus);
+    const setOtpMsg = (msg, kind) => {
+      otpStatus.textContent = msg || '';
+      otpStatus.style.color = kind === 'err' ? '#ff9b93' : kind === 'ok' ? '#7ee2a8' : '#a9b3c1';
+    };
+
     const sendBtn = root.querySelector('#rgSendBtn');
     sendBtn.addEventListener('click', async () => {
       const email = (root.querySelector('#rgEmail').value || '').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setOtpMsg('Enter a valid email address first.', 'err');
         TP.UI.showToast('Enter a valid email first.', 'error');
         return;
       }
       sendBtn.disabled = true;
+      setOtpMsg('Sending 6-digit OTP to your email…');
       try {
         if (hasClerk()) {
           const clerk = await loadClerk();
           if (!clerk || !clerk.client) {
             throw new Error('Could not load Clerk OTP service. Please check your connection.');
           }
-          const password = root.querySelector('#rgPass').value || undefined;
-          const su = await clerk.client.signUp.create({ emailAddress: email, ...(password ? { password } : {}) });
+          const password = root.querySelector('#rgPass').value || '';
+          const username = makeUsername(email);
+          const payload = { emailAddress: email, username };
+          if (password.length >= 8) payload.password = password;
+          const su = await clerk.client.signUp.create(payload);
           await su.prepareEmailAddressVerification({ strategy: 'email_code' });
           clerkSignUpAttempt = su;
+          clerkSignUpAttempt._tpUsername = username;
         }
         otpSent = true;
         startResendCountdown(sendBtn, 60);
-        TP.UI.showToast(hasClerk() ? `OTP sent to ${email}` : 'Demo OTP ready: enter 123456', 'info');
+        const msg = hasClerk() ? `OTP sent to ${email}. Check Inbox & Spam.` : 'Demo OTP ready: enter 123456';
+        setOtpMsg(msg, 'ok');
+        TP.UI.showToast(msg, 'info');
       } catch (err) {
         sendBtn.disabled = false;
-        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Could not send OTP.', 'error');
+        const msg = (err.errors && err.errors[0] && (err.errors[0].longMessage || err.errors[0].message)) || err.message || 'Could not send OTP.';
+        setOtpMsg(msg, 'err');
+        TP.UI.showToast(msg, 'error');
       }
     });
 
@@ -594,7 +620,8 @@ TP.App = (function () {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.showToast('Please enter a valid email.', 'error');
       if (!otpSent && hasClerk()) return TP.UI.showToast('Tap Send to receive your email OTP first.', 'error');
       if (code.length !== 6) return TP.UI.showToast('Enter the 6-digit verification code.', 'error');
-      if (pass.length < 6) return TP.UI.showToast('Password must be at least 6 characters.', 'error');
+      if (hasClerk() && pass.length < 8) return TP.UI.showToast('Password must be at least 8 characters.', 'error');
+      if (!hasClerk() && pass.length < 6) return TP.UI.showToast('Password must be at least 6 characters.', 'error');
       if (pass !== conf) return TP.UI.showToast('Passwords do not match.', 'error');
       if (!agreed) return TP.UI.showToast('Please accept the Privacy Agreement.', 'error');
 
@@ -604,8 +631,20 @@ TP.App = (function () {
         let clerkJwt = null;
         if (hasClerk()) {
           if (!clerkSignUpAttempt) throw new Error('Tap Send to get your email verification OTP first.');
-          const res = await clerkSignUpAttempt.attemptEmailAddressVerification({ code });
-          if (res.status !== 'complete') throw new Error('Email verification incomplete.');
+          const username = clerkSignUpAttempt._tpUsername || makeUsername(email);
+          let res = await clerkSignUpAttempt.attemptEmailAddressVerification({ code });
+          if (res.status === 'missing_requirements') {
+            const patch = {};
+            if (Array.isArray(res.missingFields) && res.missingFields.includes('password')) patch.password = pass;
+            if (Array.isArray(res.missingFields) && res.missingFields.includes('username')) patch.username = username;
+            if (Object.keys(patch).length) {
+              res = await clerkSignUpAttempt.update(patch);
+            }
+          }
+          if (res.status !== 'complete') {
+            const missing = Array.isArray(res.missingFields) && res.missingFields.length ? ` (Missing: ${res.missingFields.join(', ')})` : '';
+            throw new Error(`Email verification incomplete${missing}.`);
+          }
           const clerk = await loadClerk();
           await clerk.setActive({ session: res.createdSessionId });
           clerkJwt = await clerk.session.getToken();
@@ -619,7 +658,9 @@ TP.App = (function () {
         TP.UI.showToast('Account created! Welcome to TirangaPlay.', 'success');
         go('home');
       } catch (err) {
-        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Registration failed.', 'error');
+        const msg = (err.errors && err.errors[0] && (err.errors[0].longMessage || err.errors[0].message)) || err.message || 'Registration failed.';
+        setOtpMsg(msg, 'err');
+        TP.UI.showToast(msg, 'error');
       } finally {
         btn.disabled = false;
       }
