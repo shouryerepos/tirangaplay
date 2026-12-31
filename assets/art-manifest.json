@@ -1,0 +1,246 @@
+{
+  "version": 1,
+  "total": 30,
+  "games": {
+    "aviator": {
+      "slug": "aviator",
+      "name": "Aviator",
+      "family": "crash",
+      "accent": "#ff8a1f",
+      "path": "assets/aviator-art.jpg",
+      "kind": "raster"
+    },
+    "luckyjet": {
+      "slug": "luckyjet",
+      "name": "Lucky Jet",
+      "family": "crash",
+      "accent": "#ff8a1f",
+      "path": "assets/luckyjet-art.jpg",
+      "kind": "raster"
+    },
+    "jetx": {
+      "slug": "jetx",
+      "name": "JetX",
+      "family": "crash",
+      "accent": "#ff8a1f",
+      "path": "assets/slots/jetx.svg",
+      "kind": "slot-svg"
+    },
+    "spacexy": {
+      "slug": "spacexy",
+      "name": "Space XY",
+      "family": "crash",
+      "accent": "#ff8a1f",
+      "path": "assets/slots/spacexy.svg",
+      "kind": "slot-svg"
+    },
+    "jetrush": {
+      "slug": "jetrush",
+      "name": "Jet Rush",
+      "family": "crash",
+      "accent": "#ff8a1f",
+      "path": "assets/slots/jetrush.svg",
+      "kind": "slot-svg"
+    },
+    "balloonburst": {
+      "slug": "balloonburst",
+      "name": "Balloon Burst",
+      "family": "crash",
+      "accent": "#ff8a1f",
+      "path": "assets/slots/balloonburst.svg",
+      "kind": "slot-svg"
+    },
+    "rocketx": {
+      "slug": "rocketx",
+      "name": "Rocket X",
+      "family": "crash",
+      "accent": "#ff8a1f",
+      "path": "assets/slots/rocketx.svg",
+      "kind": "slot-svg"
+    },
+    "mines": {
+      "slug": "mines",
+      "name": "Mines",
+      "family": "mines",
+      "accent": "#8b5cf6",
+      "path": "assets/mines-art.jpg",
+      "kind": "raster"
+    },
+    "minespro": {
+      "slug": "minespro",
+      "name": "Mines Pro",
+      "family": "mines",
+      "accent": "#8b5cf6",
+      "path": "assets/slots/minespro.svg",
+      "kind": "slot-svg"
+    },
+    "turbomines": {
+      "slug": "turbomines",
+      "name": "Turbo Mines",
+      "family": "mines",
+      "accent": "#8b5cf6",
+      "path": "assets/slots/turbomines.svg",
+      "kind": "slot-svg"
+    },
+    "diamondrush": {
+      "slug": "diamondrush",
+      "name": "Diamond Rush",
+      "family": "mines",
+      "accent": "#8b5cf6",
+      "path": "assets/slots/diamondrush.svg",
+      "kind": "slot-svg"
+    },
+    "bombsquad": {
+      "slug": "bombsquad",
+      "name": "Bomb Squad",
+      "family": "mines",
+      "accent": "#8b5cf6",
+      "path": "assets/slots/bombsquad.svg",
+      "kind": "slot-svg"
+    },
+    "treasuretiles": {
+      "slug": "treasuretiles",
+      "name": "Treasure Tiles",
+      "family": "mines",
+      "accent": "#8b5cf6",
+      "path": "assets/slots/treasuretiles.svg",
+      "kind": "slot-svg"
+    },
+    "tower": {
+      "slug": "tower",
+      "name": "Tower",
+      "family": "ladder",
+      "accent": "#12b76a",
+      "path": "assets/slots/tower.svg",
+      "kind": "slot-svg"
+    },
+    "chickenroad": {
+      "slug": "chickenroad",
+      "name": "Chicken Road",
+      "family": "ladder",
+      "accent": "#12b76a",
+      "path": "assets/slots/chickenroad.svg",
+      "kind": "slot-svg"
+    },
+    "chickenroad2": {
+      "slug": "chickenroad2",
+      "name": "Chicken Road 2",
+      "family": "ladder",
+      "accent": "#12b76a",
+      "path": "assets/chickenroad2-art.jpg",
+      "kind": "raster"
+    },
+    "ladderclimb": {
+      "slug": "ladderclimb",
+      "name": "Ladder Climb",
+      "family": "ladder",
+      "accent": "#12b76a",
+      "path": "assets/slots/ladderclimb.svg",
+      "kind": "slot-svg"
+    },
+    "cliffjump": {
+      "slug": "cliffjump",
+      "name": "Cliff Jump",
+      "family": "ladder",
+      "accent": "#12b76a",
+      "path": "assets/slots/cliffjump.svg",
+      "kind": "slot-svg"
+    },
+    "wheel": {
+      "slug": "wheel",
+      "name": "Wheel",
+      "family": "wheel",
+      "accent": "#22d3ee",
+      "path": "assets/slots/wheel.svg",
+      "kind": "slot-svg"
+    },
+    "plinko": {
+      "slug": "plinko",
+      "name": "Plinko",
+      "family": "wheel",
+      "accent": "#22d3ee",
+      "path": "assets/plinko-art.jpg",
+      "kind": "raster"
+    },
+    "dice": {
+      "slug": "dice",
+      "name": "Dice",
+      "family": "wheel",
+      "accent": "#22d3ee",
+      "path": "assets/dice-art.jpg",
+      "kind": "raster"
+    },
+    "limbo": {
+      "slug": "limbo",
+      "name": "Limbo",
+      "family": "wheel",
+      "accent": "#22d3ee",
+      "path": "assets/limbo-art.jpg",
+      "kind": "raster"
+    },
+    "colorgame": {
+      "slug": "colorgame",
+      "name": "Color Game",
+      "family": "wheel",
+      "accent": "#22d3ee",
+      "path": "assets/slots/colorgame.svg",
+      "kind": "slot-svg"
+    },
+    "wingo30": {
+      "slug": "wingo30",
+      "name": "Win Go 30s",
+      "family": "lottery",
+      "accent": "#3d7bff",
+      "path": "assets/wingo-art.jpg",
+      "kind": "raster"
+    },
+    "wingo180": {
+      "slug": "wingo180",
+      "name": "Win Go 3m",
+      "family": "lottery",
+      "accent": "#3d7bff",
+      "path": "assets/wingo-art.jpg",
+      "kind": "raster"
+    },
+    "trxwingo": {
+      "slug": "trxwingo",
+      "name": "TRX Win Go",
+      "family": "lottery",
+      "accent": "#3d7bff",
+      "path": "assets/slots/trxwingo.svg",
+      "kind": "slot-svg"
+    },
+    "k3": {
+      "slug": "k3",
+      "name": "K3",
+      "family": "lottery",
+      "accent": "#3d7bff",
+      "path": "assets/slots/k3.svg",
+      "kind": "slot-svg"
+    },
+    "5d": {
+      "slug": "5d",
+      "name": "5D",
+      "family": "lottery",
+      "accent": "#3d7bff",
+      "path": "assets/slots/5d.svg",
+      "kind": "slot-svg"
+    },
+    "dragontiger": {
+      "slug": "dragontiger",
+      "name": "Dragon Tiger",
+      "family": "table",
+      "accent": "#ffc247",
+      "path": "assets/slots/dragontiger.svg",
+      "kind": "slot-svg"
+    },
+    "andarbahar": {
+      "slug": "andarbahar",
+      "name": "Andar Bahar",
+      "family": "table",
+      "accent": "#ffc247",
+      "path": "assets/slots/andarbahar.svg",
+      "kind": "slot-svg"
+    }
+  }
+}
