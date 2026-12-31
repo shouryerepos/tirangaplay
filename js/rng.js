@@ -395,6 +395,34 @@ TP.Sound = (function () {
         osc.stop(c.currentTime + 0.4);
       } catch { /* */ }
     },
+    gem: (step) => {
+      if (!enabled) return;
+      try {
+        const c = ac();
+        if (!c) return;
+        const base = 587.33 * Math.pow(1.06, Math.min(18, Number(step) || 0));
+        playNote(c, c.destination, base, 0, 0.14, 'triangle', 0.05);
+        playNote(c, c.destination, base * 1.5, 0.035, 0.18, 'sine', 0.035);
+      } catch { /* */ }
+    },
+    boom: () => {
+      if (!enabled) return;
+      try {
+        const c = ac();
+        if (!c) return;
+        playNoiseBurst(c, c.destination, 0, 0.42, 420, 75, 0.085, 0.9);
+        playNote(c, c.destination, 95, 0, 0.34, 'sawtooth', 0.06, 260);
+      } catch { /* */ }
+    },
+    peg: (intensity) => {
+      if (!enabled) return;
+      try {
+        const c = ac();
+        if (!c) return;
+        const f = 760 + (Math.random() * 140) + (Number(intensity) || 0) * 60;
+        playNote(c, c.destination, f, 0, 0.045, 'sine', 0.014);
+      } catch { /* */ }
+    },
     loss: () => { tone(280, 0.14, 'sawtooth', 0.03); setTimeout(() => tone(210, 0.2, 'sawtooth', 0.03), 100); }
   };
 })();

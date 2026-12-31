@@ -661,6 +661,12 @@ TP.API = (function () {
       if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
       if (b.createdAt >= weekStart) weekly += s;
     }
+    for (const b of (local.arcadeBets || [])) {
+      const s = Number(b.stake) || 0;
+      total += s;
+      if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
+      if (b.createdAt >= weekStart) weekly += s;
+    }
     return {
       daily: Math.round(daily * 100) / 100,
       weekly: Math.round(weekly * 100) / 100,
@@ -962,6 +968,12 @@ TP.API = (function () {
         game: `Lucky Jet #${b.roundId}`,
         exp: Math.max(1, Math.round(Number(b.stake) || 0)),
         ts: b.createdAt
+      })),
+      ...(local.arcadeBets || []).map((b) => ({
+        id: b.id,
+        game: b.title || String(b.game || 'Arcade').toUpperCase(),
+        exp: Math.max(1, Math.round(Number(b.stake) || 0)),
+        ts: b.createdAt
       }))
     ].sort((a, b) => b.ts - a.ts).slice(0, 50);
 
@@ -1133,7 +1145,19 @@ TP.API = (function () {
       resultText: b.crashAt ? `Flew @ ${Number(b.crashAt).toFixed(2)}×` : 'In flight',
       ts: b.createdAt
     }));
-    return [...wg, ...av, ...lj].sort((a, b) => b.ts - a.ts).slice(0, 120);
+    const arc = (local.arcadeBets || []).map((b) => ({
+      id: b.id,
+      game: b.game || 'arcade',
+      title: b.title || String(b.game || 'Arcade').toUpperCase(),
+      period: b.period || b.id.slice(-6).toUpperCase(),
+      detail: b.detail || '',
+      stake: Number(b.stake) || 0,
+      payout: Number(b.payout) || 0,
+      status: b.status,
+      resultText: b.resultText || (b.status === 'win' ? 'Win' : b.status === 'loss' ? 'Loss' : 'In progress'),
+      ts: b.createdAt
+    }));
+    return [...wg, ...av, ...lj, ...arc].sort((a, b) => b.ts - a.ts).slice(0, 120);
   }
 
   function calcStats(list) {
@@ -1166,11 +1190,18 @@ TP.API = (function () {
     const wg = calcStats(local.bets || []);
     const av = calcStats(local.aviatorBets || []);
     const lj = calcStats(local.luckyJetBets || []);
+    const arcAll = local.arcadeBets || [];
+    const mn = calcStats(arcAll.filter((b) => b.game === 'mines'));
+    const pk = calcStats(arcAll.filter((b) => b.game === 'plinko'));
+    const lm = calcStats(arcAll.filter((b) => b.game === 'limbo'));
     return {
-      all: calcStats([...(local.bets || []), ...(local.aviatorBets || []), ...(local.luckyJetBets || [])]),
+      all: calcStats([...(local.bets || []), ...(local.aviatorBets || []), ...(local.luckyJetBets || []), ...arcAll]),
       wingo: wg,
       aviator: av,
-      luckyjet: lj
+      luckyjet: lj,
+      mines: mn,
+      plinko: pk,
+      limbo: lm
     };
   }
 
@@ -1456,6 +1487,77 @@ TP.API = (function () {
     return true;
   }
 
+  // ---------- Arcade Games (Mines, Plinko, Limbo) Atomic Persistence ----------
+  function ensureArcade() {
+    if (!Array.isArray(local.arcadeBets)) local.arcadeBets = [];
+  }
+  function getArcadeHistory(game) {
+    ensureArcade();
+    return game ? local.arcadeBets.filter((b) => b.game === game) : local.arcadeBets;
+  }
+  function debitArcadeBet({ game, title, detail, stake }) {
+    ensureArcade();
+    const s = Math.round(Number(stake) * 100) / 100;
+    if (!Number.isFinite(s) || s < TP_CONFIG.MIN_BET || s > TP_CONFIG.MAX_BET) {
+      return { ok: false, msg: `Bet must be ₹${TP_CONFIG.MIN_BET} – ₹${TP_CONFIG.MAX_BET.toLocaleString('en-IN')}.` };
+    }
+    if (local.user.balance < s) return { ok: false, msg: 'Insufficient virtual balance.' };
+    local.user.balance = Math.round((local.user.balance - s) * 100) / 100;
+    const bet = {
+      id: TP.Fmt.uid(String(game || 'arc').slice(0, 2)),
+      game: String(game || 'arcade'),
+      title: String(title || game || 'Arcade'),
+      detail: String(detail || ''),
+      period: `${String(game || 'AR').slice(0, 2).toUpperCase()}${String(Date.now()).slice(-5)}`,
+      stake: s,
+      payout: 0,
+      multiplier: 0,
+      status: 'pending',
+      resultText: 'In progress',
+      createdAt: Date.now()
+    };
+    local.arcadeBets.unshift(bet);
+    if (local.arcadeBets.length > 250) local.arcadeBets.length = 250;
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'bet',
+      label: bet.title,
+      amount: -s,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    if (local.transactions.length > 300) local.transactions.length = 300;
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return { ok: true, bet };
+  }
+  function settleArcadeBet(betId, { payout, multiplier, status, detail, resultText }) {
+    ensureArcade();
+    const b = local.arcadeBets.find((x) => x.id === betId);
+    if (!b || b.status !== 'pending') return false;
+    const pay = Math.round((Number(payout) || 0) * 100) / 100;
+    b.payout = pay;
+    b.multiplier = Number(multiplier) || 0;
+    b.status = status || (pay > 0 ? 'win' : 'loss');
+    if (detail !== undefined) b.detail = String(detail);
+    if (resultText !== undefined) b.resultText = String(resultText);
+    if (pay > 0) {
+      local.user.balance = Math.round((local.user.balance + pay) * 100) / 100;
+      local.transactions.unshift({
+        id: TP.Fmt.uid('tx'),
+        type: 'win',
+        label: `${b.title} (${b.multiplier.toFixed(2)}×)`,
+        amount: pay,
+        balanceAfter: local.user.balance,
+        ts: Date.now()
+      });
+      if (local.transactions.length > 300) local.transactions.length = 300;
+    }
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return true;
+  }
+
   // ---------- Aviator Live Backend Sync (when API_BASE is set) ----------
   function setServerOffset(serverTimeMs) {
     if (Number.isFinite(Number(serverTimeMs))) {
@@ -1624,6 +1726,9 @@ TP.API = (function () {
     createLuckyJetBet,
     refundLuckyJetBet,
     settleLuckyJetBet,
+    getArcadeHistory,
+    debitArcadeBet,
+    settleArcadeBet,
     getAviatorStateRemote,
     getAviatorMyBetsRemote,
     placeAviatorBetRemote,

@@ -194,5 +194,38 @@ const CFG = sandbox.TP_CONFIG;
   const ljM2 = second.TP.LuckyJetUI.getLatestMult();
   assert.strictEqual(ljM1, ljM2, `Lucky Jet latest mult mismatch: ${ljM1} vs ${ljM2}`);
 
-  console.log('FRONTEND WINGO + ACTIVITY + AVIATOR + LUCKY JET + ACCOUNT + EMAIL OTP TESTS PASSED!');
+  // Mines, Plinko & Limbo unit tests + atomic persistence
+  for (const f of ['mines-ui.js', 'plinko-ui.js', 'limbo-ui.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), sandbox, { filename: f });
+  }
+  assert.ok(sandbox.TP.MinesUI.calcMult(3, 1) > 1.05 && sandbox.TP.MinesUI.calcMult(3, 1) < 1.15);
+  assert.ok(sandbox.TP.MinesUI.calcMult(3, 5) > sandbox.TP.MinesUI.calcMult(3, 1));
+  assert.strictEqual(sandbox.TP.PlinkoUI.TABLES[16].high[0], 1000);
+  assert.strictEqual(sandbox.TP.PlinkoUI.TABLES[16].high.length, 17);
+  assert.ok(Math.abs(sandbox.TP.LimboUI.chanceForTarget(2) - 48.5) < 0.01);
+  assert.ok(sandbox.TP.LimboUI.fairRoll() >= 1.00);
+
+  const balBeforeArc = TP.API.getUser().balance;
+  const mnBet = TP.API.debitArcadeBet({ game: 'mines', title: 'Mines (3 Bombs)', detail: '3 mines', stake: 50 });
+  assert.strictEqual(mnBet.ok, true);
+  assert.strictEqual(TP.API.getUser().balance, balBeforeArc - 50);
+  assert.strictEqual(TP.API.settleArcadeBet(mnBet.bet.id, { payout: 110, multiplier: 2.2, status: 'win', resultText: 'Cashed @ 2.20×' }), true);
+  assert.strictEqual(TP.API.getUser().balance, balBeforeArc + 60);
+
+  const pkBet = TP.API.debitArcadeBet({ game: 'plinko', title: 'Plinko (12r)', detail: 'medium', stake: 20 });
+  assert.strictEqual(TP.API.settleArcadeBet(pkBet.bet.id, { payout: 40, multiplier: 2, status: 'win', resultText: 'Landed 2×' }), true);
+
+  const lmBet = TP.API.debitArcadeBet({ game: 'limbo', title: 'Limbo (2.00×)', detail: 'Target 2x', stake: 30 });
+  assert.strictEqual(TP.API.settleArcadeBet(lmBet.bet.id, { payout: 0, multiplier: 1.12, status: 'loss', resultText: 'Rolled 1.12×' }), true);
+
+  assert.strictEqual(TP.API.getArcadeHistory('mines').length, 1);
+  assert.strictEqual(TP.API.getArcadeHistory('plinko').length, 1);
+  assert.strictEqual(TP.API.getArcadeHistory('limbo').length, 1);
+  const arcStats = TP.API.getGameStats();
+  assert.strictEqual(arcStats.mines.totalBets, 1);
+  assert.strictEqual(arcStats.plinko.totalBets, 1);
+  assert.strictEqual(arcStats.limbo.totalBets, 1);
+  assert.strictEqual(TP.API.getUnifiedGameHistory().length, 7);
+
+  console.log('FRONTEND WINGO + ACTIVITY + AVIATOR + LUCKY JET + MINES + PLINKO + LIMBO + ACCOUNT + EMAIL OTP TESTS PASSED!');
 })().catch((e) => { console.error(e); process.exit(1); });

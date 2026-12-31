@@ -711,7 +711,10 @@ TP.App = (function () {
   const HOME_GAMES = [
     { id: 'wingo', title: 'WINGO', badge: 'Lottery', img: 'assets/wingo-art.jpg', alt: 'Win Go', href: '#wingo/30', cat: 'lottery', playing: 948, rtp: '97.52%' },
     { id: 'aviator', title: 'AVIATOR', badge: 'Crash', img: 'assets/aviator-art.jpg', alt: 'Aviator', href: '#aviator', cat: 'crash', playing: 612, rtp: '97.00%' },
-    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Space', img: 'assets/luckyjet-art.jpg', alt: 'Lucky Jet', href: '#luckyjet', cat: 'crash', playing: 489, rtp: '97.00%' }
+    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Space', img: 'assets/luckyjet-art.jpg', alt: 'Lucky Jet', href: '#luckyjet', cat: 'crash', playing: 489, rtp: '97.00%' },
+    { id: 'mines', title: 'MINES', badge: 'Original', img: 'assets/mines-art.jpg', alt: 'Mines', href: '#mines', cat: 'originals', playing: 734, rtp: '97.00%' },
+    { id: 'plinko', title: 'PLINKO', badge: 'Original', img: 'assets/plinko-art.jpg', alt: 'Plinko', href: '#plinko', cat: 'originals', playing: 381, rtp: '99.00%' },
+    { id: 'limbo', title: 'LIMBO', badge: 'Crash', img: 'assets/limbo-art.jpg', alt: 'Limbo', href: '#limbo', cat: 'crash', playing: 294, rtp: '97.00%' }
   ];
   let activeHomeTab = 'popular';
   let homeSkeletonTimer = null;
@@ -730,7 +733,7 @@ TP.App = (function () {
 
   function filteredGames(cat) {
     if (cat === 'popular') return HOME_GAMES;
-    if (cat === 'casino') return HOME_GAMES.filter((g) => g.cat === 'crash');
+    if (cat === 'casino') return HOME_GAMES.filter((g) => g.cat === 'crash' || g.cat === 'originals');
     return HOME_GAMES.filter((g) => g.cat === cat);
   }
 
@@ -739,7 +742,7 @@ TP.App = (function () {
       return `
         <div class="home-empty">
           <strong>Coming soon</strong>
-          <span>More titles are being added here. Play Win Go, Aviator &amp; Lucky Jet now!</span>
+          <span>More titles are being added here. Play Win Go, Aviator, Lucky Jet, Mines, Plinko &amp; Limbo now!</span>
           <button type="button" class="btn btn-primary btn-sm mt-3" id="homeBackPopular">View Popular</button>
         </div>
       `;
@@ -777,7 +780,7 @@ TP.App = (function () {
     if (homeSkeletonTimer) { clearTimeout(homeSkeletonTimer); homeSkeletonTimer = null; }
     host.innerHTML = `
       <section class="sec">
-        <h2><span class="bar"></span>${cat === 'popular' ? 'Popular' : cat === 'casino' ? 'Crash Games' : (cat.charAt(0).toUpperCase() + cat.slice(1))}</h2>
+        <h2><span class="bar"></span>${cat === 'popular' ? 'Popular' : cat === 'casino' ? 'Originals & Crash' : (cat.charAt(0).toUpperCase() + cat.slice(1))}</h2>
       </section>
       <div class="grid">${skeletonCardsHTML()}</div>
     `;
@@ -789,10 +792,11 @@ TP.App = (function () {
         host.innerHTML = [
           homeSectionHTML({ key: 'popular', title: 'Popular', list: HOME_GAMES, jumpTab: '' }),
           homeSectionHTML({ key: 'lottery', title: 'Lottery', list: filteredGames('lottery'), jumpTab: 'lottery' }),
-          homeSectionHTML({ key: 'crash', title: 'Crash Games', list: filteredGames('casino'), jumpTab: 'casino' })
+          homeSectionHTML({ key: 'crash', title: 'Crash Games', list: HOME_GAMES.filter((g) => g.cat === 'crash'), jumpTab: 'casino' }),
+          homeSectionHTML({ key: 'originals', title: 'Originals', list: HOME_GAMES.filter((g) => g.cat === 'originals'), jumpTab: 'casino' })
         ].join('');
       } else {
-        const labels = { lottery: 'Lottery', casino: 'Crash Games', slots: 'Slots' };
+        const labels = { lottery: 'Lottery', casino: 'Originals & Crash', slots: 'Slots' };
         host.innerHTML = homeSectionHTML({
           key: cat,
           title: labels[cat] || 'Popular',
@@ -840,6 +844,9 @@ TP.App = (function () {
         <button type="button" class="sheet-item" data-sgo="wingo/30"><span>Win Go (30s–5m)</span><span class="text-gold">9×</span></button>
         <button type="button" class="sheet-item" data-sgo="aviator"><span>Aviator Crash</span><span class="text-green">97% RTP</span></button>
         <button type="button" class="sheet-item" data-sgo="luckyjet"><span>Lucky Jet Space</span><span style="color:#c084fc">97% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="mines"><span>Mines (5×5)</span><span class="text-gold">97% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="plinko"><span>Plinko Pyramid</span><span class="text-green">99% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="limbo"><span>Limbo Multiplier</span><span style="color:#60a5fa">97% RTP</span></button>
         <button type="button" class="sheet-item" data-sgo="activity"><span>Activity &amp; Rebate</span><span>›</span></button>
         <button type="button" class="sheet-item" data-sgo="account"><span>Account &amp; Wallet</span><span>›</span></button>
       `,
@@ -861,7 +868,7 @@ TP.App = (function () {
       body: [
         ['popular', 'Popular Games', HOME_GAMES.length],
         ['lottery', 'Lottery (Win Go)', filteredGames('lottery').length],
-        ['casino', 'Crash Games (Aviator & Lucky Jet)', filteredGames('casino').length],
+        ['casino', 'Originals & Crash', filteredGames('casino').length],
         ['slots', 'Slots (Coming soon)', 0]
       ].map(([k, lbl, cnt]) => `
         <button type="button" class="sheet-item" data-fcat="${k}"><span>${lbl}</span><span class="badge badge-blue">${cnt}</span></button>
@@ -903,7 +910,7 @@ TP.App = (function () {
           <span class="spk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></span>
           <div class="run">
             <p>TirangaPlay · Demo coins only</p>
-            <p>Win Go · Aviator · Lucky Jet</p>
+            <p>Win Go · Mines · Plinko · Limbo</p>
           </div>
           <button type="button" class="detail" id="homeDetailBtn">Detail</button>
         </div>
@@ -962,6 +969,9 @@ TP.App = (function () {
     if (route.startsWith('wingo')) return 'Win Go — TirangaPlay';
     if (route === 'aviator') return 'Aviator — TirangaPlay';
     if (route === 'luckyjet') return 'Lucky Jet — TirangaPlay';
+    if (route === 'mines') return 'Mines — TirangaPlay';
+    if (route === 'plinko') return 'Plinko — TirangaPlay';
+    if (route === 'limbo') return 'Limbo — TirangaPlay';
     if (route.startsWith('activity')) return 'Activity — TirangaPlay';
     if (route === 'promotion') return 'Promotion — TirangaPlay';
     if (route.startsWith('account')) return 'Account — TirangaPlay';
@@ -981,20 +991,25 @@ TP.App = (function () {
     TP.WinGoUI.unmount();
     if (TP.AviatorUI) TP.AviatorUI.unmount();
     if (TP.LuckyJetUI) TP.LuckyJetUI.unmount();
+    if (TP.MinesUI) TP.MinesUI.unmount();
+    if (TP.PlinkoUI) TP.PlinkoUI.unmount();
+    if (TP.LimboUI) TP.LimboUI.unmount();
 
     nav.hidden = isAuth;
     const isCrashWide = route === 'aviator' || route === 'luckyjet';
+    const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo';
     const isWinGo = route === 'wingo' || route.startsWith('wingo/');
     const shell = document.getElementById('appShell');
     if (shell) {
       shell.classList.toggle('wide-aviator', isCrashWide);
+      shell.classList.toggle('wide-arcade', isArcade);
       shell.classList.toggle('narrow-wingo', isWinGo);
     }
     document.body.classList.toggle('route-auth', isAuth);
     document.body.classList.toggle('route-aviator', isCrashWide);
     document.body.classList.toggle('route-wingo', isWinGo);
 
-    const navKey = isWinGo || isCrashWide
+    const navKey = isWinGo || isCrashWide || isArcade
       ? 'wingo'
       : route.startsWith('activity')
         ? 'activity'
@@ -1025,6 +1040,12 @@ TP.App = (function () {
       TP.AviatorUI.render(outlet);
     } else if (route === 'luckyjet') {
       TP.LuckyJetUI.render(outlet);
+    } else if (route === 'mines') {
+      TP.MinesUI.render(outlet);
+    } else if (route === 'plinko') {
+      TP.PlinkoUI.render(outlet);
+    } else if (route === 'limbo') {
+      TP.LimboUI.render(outlet);
     } else if (route === 'activity' || route.startsWith('activity/')) {
       TP.ActivityUI.render(outlet, route.split('/')[1] || '');
     } else if (route === 'promotion') renderPromotion(outlet);
