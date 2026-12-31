@@ -1096,8 +1096,10 @@ TP.App = (function () {
       TP.LimboUI.render(outlet);
     } else if (route === 'activity' || route.startsWith('activity/')) {
       TP.ActivityUI.render(outlet, route.split('/')[1] || '');
-    } else if (route === 'promotion') renderPromotion(outlet);
-    else if (route === 'account' || route.startsWith('account/')) {
+    } else if (route === 'promotion') {
+      if (TP.PromotionUI) TP.PromotionUI.render(outlet);
+      else renderPromotion(outlet);
+    } else if (route === 'account' || route.startsWith('account/')) {
       TP.AccountUI.render(outlet, route.split('/')[1] || '');
     } else renderHome(outlet);
 
