@@ -722,8 +722,8 @@ TP.App = (function () {
   const HOME_GAMES = [
     { id: 'wingo', title: 'WINGO', badge: 'Lottery', img: 'assets/wingo-art.jpg', alt: 'Win Go', href: '#wingo/30', cat: 'lottery', playing: seededPlayingCount('wingo'), rtp: '97.52%' },
     { id: 'aviator', title: 'AVIATOR', badge: 'Crash', img: 'assets/aviator-art.jpg', alt: 'Aviator', href: '#aviator', cat: 'crash', playing: seededPlayingCount('aviator'), rtp: '96.85%' },
-    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Crash', img: 'assets/luckyjet-art.jpg', alt: 'Lucky Jet', href: '#luckyjet', cat: 'crash', playing: seededPlayingCount('luckyjet'), rtp: '97.00%' },
-    { id: 'mines', title: 'MINES', badge: 'Original', img: 'assets/mines-art.jpg', alt: 'Mines', href: '#mines', cat: 'originals', playing: seededPlayingCount('mines'), rtp: '96.28%' },
+    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Crash', img: 'assets/luckyjet-art.jpg?v=20261231b', alt: 'Lucky Jet', href: '#luckyjet', cat: 'crash', playing: seededPlayingCount('luckyjet'), rtp: '97.00%' },
+    { id: 'mines', title: 'MINES', badge: 'Original', img: 'assets/mines-art.jpg?v=20261231b', alt: 'Mines', href: '#mines', cat: 'originals', playing: seededPlayingCount('mines'), rtp: '96.28%' },
     { id: 'plinko', title: 'PLINKO', badge: 'Original', img: 'assets/plinko-art.jpg', alt: 'Plinko', href: '#plinko', cat: 'originals', playing: seededPlayingCount('plinko'), rtp: '99.00%' },
     { id: 'limbo', title: 'LIMBO', badge: 'Crash', img: 'assets/limbo-art.jpg', alt: 'Limbo', href: '#limbo', cat: 'crash', playing: seededPlayingCount('limbo'), rtp: '97.33%' }
   ];
