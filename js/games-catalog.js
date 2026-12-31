@@ -1,7 +1,7 @@
 /* =====================================================================
    TirangaPlay — 30-Game Config Catalog (5 Shared Engine Families)
    One engine per family; every game is config + real playable twist.
-   Strictly virtual, non-redeemable demo coins · Fair crypto-RNG only.
+   Real money gaming · 18+ only · Fair crypto-RNG only.
    ===================================================================== */
 window.TP = window.TP || {};
 

@@ -3,7 +3,7 @@
    Matches attached mobile screenshots: red/green split zone, floating
    tooltip, hex roll badge, synced Multiplier / Over-Under / Win Chance
    (97% RTP fair Web Crypto RNG), 1/2 x2 MAX, Manual / Auto / Strategy.
-   Strictly virtual, non-redeemable demo coins only.
+   Real money gaming · 18+ only.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -263,7 +263,7 @@ TP.DiceUI = (function () {
     root.querySelector('#dcRulesBtn').addEventListener('click', () => {
       TP.UI.openSheet({
         title: 'Dice — Rules',
-        body: '<p class="text-sm" style="color:#cbd5e1;line-height:1.55">Slide the target between <strong>2</strong> and <strong>98</strong>, choose <strong>Over</strong> or <strong>Under</strong>, and roll a fair Web Crypto number from <strong>1 to 100</strong>. Payout scales inversely with win chance at <strong>97% RTP</strong>. Virtual demo coins only.</p>'
+        body: '<p class="text-sm" style="color:#cbd5e1;line-height:1.55">Slide the target between <strong>2</strong> and <strong>98</strong>, choose <strong>Over</strong> or <strong>Under</strong>, and roll a fair Web Crypto number from <strong>1 to 100</strong>. Payout scales inversely with win chance at <strong>97% RTP</strong>. Real money gaming · 18+ only.</p>'
       });
     });
 

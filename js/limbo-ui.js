@@ -1,7 +1,7 @@
 /* =====================================================================
    TirangaPlay · Limbo — Instant Multiplier Rocket Game
    Fair 97% RTP curve: winChance = 97 / target, roll = floor((0.97 / u) * 100) / 100.
-   TirangaPlay dark-navy UI · Virtual demo coins only.
+   TirangaPlay dark-navy UI · 18+ only.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -246,7 +246,7 @@ TP.LimboUI = (function () {
                 <button type="button" class="arc-cta-sec ${autoOn ? 'active' : ''}" id="lmAutoBtn">${autoOn ? 'Stop Auto' : 'Auto'}</button>
               </div>
 
-              <div class="arc-note">Virtual demo coins only · Fair 97% RTP instant multiplier</div>
+              <div class="arc-note">Fair 97% RTP instant multiplier</div>
             </div>
           </div>
         </div>

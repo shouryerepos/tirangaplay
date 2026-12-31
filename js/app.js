@@ -146,8 +146,8 @@ TP.UI = (function () {
 
   function balPillHTML(balance, showMode) {
     const syncCls = TP.API.isLive ? 'live' : '';
-    const syncLbl = TP.API.isLive ? 'LIVE' : 'DEMO';
-    return `<button type="button" class="bal-pill" data-go="account" aria-label="Account balance ${TP.Fmt.money(balance)}">${showMode ? `<span class="bal-mode ${syncCls}" title="${TP.API.isLive ? 'Connected to live backend server' : 'Continuous wall-clock demo sync'}">${syncLbl}</span>` : ''}<span class="coin">₹</span><span data-bal>${TP.Fmt.money(balance)}</span></button>`;
+    const syncLbl = TP.API.isLive ? 'LIVE' : '';
+    return `<button type="button" class="bal-pill" data-go="account" aria-label="Account balance ${TP.Fmt.money(balance)}">${showMode && syncLbl ? `<span class="bal-mode ${syncCls}" title="Connected to live backend server">${syncLbl}</span>` : ''}<span class="coin">₹</span><span data-bal>${TP.Fmt.money(balance)}</span></button>`;
   }
 
   function topBar({ title, back, rightBadge }) {
@@ -182,10 +182,10 @@ TP.UI = (function () {
       title: 'Announcements & Sync Info',
       body: `
         <p class="text-sm mb-2">${TP.Fmt.esc(TP.API.getTicker())}</p>
-        <div class="ledger-row"><span>Engine Mode</span><span class="badge ${TP.API.isLive ? 'badge-green' : 'badge-blue'}">${TP.API.isLive ? 'Live Server + DB' : 'Wall-Clock Demo'}</span></div>
+        <div class="ledger-row"><span>Engine Mode</span><span class="badge ${TP.API.isLive ? 'badge-green' : 'badge-blue'}">${TP.API.isLive ? 'Live Server + DB' : 'Wall-Clock Sync'}</span></div>
         <div class="ledger-row"><span>Round Timers</span><strong class="text-gold">30s · 1m · 3m · 5m</strong></div>
         <div class="ledger-row"><span>Draw Commit</span><strong class="text-green">3s before reveal</strong></div>
-        <p class="text-xs text-muted mt-2">Virtual demo coins only — no real-money payments. All server draws use fair HMAC-SHA256 randomness.</p>
+        <p class="text-xs text-muted mt-2">All server draws use fair HMAC-SHA256 randomness.</p>
       `
     });
   }
@@ -194,7 +194,7 @@ TP.UI = (function () {
     if (TP_CONFIG.DEPOSITS_ENABLED === false) {
       openDialog({
         title: 'Deposits Paused',
-        body: '<p class="text-sm text-muted">Deposits and free coin top-ups are currently disabled.</p>',
+        body: '<p class="text-sm text-muted">Deposits are currently disabled.</p>',
         foot: '<button type="button" class="btn btn-primary w-full" id="acClose">OK</button>',
         onMount(d, close) {
           d.querySelector('#acClose').addEventListener('click', close);
@@ -234,12 +234,12 @@ TP.UI = (function () {
 
   function openVaultDialog() {
     openDialog({
-      title: 'Demo Vault Transfer',
+      title: 'Vault Transfer',
       body: `
-        <p class="text-xs text-muted mb-2">Available virtual balance: <strong class="text-gold">${TP.Fmt.money(TP.API.getUser().balance)}</strong></p>
-        <p class="text-xs text-muted mb-2">Moves virtual coins out of play balance into your local log (non-redeemable demo only).</p>
+        <p class="text-xs text-muted mb-2">Available balance: <strong class="text-gold">${TP.Fmt.money(TP.API.getUser().balance)}</strong></p>
+        <p class="text-xs text-muted mb-2">Moves funds out of your play balance into your Vault.</p>
         <div class="field"><label class="field-label" for="dvAmt">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="dvAmt" inputmode="numeric" pattern="[0-9]*" value="100" min="10" autofocus></div></div>
-        <div class="field"><label class="field-label" for="dvLbl">Label</label><div class="input-wrap"><input type="text" id="dvLbl" value="Demo Vault"></div></div>
+        <div class="field"><label class="field-label" for="dvLbl">Label</label><div class="input-wrap"><input type="text" id="dvLbl" value="Vault"></div></div>
       `,
       foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="dvCancel">Cancel</button><button type="button" class="btn btn-orange" style="flex:1.4" id="dvSubmit">Move to Vault</button>`,
       onMount(d, close) {
@@ -249,9 +249,9 @@ TP.UI = (function () {
           btn.disabled = true;
           try {
             const amt = Number(d.querySelector('#dvAmt').value) || 0;
-            const lbl = (d.querySelector('#dvLbl').value || '').trim() || 'Demo Vault';
+            const lbl = (d.querySelector('#dvLbl').value || '').trim() || 'Vault';
             await TP.API.moveDemoVault(amt, lbl);
-            showToast(`Moved ${TP.Fmt.money(amt)} to Demo Vault!`, 'success');
+            showToast(`Moved ${TP.Fmt.money(amt)} to Vault!`, 'success');
             close();
           } catch (err) {
             showToast(err.message || 'Transfer failed.', 'error');
@@ -381,8 +381,8 @@ TP.App = (function () {
 
   function openPrivacyDialog() {
     TP.UI.openDialog({
-      title: 'Privacy Agreement (Demo)',
-      body: `<p class="text-sm text-muted">TirangaPlay runs strictly with virtual, non-redeemable demo coins. Email sign-in, OTP verification, and password reset use Clerk when <code>CLERK_PUBLISHABLE_KEY</code> is configured, with an httpOnly session cookie from <code>tirangaplay-api</code>. No phone numbers or real-money payment details are collected.</p>`
+      title: 'Privacy Agreement',
+      body: `<p class="text-sm text-muted">Email sign-in, OTP verification, and password reset use Clerk when <code>CLERK_PUBLISHABLE_KEY</code> is configured, with an httpOnly session cookie from <code>tirangaplay-api</code>.</p>`
     });
   }
 
@@ -419,10 +419,10 @@ TP.App = (function () {
           <button type="button" class="auth-outline-btn" data-go="register">Don't have an account? <strong>Register</strong></button>
         </form>
 
-        <div class="auth-demo-strip">
+        <div class="auth-info-strip">
           ${hasClerk()
-            ? 'Secured by Clerk Email Auth &amp; OTP reset.<br>Virtual demo coins only — no real money.'
-            : 'Demo mode: use any 6+ char password · Reset OTP <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live Clerk auth.'}
+            ? 'Secured by Clerk Email Auth &amp; OTP reset.'
+            : 'Preview mode: use any 6+ char password · Reset OTP <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live Clerk auth.'}
         </div>
       </div>
     `;
@@ -539,10 +539,10 @@ TP.App = (function () {
           <button type="button" class="auth-outline-btn" data-go="login">I have an account <strong>Log in</strong></button>
         </form>
 
-        <div class="auth-demo-strip">
+        <div class="auth-info-strip">
           ${hasClerk()
-            ? 'Email verification powered by Clerk OTP.<br>Virtual demo coins only — no real money.'
-            : 'Demo mode: tap Send, then enter OTP <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live emails.'}
+            ? 'Email verification powered by Clerk OTP.'
+            : 'Preview mode: tap Send, then enter OTP <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live emails.'}
         </div>
       </div>
     `;
@@ -611,7 +611,7 @@ TP.App = (function () {
         }
         otpSent = true;
         startResendCountdown(sendBtn, 60);
-        const msg = hasClerk() ? `OTP sent to ${email}. Check Inbox & Spam.` : 'Demo OTP ready: enter 123456';
+        const msg = hasClerk() ? `OTP sent to ${email}. Check Inbox & Spam.` : 'Preview OTP ready: enter 123456';
         setOtpMsg(msg, 'ok');
         TP.UI.showToast(msg, 'info');
       } catch (err) {
@@ -663,7 +663,7 @@ TP.App = (function () {
           await clerk.setActive({ session: res.createdSessionId });
           clerkJwt = await clerk.session.getToken();
         } else if (code !== '123456') {
-          throw new Error('Demo OTP code is 123456.');
+          throw new Error('Preview OTP code is 123456.');
         }
         clearAuthTimer();
         await TP.API.registerEmail({ email, inviteCode, clerkJwt });
@@ -725,10 +725,10 @@ TP.App = (function () {
           <button type="button" class="auth-outline-btn" data-go="login">Back to <strong>Log in</strong></button>
         </form>
 
-        <div class="auth-demo-strip">
+        <div class="auth-info-strip">
           ${hasClerk()
-            ? 'Password reset OTP delivered by TirangaPlay via Clerk.<br>Virtual demo coins only — no real money.'
-            : 'Demo mode: tap Send OTP, then enter <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live reset emails.'}
+            ? 'Password reset OTP delivered by TirangaPlay via Clerk.'
+            : 'Preview mode: tap Send OTP, then enter <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live reset emails.'}
         </div>
       </div>
     `;
@@ -772,7 +772,7 @@ TP.App = (function () {
         }
         otpSent = true;
         startResendCountdown(sendBtn, 60);
-        const msg = hasClerk() ? `Reset OTP sent to ${email}. Check Inbox & Spam.` : 'Demo reset OTP ready: 123456';
+        const msg = hasClerk() ? `Reset OTP sent to ${email}. Check Inbox & Spam.` : 'Preview reset OTP ready: 123456';
         setRsMsg(msg, 'ok');
         TP.UI.showToast(msg, 'info');
       } catch (err) {
@@ -823,7 +823,7 @@ TP.App = (function () {
             return;
           }
         } else if (code !== '123456') {
-          throw new Error('Demo reset OTP is 123456.');
+          throw new Error('Preview reset OTP is 123456.');
         }
         clearAuthTimer();
         TP.UI.showToast('Password reset complete! Please log in.', 'success');
@@ -1090,7 +1090,7 @@ TP.App = (function () {
       <div class="screen">
         ${TP.UI.topBar({ title: 'Promotion', back: 'home', rightBadge: true })}
         <div class="card text-center" style="background:linear-gradient(135deg,#2045b5,#6139d8)">
-          <div class="text-xs" style="opacity:0.85">Demo Invite Code</div>
+          <div class="text-xs" style="opacity:0.85">Invite Code</div>
           <div style="font-size:26px;font-weight:900;margin:6px 0;color:var(--gold)">${TP.Fmt.esc(u.inviteCode)}</div>
           <button type="button" class="btn btn-orange btn-sm" id="prCopy" style="min-height:44px;padding:0 18px">Copy Invite Code</button>
         </div>

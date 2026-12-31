@@ -1,6 +1,6 @@
 /* =====================================================================
    Tiranga Play · Win Go — Express + Neon PostgreSQL API & SSE Server
-   Virtual demo coins only — no real-money payment gateways.
+   Virtual balances only — no real-money payment gateways.
    ===================================================================== */
 require('dotenv').config();
 const fs = require('fs');
@@ -212,12 +212,12 @@ app.get('/api/me', requireAuth, (req, res) => {
   res.json({ user: publicUser(req.user) });
 });
 
-// ---------- Virtual Demo Wallet ----------
+// ---------- Virtual Wallet ----------
 app.post('/api/wallet/demo-topup', requireAuth, async (req, res) => {
   const amt = Math.round(Number(req.body.amount) * 100) / 100;
   const note = String(req.body.note || '').trim().slice(0, 60);
   if (!Number.isFinite(amt) || amt < 10 || amt > 50000) {
-    return res.status(400).json({ error: 'Enter ₹10 – ₹50,000 virtual demo coins.' });
+    return res.status(400).json({ error: 'Enter a top-up amount from ₹10 – ₹50,000.' });
   }
   const client = await pool.connect();
   try {
@@ -226,13 +226,13 @@ app.post('/api/wallet/demo-topup', requireAuth, async (req, res) => {
     const txId = `tx_${crypto.randomBytes(6).toString('hex')}`;
     await client.query(
       `INSERT INTO transactions (id, user_id, tx_type, label, amount, balance_after) VALUES ($1,$2,'deposit',$3,$4,$5)`,
-      [txId, req.user.id, note ? `Demo Top-Up (${note})` : 'Virtual Demo Top-Up', amt, u.rows[0].balance]
+      [txId, req.user.id, note ? `Top-Up (${note})` : 'Top-Up', amt, u.rows[0].balance]
     );
     await client.query('COMMIT');
     res.json({ balance: Number(u.rows[0].balance) });
   } catch {
     await client.query('ROLLBACK');
-    res.status(500).json({ error: 'Demo top-up failed.' });
+    res.status(500).json({ error: 'Top-up failed.' });
   } finally {
     client.release();
   }
@@ -240,7 +240,7 @@ app.post('/api/wallet/demo-topup', requireAuth, async (req, res) => {
 
 app.post('/api/wallet/demo-vault', requireAuth, async (req, res) => {
   const amt = Math.round(Number(req.body.amount) * 100) / 100;
-  const label = String(req.body.label || 'Demo Vault').trim().slice(0, 60);
+  const label = String(req.body.label || 'Vault').trim().slice(0, 60);
   if (!Number.isFinite(amt) || amt < 10) return res.status(400).json({ error: 'Minimum amount is ₹10.' });
   const client = await pool.connect();
   try {
@@ -256,13 +256,13 @@ app.post('/api/wallet/demo-vault', requireAuth, async (req, res) => {
     const txId = `tx_${crypto.randomBytes(6).toString('hex')}`;
     await client.query(
       `INSERT INTO transactions (id, user_id, tx_type, label, amount, balance_after) VALUES ($1,$2,'withdraw',$3,$4,$5)`,
-      [txId, req.user.id, `Demo Vault (${label})`, -amt, u.rows[0].balance]
+      [txId, req.user.id, `Vault (${label})`, -amt, u.rows[0].balance]
     );
     await client.query('COMMIT');
     res.json({ balance: Number(u.rows[0].balance) });
   } catch {
     await client.query('ROLLBACK');
-    res.status(500).json({ error: 'Demo vault transfer failed.' });
+    res.status(500).json({ error: 'Vault transfer failed.' });
   } finally {
     client.release();
   }
@@ -490,7 +490,7 @@ app.post('/api/aviator/cashout', requireAuth, async (req, res) => {
 });
 
 // ---------- Env-Gated Foundation Routes for Future Separate Admin Dashboard ----------
-// (Read-only overview, user demo balances & settings — fair server-side crypto RNG only.)
+// (Read-only overview, user balances & settings — fair server-side crypto RNG only.)
 app.get('/api/admin/overview', requireAdmin, async (req, res) => {
   const [uCnt, rCnt, bCnt] = await Promise.all([
     pool.query('SELECT COUNT(*)::int AS c FROM users'),

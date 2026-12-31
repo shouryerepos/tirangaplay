@@ -72,16 +72,6 @@
   color: var(--au-text);
   white-space: nowrap;
 }
-.act-u .au-demo {
-  padding: 5px 9px;
-  border-radius: 999px;
-  background: #232a36;
-  color: var(--au-amber);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-
 /* Main content */
 .act-u .au-main {
   flex: 1;

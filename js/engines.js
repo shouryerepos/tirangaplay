@@ -6,7 +6,7 @@
    C) ladder  (Tower, Chicken Road, Chicken Road 2, Ladder Climb, Cliff Jump)
    D) wheel   (Wheel 54, Dice 0-100, Color Game 6)
    E) lottery / table (K3 Dice, 5D Draw, Dragon Tiger, Andar Bahar)
-   Strictly fair Web Crypto RNG · Virtual, non-redeemable demo coins only.
+   Strictly fair Web Crypto RNG · Real money gaming · 18+ only.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -52,7 +52,7 @@ TP.Engines = (function () {
         <div class="ledger-row"><span>Unique Twist</span><strong>${TP.Fmt.esc(game.twist)}</strong></div>
         <div class="ledger-row"><span>RTP</span><strong class="text-green">${TP.Fmt.esc(game.rtp)}</strong></div>
         <div class="ledger-row"><span>Stake Limits</span><strong>₹${game.minStake} – ₹${game.maxStake.toLocaleString('en-IN')}</strong></div>
-        <p class="text-xs text-muted mt-2">Virtual, non-redeemable demo coins only. Every outcome uses fair cryptographic randomness (zero manipulation).</p>
+        <p class="text-xs text-muted mt-2">Every outcome uses fair cryptographic randomness (zero manipulation).</p>
       `
     });
   }
@@ -72,7 +72,7 @@ TP.Engines = (function () {
         </div>
         <div class="arc-history" id="engHist">${strip}</div>
         ${innerHTML}
-        <div class="arc-note">Balance: <strong data-bal>${TP.Fmt.money(user.balance)}</strong> · Virtual demo coins only · Fair RNG</div>
+        <div class="arc-note">Balance: <strong data-bal>${TP.Fmt.money(user.balance)}</strong> · Fair RNG</div>
       </div>
     `;
   }

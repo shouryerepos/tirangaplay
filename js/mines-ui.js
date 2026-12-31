@@ -1,7 +1,7 @@
 /* =====================================================================
    TirangaPlay · Mines — 5x5 Classic Dark-Navy Grid Game
    Fair 97% RTP multiplier curve: 0.97 / cumulative safe probability.
-   Original SVG stars/bombs & virtual demo coins only.
+   Original SVG stars/bombs · 18+ only.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -213,7 +213,7 @@ TP.MinesUI = (function () {
                 `}
               </div>
 
-              <div class="arc-note">Virtual demo coins only · Fair crypto-random grid · 97% RTP</div>
+              <div class="arc-note">Fair crypto-random grid · 97% RTP</div>
             </div>
           </div>
         </div>

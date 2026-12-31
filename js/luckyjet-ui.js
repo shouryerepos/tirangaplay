@@ -3,7 +3,7 @@
    Uses its own independent UTC clock-synced epoch seed (lj_sync_v1)
    and its own history & bet persistence table in TP.API.
    P(crash >= m) = 0.97 / m, 3% instant bust at 1.00x.
-   Virtual, non-redeemable demo coins only.
+   Real money gaming · 18+ only.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -785,7 +785,7 @@ TP.LuckyJetUI = (function () {
         <div class="ledger-row"><span>Crash Formula</span><strong class="text-orange">P(m) = 0.97 / m</strong></div>
         <div class="ledger-row"><span>Instant Bust</span><strong>3% @ 1.00×</strong></div>
         <div class="ledger-row"><span>Auto Withdrawal</span><strong class="text-green">1.10× – 1000×</strong></div>
-        <p class="text-xs text-muted mt-2">Tap <strong>WITHDRAWAL</strong> before the jetpack hero flies off! Virtual demo coins only — non-redeemable.</p>
+        <p class="text-xs text-muted mt-2">Tap <strong>WITHDRAWAL</strong> before the jetpack hero flies off!</p>
       `
     });
   }
@@ -846,7 +846,7 @@ TP.LuckyJetUI = (function () {
 
             <div class="lj-round-meta">
               <span><span id="ljRoundId">Round ID: —</span> · <button type="button" class="lj-fair-chip" id="ljFairBtn">🛡 Fair</button></span>
-              <span style="color:#c4b5fd">${TP.API.isLive ? 'Server Engine' : 'Clock Demo'}</span>
+              <span style="color:#c4b5fd">${TP.API.isLive ? 'Server Engine' : 'Clock Sync'}</span>
             </div>
 
             <section class="lj-stage">

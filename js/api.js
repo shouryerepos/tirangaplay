@@ -2,7 +2,7 @@
    Tiranga Play · Win Go — Unified Dual-Mode Client API Adapter
    - LIVE SERVER MODE: When TP_CONFIG.API_BASE is set (Render + Neon),
      talks to REST + SSE (/api/wingo/*).
-   - LOCAL WALL-CLOCK DEMO MODE: When API_BASE is empty (''), runs continuous
+   - LOCAL WALL-CLOCK MODE: When API_BASE is empty (''), runs continuous
      UTC-aligned 30s/60s/180s/300s rounds in localStorage with automatic
      history backfill (500 rounds/mode), lock @5s, hidden commit @3s,
      reveal & atomic bet settlement @0s!
@@ -44,7 +44,7 @@ TP.API = (function () {
         referrals: [],
         vip: 1
       },
-      ticker: 'Welcome to Tiranga Play · Automatic 30s / 1m / 3m / 5m rounds · Virtual demo coins only!',
+      ticker: 'Real money gaming · 18+ only · Automatic 30s / 1m / 3m / 5m rounds',
       settings: { sound: true },
       activity: { lastCheckIn: '', checkIns: [], redeemedCodes: [] },
       bets: [],          // newest first
@@ -182,7 +182,7 @@ TP.API = (function () {
     const hist = local.history[mode] || [];
     const key = `${mode}:${slotIndex}`;
 
-    // Commit hidden result internally at <= 3s left (UTC clock-synced in offline demo; real secret crypto RNG lives on backend server!)
+    // Commit hidden result internally at <= 3s left (UTC clock-synced in offline preview; real secret crypto RNG lives on backend server!)
     if (secondsLeft <= TP_CONFIG.COMMIT_SECONDS && !committedHidden[key]) {
       const n = TP.RNG.pickDigitFromSeed(`wingo_local_v2:${mode}:${slotIndex}`);
       committedHidden[key] = { number: n, hash: TP.RNG.fakeHash(`c:${mode}:${slotIndex}:${n}`) };
@@ -520,8 +520,8 @@ TP.API = (function () {
       throw new Error('Deposits are currently paused. Please try again later.');
     }
     const val = Math.round(Number(amount) * 100) / 100;
-    if (!Number.isFinite(val) || val < 10 || val > 50000) throw new Error('Enter ₹10 – ₹50,000 demo coins.');
-    const method = (opts && opts.method) || (note ? String(note) : 'Quick Demo');
+    if (!Number.isFinite(val) || val < 10 || val > 50000) throw new Error('Enter an amount from ₹10 – ₹50,000.');
+    const method = (opts && opts.method) || (note ? String(note) : 'Quick Top-up');
     const bonusPct = opts && Number(opts.bonusPct) > 0 ? Number(opts.bonusPct) : 0;
     if (isLive) {
       const data = await http('/api/wallet/demo-topup', { method: 'POST', body: JSON.stringify({ amount: val, note: note || method }) });
@@ -534,7 +534,7 @@ TP.API = (function () {
     local.user.balance = Math.round((local.user.balance + val) * 100) / 100;
     const ts = Date.now();
     const orderNo = makeOrderNo('TP');
-    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'deposit', label: note ? `Demo Top-Up (${note})` : `Virtual Top-Up (${method})`, amount: val, balanceAfter: local.user.balance, ts });
+    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'deposit', label: note ? `Top-Up (${note})` : `Top-Up (${method})`, amount: val, balanceAfter: local.user.balance, ts });
     if (local.transactions.length > 300) local.transactions.length = 300;
     let bonus = 0;
     if (bonusPct > 0) {
@@ -561,7 +561,7 @@ TP.API = (function () {
   async function moveDemoVault(amount, label) {
     const val = Math.round(Number(amount) * 100) / 100;
     if (!Number.isFinite(val) || val < 10) throw new Error('Minimum amount is ₹10.');
-    const dest = String(label || 'Demo Vault').trim() || 'Demo Vault';
+    const dest = String(label || 'Vault').trim() || 'Vault';
     if (isLive) {
       const data = await http('/api/wallet/demo-vault', { method: 'POST', body: JSON.stringify({ amount: val, label: dest }) });
       local.user.balance = data.balance;
@@ -575,7 +575,7 @@ TP.API = (function () {
     const ts = Date.now();
     const orderNo = makeOrderNo('VL');
     const ref = String(Math.floor(100000000000 + Math.random() * 899999999999));
-    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'withdraw', label: `Demo Vault (${dest})`, amount: -val, balanceAfter: local.user.balance, ts });
+    local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'withdraw', label: `Vault (${dest})`, amount: -val, balanceAfter: local.user.balance, ts });
     if (local.transactions.length > 300) local.transactions.length = 300;
     local.vaultHistory.unshift({
       id: TP.Fmt.uid('vl'),
@@ -584,7 +584,7 @@ TP.API = (function () {
       dest,
       ref,
       status: 'completed',
-      remarks: 'Virtual demo vault transfer',
+      remarks: 'Vault transfer',
       ts
     });
     if (local.vaultHistory.length > 100) local.vaultHistory.length = 100;
@@ -1079,9 +1079,9 @@ TP.API = (function () {
     const a = ensureActivity();
     const info = getFirstGiftInfo();
     if (info.claimed) throw new Error('First gift already claimed.');
-    if (!info.canClaim) throw new Error('Add virtual demo coins once to unlock this 30% bonus!');
+    if (!info.canClaim) throw new Error('Make a deposit to unlock this 30% bonus!');
     a.firstGiftClaimed = true;
-    return recordBonus('firstgift', 'First Gift Demo Bonus (30%)', info.potential);
+    return recordBonus('firstgift', 'First Gift Bonus (30%)', info.potential);
   }
 
   function getAttendanceInfo() {
@@ -1171,7 +1171,7 @@ TP.API = (function () {
     const table = { TIRANGA50: 50, WINGO100: 100, WELCOME500: 500, BONUS25: 25 };
     const c = String(code || '').trim().toUpperCase();
     if (!c) throw new Error('Please enter a gift code.');
-    if (!table[c]) throw new Error('Invalid demo gift code.');
+    if (!table[c]) throw new Error('Invalid gift code.');
     if (a.redeemedCodes.includes(c)) throw new Error('Code already redeemed.');
     a.redeemedCodes.push(c);
     const amt = table[c];
@@ -1359,7 +1359,7 @@ TP.API = (function () {
     local.transactions.unshift({
       id: TP.Fmt.uid('tx'),
       type: 'safe',
-      label: 'Transfer to Safe (Demo)',
+      label: 'Transfer to Safe',
       amount: -val,
       balanceAfter: local.user.balance,
       ts: Date.now()
@@ -1380,7 +1380,7 @@ TP.API = (function () {
     local.transactions.unshift({
       id: TP.Fmt.uid('tx'),
       type: 'safe',
-      label: 'Transfer from Safe (Demo)',
+      label: 'Transfer from Safe',
       amount: val,
       balanceAfter: local.user.balance,
       ts: Date.now()
@@ -1394,10 +1394,10 @@ TP.API = (function () {
   function claimSafeInterest() {
     accrueSafePending();
     const claim = Math.floor(local.safePendingInterest * 100) / 100;
-    if (claim < 0.01) throw new Error('Keep coins in Safe longer to accrue at least ₹0.01 demo interest.');
     local.safePendingInterest = Math.max(0, local.safePendingInterest - claim);
     local.safeTotalEarned = Math.round((local.safeTotalEarned + claim) * 100) / 100;
-    return recordBonus('safe_interest', 'Safe Daily Demo Interest', claim);
+    if (claim < 0.01) throw new Error('Keep coins in Safe longer to accrue at least ₹0.01 interest.');
+    return recordBonus('safe_interest', 'Safe Daily Interest', claim);
   }
 
   function getDepositHistory() {
@@ -1533,9 +1533,9 @@ TP.API = (function () {
     ensureAccount();
     const vip = getCurrentVipTier();
     return [
-      { id: 'n1', title: 'Virtual Demo Sync Active', body: 'Win Go (30s / 1m / 3m / 5m) and Aviator run continuously on demo coins only. Zero real-money payments.', ts: Date.now() - 600000 },
-      { id: 'n2', title: `VIP${vip.level} ${vip.name} Benefits Unlocked`, body: `Top-Up demo bonus: +${vip.depositBonusPct}% · Safe rate: ${vip.safeRate}%/day · Betting rebate: ${(vip.rebateRate * 100).toFixed(2).replace(/\.?0+$/, '')}%.`, ts: Date.now() - 3600000 },
-      { id: 'n3', title: 'Redeem Demo Gift Codes', body: 'Visit Activity → Gifts and redeem WELCOME500, WINGO100, TIRANGA50, or BONUS25 for virtual coins.', ts: Date.now() - 86400000 }
+      { id: 'n1', title: 'Live Sync Active', body: 'Win Go (30s / 1m / 3m / 5m) and Aviator run continuously.', ts: Date.now() - 600000 },
+      { id: 'n2', title: `VIP${vip.level} ${vip.name} Benefits Unlocked`, body: `Top-Up bonus: +${vip.depositBonusPct}% · Safe rate: ${vip.safeRate}%/day · Betting rebate: ${(vip.rebateRate * 100).toFixed(2).replace(/\.?0+$/, '')}%.`, ts: Date.now() - 3600000 },
+      { id: 'n3', title: 'Redeem Gift Codes', body: 'Visit Activity → Gifts and redeem WELCOME500, WINGO100, TIRANGA50, or BONUS25.', ts: Date.now() - 86400000 }
     ];
   }
 
@@ -1544,8 +1544,8 @@ TP.API = (function () {
     const codes = [
       { code: 'WELCOME500', amount: 500, desc: 'Welcome virtual coin pack' },
       { code: 'WINGO100', amount: 100, desc: 'Win Go starter bonus' },
-      { code: 'TIRANGA50', amount: 50, desc: 'Daily community demo gift' },
-      { code: 'BONUS25', amount: 25, desc: 'Quick demo coin booster' }
+      { code: 'TIRANGA50', amount: 50, desc: 'Daily community gift' },
+      { code: 'BONUS25', amount: 25, desc: 'Quick balance booster' }
     ];
     return codes.map((c) => ({ ...c, redeemed: a.redeemedCodes.includes(c.code) }));
   }

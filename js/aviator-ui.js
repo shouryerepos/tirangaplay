@@ -4,8 +4,8 @@
      real multiplayer bets, cashouts & crashes straight from the backend
      server (/api/aviator/stream + REST) so EVERY mobile sees the exact
      same flight & crash point!
-   - DEMO MODE (API_BASE empty): Uses deterministic UTC clock-synced
-     10-minute epochs so every device sees the exact same demo round ID,
+   - PREVIEW MODE (API_BASE empty): Uses deterministic UTC clock-synced
+     10-minute epochs so every device sees the exact same round ID,
      multiplier curve & history strip even before Render is connected.
      (NOTE: Deploy /server & set API_BASE in js/config.js for real secret
      unpredictable server-side RNG!)
@@ -17,7 +17,7 @@ TP.AviatorUI = (function () {
   const CRASH_MS = 2600;
   const GROWTH_RATE = 0.22;
   const MAX_MULT = 1000;
-  const EPOCH_MS = 600000; // 10-minute UTC demo epochs
+  const EPOCH_MS = 600000; // 10-minute UTC preview epochs
 
   let mountedRoot = null;
   let raf = null;
@@ -132,7 +132,7 @@ TP.AviatorUI = (function () {
     return 'low';
   }
 
-  // ---------- Deterministic UTC Clock-Sync (OFFLINE DEMO ONLY) ----------
+  // ---------- Deterministic UTC Clock-Sync (OFFLINE PREVIEW ONLY) ----------
   function seededU(seedStr) {
     const h = TP.RNG.hash32(seedStr);
     const t = Math.imul(h ^ (h >>> 15), 2246822507);
@@ -262,7 +262,7 @@ TP.AviatorUI = (function () {
         modeEl.textContent = streamConnected ? 'Live Server' : 'Connecting…';
         modeEl.style.color = streamConnected ? 'var(--green)' : 'var(--gold)';
       } else {
-        modeEl.textContent = 'Clock Demo';
+        modeEl.textContent = 'Clock Sync';
         modeEl.style.color = 'var(--gold)';
       }
     }
@@ -562,7 +562,7 @@ TP.AviatorUI = (function () {
       }
     }
 
-    // Local clock-synced demo mode
+    // Local clock-synced preview mode
     const targetRid = forCurrentRound ? roundId : roundId + 1;
     const bet = TP.API.createAviatorBet({ roundId: targetRid, stake, panel: p.idx + 1 });
     if (!bet.ok) {
@@ -1112,11 +1112,11 @@ TP.AviatorUI = (function () {
       title: 'How to Play Aviator',
       body: `
         <p class="text-sm text-muted mb-2">A single synchronized flight round runs continuously: <strong>Wait (5s) → Takeoff → Flew Away!</strong></p>
-        <div class="ledger-row"><span>Sync Source</span><strong class="${TP.API.isLive ? 'text-green' : 'text-gold'}">${TP.API.isLive ? 'Live Backend Server (SSE)' : 'UTC Clock Demo Sync'}</strong></div>
+        <div class="ledger-row"><span>Sync Source</span><strong class="${TP.API.isLive ? 'text-green' : 'text-gold'}">${TP.API.isLive ? 'Live Backend Server (SSE)' : 'UTC Clock Sync'}</strong></div>
         <div class="ledger-row"><span>Dual Panels</span><strong class="text-gold">Bet 1 & Bet 2</strong></div>
         <div class="ledger-row"><span>Auto Cash Out</span><strong class="text-green">1.10× – 1000×</strong></div>
         <div class="ledger-row"><span>Crash Formula</span><strong class="text-orange">P(m) = 0.97 / m</strong></div>
-        <p class="text-xs text-muted mt-2">Tap <strong>CASH OUT</strong> before the red plane flies away. In Live Server mode, Auto Cash Out runs directly on the backend even if your phone lags. Virtual demo coins only.</p>
+        <p class="text-xs text-muted mt-2">Tap <strong>CASH OUT</strong> before the red plane flies away. In Live Server mode, Auto Cash Out runs directly on the backend even if your phone lags.</p>
       `
     });
   }
@@ -1125,7 +1125,7 @@ TP.AviatorUI = (function () {
     TP.UI.openDialog({
       title: 'Provably Fair · Round Info',
       body: `
-        <div class="ledger-row"><span>Sync Mode</span><strong class="${TP.API.isLive ? 'text-green' : 'text-gold'}">${TP.API.isLive ? 'Live Server (Secret RNG)' : 'UTC Clock Demo'}</strong></div>
+        <div class="ledger-row"><span>Sync Mode</span><strong class="${TP.API.isLive ? 'text-green' : 'text-gold'}">${TP.API.isLive ? 'Live Server (Secret RNG)' : 'UTC Clock Sync'}</strong></div>
         <div class="ledger-row"><span>Round ID</span><strong>#${roundId}</strong></div>
         <div class="ledger-row"><span>Instant Bust Chance</span><strong>3%</strong></div>
         <div class="ledger-row"><span>RTP Curve</span><strong class="text-green">97.0%</strong></div>
@@ -1136,7 +1136,7 @@ TP.AviatorUI = (function () {
         ${TP.API.isLive && secretSeed ? `<div class="field mt-2"><label class="field-label">Revealed Server Seed</label><div class="input-wrap"><input type="text" value="${TP.Fmt.esc(secretSeed)}" readonly style="font-family:monospace;font-size:11px"></div></div>` : ''}
         <p class="text-xs text-muted">${TP.API.isLive
           ? 'Generated strictly on the backend using crypto.randomBytes. Every mobile receives the exact same round and hash.'
-          : 'UTC Clock Demo keeps every phone synced to the same preview round. For secret unpredictable server-side draws, deploy /server and paste your Render URL into js/config.js (API_BASE).'}</p>
+          : 'UTC Clock Sync keeps every phone synced to the same preview round. For secret unpredictable server-side draws, deploy /server and paste your Render URL into js/config.js (API_BASE).'}</p>
       `
     });
   }
@@ -1178,7 +1178,7 @@ TP.AviatorUI = (function () {
           <span class="av-splash-pct" id="avSplashPct">0%</span>
         </div>
         <div class="av-splash-sub"><strong>Aviator</strong> is a 100% provably fair game.</div>
-        <div class="av-splash-note">Virtual demo coins · Synchronized continuous rounds</div>
+        <div class="av-splash-note">Real money gaming · 18+ only · Synchronized continuous rounds</div>
       </div>
 
       <div class="screen av-screen">
@@ -1216,7 +1216,7 @@ TP.AviatorUI = (function () {
 
             <div class="av-round-meta">
               <span><span id="avRoundId">Round ID: —</span> · <button type="button" class="av-fair-chip" id="avFairBtn">🛡 Fair</button></span>
-              <span id="avSyncLbl">${TP.API.isLive ? 'Connecting…' : 'Clock Demo'}</span>
+              <span id="avSyncLbl">${TP.API.isLive ? 'Connecting…' : 'Clock Sync'}</span>
             </div>
 
             <section class="av-stage">
@@ -1244,7 +1244,7 @@ TP.AviatorUI = (function () {
 
             <div class="av-fair-foot">
               <span>This game is <strong class="text-green">Provably Fair</strong></span>
-              <span>${TP.API.isLive ? 'Backend Synced' : 'Demo · Clock Sync'}</span>
+              <span>${TP.API.isLive ? 'Backend Synced' : 'Clock Sync'}</span>
             </div>
           </aside>
         </div>

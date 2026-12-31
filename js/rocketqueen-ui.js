@@ -2,7 +2,7 @@
    TirangaPlay · Rocket Queen — Sunset Space Crash Game
    Independent UTC clock-synced seed (rq_sync_v1) + fair Web Crypto RNG
    P(crash >= m) = 0.97 / m, 3% instant bust at 1.00x.
-   Strictly virtual, non-redeemable demo coins only.
+   Real money gaming · 18+ only.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -149,7 +149,7 @@ TP.RocketQueenUI = (function () {
       </div>
       <div class="rq-wb-pill">
         <strong>+${TP.Fmt.money(payout)}</strong>
-        <small>Demo coins</small>
+        <small>Balance</small>
       </div>
     `;
     stack.appendChild(el);
@@ -638,7 +638,7 @@ TP.RocketQueenUI = (function () {
           : `<div class="text-sm" style="line-height:1.55;color:#cbd5e1">
               <p><strong>Rocket Queen</strong> is a clock-synced virtual-coin crash game using a fair curve formula: <code>P(crash ≥ m) = 0.97 / m</code> (3% instant bust at 1.00×).</p>
               <p style="margin-top:8px">Tap <strong>BET</strong> before takeoff or while flying to queue for the next round. Tap <strong>WITHDRAW</strong> before the rocket flies away to lock in your multiplier.</p>
-              <p style="margin-top:8px;color:#93a2cd">Virtual demo coins only — no real money or redeemable value.</p>
+              <p style="margin-top:8px;color:#93a2cd">Real money gaming · 18+ only.</p>
             </div>`;
       el.innerHTML = `
         <div class="rq-sheet-tabs">

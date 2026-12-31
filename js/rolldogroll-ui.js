@@ -3,7 +3,7 @@
    Named strictly "Roll Dog Roll". Variable 2–4 rows per reel (64–4096
    ways), 4 illustrated sheriff dog portraits, Doghouse WILD (2x/3x),
    Paw Gem BONUS (3+ triggers 8 Free Spins), Ante Bet (+25% double
-   scatter chance), fair Web Crypto RNG, virtual demo coins only.
+   scatter chance), fair Web Crypto RNG.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -165,7 +165,7 @@ TP.RollDogRollUI = (function () {
       }
     }
 
-    // Cap single spin payout reasonably for demo balance stability
+    // Cap single spin payout reasonably for balance stability
     return { payout: Math.round(Math.min(base * 250, totalWin) * 100) / 100, wins, bonusCount };
   }
 
@@ -325,7 +325,7 @@ TP.RollDogRollUI = (function () {
           6 dynamic reels (2–4 rows each, up to <strong>4,096 Ways</strong>). Match 3+ symbols on adjacent reels left-to-right. <strong>Doghouse WILD</strong> substitutes on reels 2–5 with up to <strong>3×</strong> boost. 3+ <strong>Paw Gem BONUS</strong> triggers <strong>8 Free Spins</strong>!
         </div>
         ${payRows}
-        <div class="text-xs text-muted mt-3">Virtual demo coins only · Fair Web Crypto RNG.</div>
+        <div class="text-xs text-muted mt-3">Fair Web Crypto RNG.</div>
       `
     });
   }
@@ -370,7 +370,7 @@ TP.RollDogRollUI = (function () {
           <button type="button" class="rdr-icon-btn" id="rdrBackBtn" aria-label="Back to home">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
           </button>
-          <span class="rdr-top-tag">Demo Coins</span>
+          <span class="rdr-top-tag">Balance</span>
           <button type="button" class="rdr-icon-btn" id="rdrSoundBtn" aria-label="Toggle sound">${TP.API.getSound() ? '🔊' : '🔇'}</button>
         </div>
 

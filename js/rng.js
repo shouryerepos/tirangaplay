@@ -119,7 +119,7 @@ TP.Fmt = {
 
 function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
 
-// Deterministic hash-PRNG (used only for offline local demo mode when API_BASE is empty)
+// Deterministic hash-PRNG (used only for offline preview mode when API_BASE is empty)
 TP.RNG = (function () {
   function hash32(str) {
     let h = 2166136261 >>> 0;

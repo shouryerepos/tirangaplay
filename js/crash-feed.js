@@ -4,7 +4,7 @@
    with unique masked player IDs, stakes, and staggered cash-out targets
    seeded strictly by (gameTag, roundId).
    Every new round rotates fresh players, portraits, stakes, and cash-outs.
-   Strictly simulated demo lobby entries (virtual coins only).
+   Strictly simulated lobby entries (virtual balances only).
    ===================================================================== */
 window.TP = window.TP || {};
 

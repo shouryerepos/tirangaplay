@@ -1,7 +1,6 @@
 /* =====================================================================
-   TirangaPlay · Trade Chart (Demo Binary Graph Game)
+   TirangaPlay · Trade Chart (Binary Graph Game)
    Fair Web Crypto random-walk simulated OTC price feed.
-   Strictly virtual, non-redeemable demo coins only.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -39,7 +38,7 @@ TP.TradeUI = (function () {
 
   // Live ticks per asset
   const feeds = {};
-  // Active open demo trades
+  // Active open trades
   const activeTrades = [];
   // Recent closed trades (session cache synced w/ TP.API)
   const closedTrades = [];
@@ -933,7 +932,7 @@ TP.TradeUI = (function () {
         <header class="tr-topbar">
           <button type="button" class="tr-back" id="trBackBtn" aria-label="Back">‹</button>
           <div class="tr-bal-wrap">
-            <span class="tr-bal-tag">Demo Balance · Trade Chart</span>
+            <span class="tr-bal-tag">Balance · Trade Chart</span>
             <span class="tr-bal" id="trBal">${TP.Fmt.money(TP.API.getUser().balance)}</span>
           </div>
           <button type="button" class="tr-tab-btn" id="trTabBtn"><span>Trades</span></button>

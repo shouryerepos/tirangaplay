@@ -126,7 +126,7 @@ TP.WinGoUI = (function () {
     });
     document.getElementById('bsCancel').addEventListener('click', () => sheet.close());
     bsConfirm.addEventListener('click', async () => {
-      if (!bsAgree.checked) return TP.UI.toast('Please agree to Demo Play Rules first.', 'warning');
+      if (!bsAgree.checked) return TP.UI.toast('Please agree to the Play Rules first.', 'warning');
       if (curSnap && curSnap.locked) { sheet.close(); return TP.UI.toast('Betting is locked for this round.', 'warning'); }
       bsConfirm.disabled = true;
       try {
@@ -163,7 +163,7 @@ TP.WinGoUI = (function () {
         <div class="ledger-row"><span><strong class="text-violet">Violet</strong> (0, 5)</span><strong class="text-gold">4.5×</strong></div>
         <div class="ledger-row"><span><strong>Big</strong> (5–9) / <strong>Small</strong> (0–4)</span><strong class="text-gold">2×</strong></div>
         <div class="ledger-row"><span><strong>Exact Number</strong> (0–9)</span><strong class="text-gold">9×</strong></div>
-        <p class="text-xs text-muted mt-2">Virtual demo coins only — non-redeemable, no real money involved. Minimum ₹1, maximum ₹1,00,000 per entry.</p>
+        <p class="text-xs text-muted mt-2">Real money gaming · 18+ only. Minimum ₹1, maximum ₹1,00,000 per entry.</p>
       `
     });
   }
@@ -405,9 +405,9 @@ TP.WinGoUI = (function () {
             <span class="wg-bal-val" data-bal>${TP.Fmt.money(user.balance)}</span>
             <button type="button" class="wg-refresh" id="wgRefreshBal" aria-label="Refresh balance">↻</button>
           </div>
-          <div class="wg-wallet-label">Virtual Wallet Balance (Demo)</div>
+          <div class="wg-wallet-label">Wallet Balance</div>
           <div class="wg-wallet-actions">
-            <button type="button" class="btn btn-red" id="wgVaultBtn">Demo Vault</button>
+            <button type="button" class="btn btn-red" id="wgVaultBtn">Vault</button>
             <button type="button" class="btn btn-green" id="wgAddCoinsBtn">Add Coins</button>
           </div>
         </section>

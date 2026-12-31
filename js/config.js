@@ -1,6 +1,6 @@
 /* =====================================================================
    Tiranga Play (Win Go + Aviator) — Runtime Configuration
-   Leave API_BASE empty ('') to run in UTC Clock-Synced Demo Mode.
+   Leave API_BASE empty ('') to run in UTC Clock-Synced Preview Mode.
    For REAL secret server-side results shared across every mobile device,
    deploy /server to Render + Neon PostgreSQL and paste your Render HTTPS
    URL below (no trailing slash), e.g.:

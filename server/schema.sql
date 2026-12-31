@@ -1,5 +1,5 @@
 -- Tiranga Play · Win Go — Neon PostgreSQL Schema
--- Entertainment / virtual demo coins only (no real-money payment tables).
+-- Entertainment / virtual balances only (no real-money payment tables).
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS game_settings (
 );
 
 INSERT INTO game_settings (key, value)
-VALUES ('app', '{"ticker":"Welcome to Tiranga Play Win Go & Aviator · Continuous server-synced rounds · Virtual demo coins only!","maintenance":false,"modesEnabled":{"30":true,"60":true,"180":true,"300":true}}'::jsonb)
+VALUES ('app', '{"ticker":"Real money gaming · 18+ only","maintenance":false,"modesEnabled":{"30":true,"60":true,"180":true,"300":true}}'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 -- ---------- Aviator Server-Authoritative Tables ----------

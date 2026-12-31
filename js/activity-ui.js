@@ -35,11 +35,11 @@ TP.ActivityUI = (function () {
       title: 'Bonus Rules',
       body: `
         <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.5;color:#cbd5e1">
-          <p><strong>Deposit Bonus:</strong> ${ov.cfg.depositBonusPct}% extra demo coins on every deposit, capped at ₹${ov.cfg.depositBonusCap} per deposit.</p>
-          <p><strong>Betting Rebate:</strong> ${ov.cfg.rebatePct}% of valid play turnover, credited directly to your main demo balance.</p>
+          <p><strong>Deposit Bonus:</strong> ${ov.cfg.depositBonusPct}% extra balance on every deposit, capped at ₹${ov.cfg.depositBonusCap} per deposit.</p>
+          <p><strong>Betting Rebate:</strong> ${ov.cfg.rebatePct}% of valid play turnover, credited directly to your main balance.</p>
           <p><strong>Loss Back:</strong> Get ₹${ov.cfg.lossBackAmount} once per day when daily net loss reaches ₹${ov.cfg.lossBackThreshold.toLocaleString('en-IN')} with ₹${ov.cfg.lossBackTurnoverReq.toLocaleString('en-IN')} turnover.</p>
           <p><strong>Daily Deposit:</strong> Deposit ₹${ov.cfg.dailyDepositTarget} today to claim ₹${ov.cfg.dailyDepositReward} daily streak reward.</p>
-          <p style="color:#a9b3c1;font-size:12px">All balances, bonuses, and rebates are virtual non-redeemable demo coins only.</p>
+          <p style="color:#a9b3c1;font-size:12px">18+ only · Real money gaming.</p>
         </div>
       `
     });
@@ -163,7 +163,7 @@ TP.ActivityUI = (function () {
         <header class="au-topbar">
           <button type="button" class="au-back" id="auBackBtn" aria-label="Back">${ICONS.back}</button>
           <h1>Activity</h1>
-          <div class="au-wallet"><span class="au-demo">DEMO</span><b data-bal>${TP.Fmt.money(u.balance)}</b></div>
+          <div class="au-wallet"><b data-bal>${TP.Fmt.money(u.balance)}</b></div>
         </header>
 
         <main class="au-main">
@@ -218,13 +218,13 @@ TP.ActivityUI = (function () {
                   <li>
                     <div class="what">
                       <strong>${TP.Fmt.esc(c.label)}</strong>
-                      <small>${formatClock(c.ts)}${c.kind === 'rebate' ? ' · Main balance' : ' · Demo reward'}</small>
+                      <small>${formatClock(c.ts)}${c.kind === 'rebate' ? ' · Main balance' : ' · Reward'}</small>
                     </div>
                     <b class="${c.kind === 'rebate' ? 'rebate' : ''}">${c.amount > 0 ? `+${TP.Fmt.money(c.amount)}` : '₹0.00'}</b>
                   </li>
                 `).join('')}
               </ul>
-            ` : '<div class="rw-card text-center text-xs text-muted">No matching claims yet. Complete a task above to earn demo rewards.</div>'}
+            ` : '<div class="rw-card text-center text-xs text-muted">No matching claims yet. Complete a task above to earn rewards.</div>'}
           </section>
         </main>
       </div>
@@ -339,7 +339,7 @@ TP.ActivityUI = (function () {
       <div class="screen rw-sub-screen">
         ${TP.UI.topBar({ title: 'Gift Codes', back: 'activity' })}
         <section class="rw-card">
-          <div class="rw-title" style="margin-bottom:8px">Redeem Demo Code</div>
+          <div class="rw-title" style="margin-bottom:8px">Redeem Code</div>
           <input type="text" class="gift-code-input" id="gfInput" placeholder="WELCOME500 / WINGO100 / TIRANGA50" autocomplete="off">
           <button type="button" class="btn btn-primary btn-block mt-2" id="gfSubmit" style="min-height:44px">Redeem Code</button>
         </section>

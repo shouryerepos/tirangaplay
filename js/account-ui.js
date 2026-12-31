@@ -1,7 +1,6 @@
 /* =====================================================================
    Tiranga Play — Account Hub, Unified History, VIP, Safe, Virtual Top-Up,
-   Demo Vault Log, Transaction History, Stats & Settings
-   Strictly virtual, non-redeemable demo coins (no real-money gateways).
+   Vault Log, Transaction History, Stats & Settings
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -126,7 +125,7 @@ TP.AccountUI = (function () {
     TP.UI.openDialog({
       title: 'Top-up coupons',
       body: `
-        <p class="text-xs text-muted mb-2">Virtual demo gift codes — redeem inside Activity → Gifts.</p>
+        <p class="text-xs text-muted mb-2">Gift codes — redeem inside Activity → Gifts.</p>
         ${list.map((c) => `
           <div class="ledger-row" style="align-items:center">
             <div>
@@ -180,7 +179,7 @@ TP.AccountUI = (function () {
     TP.UI.openDialog({
       title: 'Send Feedback',
       body: `
-        <p class="text-xs text-muted mb-2">Saved locally in your demo session so you can record feature notes.</p>
+        <p class="text-xs text-muted mb-2">Saved locally in your session so you can record feature notes.</p>
         <div class="field">
           <label class="field-label" for="fbMsg">Your message</label>
           <div class="input-wrap" style="height:auto;padding:8px">
@@ -208,11 +207,10 @@ TP.AccountUI = (function () {
     TP.UI.openDialog({
       title: 'Help desk',
       body: `
-        <p class="text-sm mb-2">Tiranga Play runs in <strong>virtual demo coin mode</strong> for entertainment and UI testing.</p>
-        <div class="ledger-row"><span>Engine Mode</span><strong class="text-gold">${TP.API.isLive ? 'Live Server + DB' : 'Local Demo Sync'}</strong></div>
+        <p class="text-sm mb-2"><strong>Real money gaming · 18+ only</strong></p>
+        <div class="ledger-row"><span>Engine Mode</span><strong class="text-gold">${TP.API.isLive ? 'Live Server + DB' : 'Local Sync'}</strong></div>
         <div class="ledger-row"><span>Games Active</span><strong>12 Playable Games</strong></div>
-        <div class="ledger-row"><span>Real Money</span><strong class="text-green">Disabled (Virtual Only)</strong></div>
-        <p class="text-xs text-muted mt-2">Need more coins? Tap Add coins to credit instant virtual demo coins anytime. Zero real UPI, bank, or crypto transfers exist in this app.</p>
+        <p class="text-xs text-muted mt-2">Need more balance? Tap Add coins to top up your account.</p>
       `
     });
   }
@@ -227,11 +225,11 @@ TP.AccountUI = (function () {
         </div>
         <div class="card mb-2" style="padding:10px;background:#0e1116">
           <strong class="text-sm" style="color:#ff9b93">Crash &amp; Arcade Games</strong>
-          <p class="text-xs text-muted" style="margin:4px 0 0">Aviator, Lucky Jet, Rocket Queen, Mines, Plinko, Limbo, Dice, Chicken Road 2, Roll Dog Roll &amp; Trade Chart all run on virtual demo coins.</p>
+          <p class="text-xs text-muted" style="margin:4px 0 0">Aviator, Lucky Jet, Rocket Queen, Mines, Plinko, Limbo, Dice, Chicken Road 2, Roll Dog Roll &amp; Trade Chart use your balance.</p>
         </div>
         <div class="card" style="padding:10px;background:#0e1116">
           <strong class="text-sm text-green">VIP · Vault · Rebate</strong>
-          <p class="text-xs text-muted" style="margin:4px 0 0">Every ₹1 bet earns 1 EXP toward VIP1–VIP5, unlocking higher demo top-up bonus, Vault daily rate, and live Activity/Promotion rebate.</p>
+          <p class="text-xs text-muted" style="margin:4px 0 0">Every ₹1 bet earns 1 EXP toward VIP1–VIP5, unlocking higher top-up bonus, Vault daily rate, and live Activity/Promotion rebate.</p>
         </div>
       `
     });
@@ -241,11 +239,11 @@ TP.AccountUI = (function () {
     TP.UI.openDialog({
       title: 'About Tiranga Play',
       body: `
-        <p class="text-sm mb-2"><strong>Tiranga Play Demo Shell</strong></p>
+        <p class="text-sm mb-2"><strong>Tiranga Play</strong></p>
         <p class="text-xs text-muted">A mobile-first gaming UI prototype featuring continuous Win Go timers, live crash games, arcade games, Activity rewards, Promotion rebates, Vault transfers, and unified history logs.</p>
-        <div class="ledger-row mt-2"><span>Currency</span><strong class="text-gold">Virtual Demo Coins</strong></div>
+        <div class="ledger-row mt-2"><span>Currency</span><strong class="text-gold">Balance</strong></div>
         <div class="ledger-row"><span>Storage</span><strong>${TP.API.isLive ? 'Backend API' : 'Browser localStorage'}</strong></div>
-        <p class="text-xs text-muted mt-2">Non-redeemable entertainment prototype. No real-money deposits, withdrawals, UPI, Paytm, or crypto gateways are included.</p>
+        <p class="text-xs text-muted mt-2">18+ only · Operated in India</p>
       `
     });
   }
@@ -266,7 +264,6 @@ TP.AccountUI = (function () {
         <header class="ac-top">
           <h1 class="ac-title">Account</h1>
           <div class="ac-top-right">
-            <span class="ac-demo-pill">DEMO</span>
             <button type="button" class="ac-bell-btn" id="acNotifBtn" aria-label="Notifications, ${notifs.length} unread">
               ${svgIcon(ICONS.bell, 20, 1.8)}
               ${notifs.length ? `<span class="ac-bell-badge">${notifs.length}</span>` : ''}
@@ -293,9 +290,9 @@ TP.AccountUI = (function () {
             </button>
           </section>
 
-          <section class="ac-bal2" aria-label="Demo balance">
+          <section class="ac-bal2" aria-label="Balance">
             <div class="ac-bal2-head">
-              <span class="ac-bal2-lbl">Demo balance</span>
+              <span class="ac-bal2-lbl">Balance</span>
               <button type="button" class="ac-ref-btn" id="acRefreshBal" aria-label="Refresh balance">
                 ${svgIcon(ICONS.refresh, 20, 1.8)}
               </button>
@@ -304,7 +301,7 @@ TP.AccountUI = (function () {
               <span class="ac-bal2-num" id="acTotalBal">${fmtCoins(u.balance)}</span>
               <span class="ac-bal2-unit">coins</span>
             </div>
-            <div class="ac-bal2-sub">Practice coins only. No cash value.</div>
+            <div class="ac-bal2-sub">Real money gaming · 18+ only</div>
             <div class="ac-bal2-btns">
               <button type="button" class="ac-btn-amber" data-go="account/deposit">Add coins</button>
               <button type="button" class="ac-btn-outline" data-go="account/wallet">Wallet details</button>
@@ -313,7 +310,7 @@ TP.AccountUI = (function () {
               ${svgIcon(ICONS.vault, 22, 1.8)}
               <span class="ac-vault-mid">
                 <strong>Vault · ${fmtCoins(safe.safeBalance)} coins</strong>
-                <span>${TP.Fmt.esc(safe.dailyRatePct)} daily demo rate</span>
+                <span>${TP.Fmt.esc(safe.dailyRatePct)} daily rate</span>
               </span>
               <span style="color:#a9b3c1;display:flex">${svgIcon(ICONS.chevR, 18, 2)}</span>
             </button>
@@ -437,7 +434,7 @@ TP.AccountUI = (function () {
       let cat = 'all';
       let icon = ICONS.star;
       let amber = true;
-      let subLabel = 'Demo reward';
+      let subLabel = 'Reward';
       if (t.type === 'bet' || t.type === 'win' || t.type === 'refund') {
         cat = 'games';
         icon = ICONS.dice;
@@ -447,7 +444,7 @@ TP.AccountUI = (function () {
         cat = 'topups';
         icon = ICONS.plus;
         amber = false;
-        subLabel = 'Demo top-up';
+        subLabel = 'Top-up';
       } else if (t.type === 'withdraw' || t.type === 'safe') {
         cat = 'vault';
         icon = ICONS.vault;
@@ -500,7 +497,7 @@ TP.AccountUI = (function () {
             `).join('')}
           </div>
 
-          <div class="ac-h-cap">${list.length} ${list.length === 1 ? 'entry' : 'entries'} · Live demo log</div>
+          <div class="ac-h-cap">${list.length} ${list.length === 1 ? 'entry' : 'entries'} · Live account log</div>
 
           ${list.length ? `
             <div class="ac-h-card">
@@ -522,7 +519,7 @@ TP.AccountUI = (function () {
           ` : `
             <div class="ac-h-empty">
               <strong>No ${histFilter === 'all' ? 'history' : histFilter === 'topups' ? 'top-up' : histFilter} entries yet</strong>
-              Play any game, add demo coins, or move coins into Vault to populate your log.
+              Play any game, add balance, or move funds into Vault to populate your log.
             </div>
           `}
         </div>
@@ -565,7 +562,7 @@ TP.AccountUI = (function () {
           <div class="vip-kpi"><strong style="color:#f2f4f7">${vip.payoutDays} <small style="font-size:12px;color:#a9b3c1">Days</small></strong><span>Payout time</span></div>
         </div>
 
-        <div class="vip-note">VIP level demo rewards are settled on the 1st of every month · Bet ₹1 = 1 EXP</div>
+        <div class="vip-note">VIP level rewards are settled on the 1st of every month · Bet ₹1 = 1 EXP</div>
 
         <div class="vip-carousel" id="vipCarousel">
           ${vip.tiers.map((t) => `
@@ -605,7 +602,7 @@ TP.AccountUI = (function () {
           </div>
           <div class="vip-brow">
             <span class="vip-bico">🔐</span>
-            <div class="vip-bmid"><strong>Vault Rate</strong><span>Daily demo interest rate in Vault</span></div>
+            <div class="vip-bmid"><strong>Vault Rate</strong><span>Daily interest rate in Vault</span></div>
             <span class="vip-btag">${sel.safeRate}%</span>
           </div>
           <div class="vip-brow">
@@ -636,7 +633,7 @@ TP.AccountUI = (function () {
             <div class="vip-mcard-body">
               <div>
                 <strong>Top-Up +${sel.depositBonusPct}%</strong>
-                <span>Virtual demo bonus</span>
+                <span>Bonus</span>
               </div>
               <button type="button" class="btn btn-primary btn-sm w-full" data-go="account/deposit">Add coins</button>
             </div>
@@ -646,7 +643,7 @@ TP.AccountUI = (function () {
             <div class="vip-mcard-body">
               <div>
                 <strong>Vault ${sel.safeRate}%/day</strong>
-                <span>Demo interest vault</span>
+                <span>Interest vault</span>
               </div>
               <button type="button" class="btn btn-ghost btn-sm w-full" data-go="account/safe">Open Vault</button>
             </div>
@@ -788,7 +785,7 @@ TP.AccountUI = (function () {
               <strong class="text-green text-xs">Completed</strong>
             </div>
             <div class="ac-rec-row"><span>Amount</span><strong class="text-gold">${TP.Fmt.money(h.amount)}</strong></div>
-            ${h.bonus > 0 ? `<div class="ac-rec-row"><span>Demo Bonus</span><strong class="text-green">+${TP.Fmt.money(h.bonus)}</strong></div>` : ''}
+            ${h.bonus > 0 ? `<div class="ac-rec-row"><span>Bonus</span><strong class="text-green">+${TP.Fmt.money(h.bonus)}</strong></div>` : ''}
             <div class="ac-rec-row"><span>Mode</span><strong>${TP.Fmt.esc(h.method)}</strong></div>
             <div class="ac-rec-row"><span>Time</span><strong>${TP.Fmt.dateTime(h.ts)}</strong></div>
             <div class="ac-rec-row"><span>Order number</span><strong>${TP.Fmt.esc(h.orderNo)}<button type="button" class="ac-copy-btn" data-copy="${TP.Fmt.esc(h.orderNo)}" data-copy-label="Order copied">Copy</button></strong></div>
@@ -839,7 +836,7 @@ TP.AccountUI = (function () {
         });
         TP.Sound.coin();
         const extra = res && res.bonus > 0 ? ` (+${TP.Fmt.money(res.bonus)} bonus)` : '';
-        TP.UI.toast(`Added ${TP.Fmt.money(depAmount)} demo coins${extra}!`, 'success');
+        TP.UI.toast(`Added ${TP.Fmt.money(depAmount)} to your balance${extra}!`, 'success');
         renderDeposit(root);
       } catch (err) {
         TP.UI.toast(err.message || 'Top-up failed.', 'error');
@@ -849,7 +846,7 @@ TP.AccountUI = (function () {
     });
   }
 
-  // ---------- 5. Demo Vault / Withdraw History ----------
+  // ---------- 5. Vault / Withdraw History ----------
   function renderWithdraw(root) {
     const u = TP.API.getUser();
     const all = TP.API.getVaultHistory();
@@ -862,11 +859,11 @@ TP.AccountUI = (function () {
 
     root.innerHTML = `
       <div class="screen">
-        ${TP.UI.topBar({ title: 'Demo Vault Log', back: 'account' })}
+        ${TP.UI.topBar({ title: 'Vault Log', back: 'account' })}
 
         <section class="card">
           <div class="flex items-center justify-between mb-2">
-            <strong class="text-sm">Move Coins to Demo Vault</strong>
+            <strong class="text-sm">Move Coins to Vault</strong>
             <span class="text-xs text-muted">Avail: <strong class="text-gold">${TP.Fmt.money(u.balance)}</strong></span>
           </div>
           <div class="flex gap-2">
@@ -875,18 +872,18 @@ TP.AccountUI = (function () {
               <input type="number" id="vlAmt" value="100" min="10">
             </div>
             <select id="vlDest" style="background:#0e1116;border:1px solid #3a4352;border-radius:10px;color:#f2f4f7;padding:0 10px;font:inherit;font-size:12px">
-              <option value="Demo Vault">Demo Vault</option>
+              <option value="Vault">Vault</option>
               <option value="Saved Coins">Saved Coins</option>
             </select>
           </div>
-          <button type="button" class="btn btn-primary btn-block mt-2" id="vlSubmit">Move to Vault (Demo)</button>
+          <button type="button" class="btn btn-primary btn-block mt-2" id="vlSubmit">Move to Vault</button>
           <p class="text-xs text-muted" style="margin:6px 0 0">Virtual transfer log only — no real bank, UPI, or cash-out gateway.</p>
         </section>
 
         <div class="ac-filter-chips mt-3">
           ${[
             ['all', 'All'],
-            ['vault', 'Demo Vault'],
+            ['vault', 'Vault'],
             ['saved', 'Saved Coins']
           ].map(([k, lbl]) => `
             <button type="button" class="ac-fchip ${vaultFilter === k ? 'active' : ''}" data-vf="${k}">${lbl}</button>
@@ -910,7 +907,7 @@ TP.AccountUI = (function () {
             <div class="ac-rec-row"><span>Order number</span><strong style="font-size:10.5px">${TP.Fmt.esc(r.orderNo)}<button type="button" class="ac-copy-btn" data-copy="${TP.Fmt.esc(r.orderNo)}" data-copy-label="Order copied">Copy</button></strong></div>
             <div class="ac-rec-row"><span>Ref</span><strong>${TP.Fmt.esc(r.ref)}</strong></div>
           </div>
-        `).join('') : emptyState('No Demo Vault transfer records found.')}
+        `).join('') : emptyState('No Vault transfer records found.')}
       </div>
     `;
 
@@ -993,7 +990,7 @@ TP.AccountUI = (function () {
     if (clr) clr.addEventListener('click', () => { txDate = ''; renderTransactions(root); });
   }
 
-  // ---------- 7. Demo Vault / Safe ----------
+  // ---------- 7. Vault / Safe ----------
   function renderSafe(root) {
     const s = TP.API.getSafeInfo();
     root.innerHTML = `
@@ -1008,7 +1005,7 @@ TP.AccountUI = (function () {
           <div class="ac-bal-num" style="margin:8px 0">${fmtCoins(s.safeBalance)} <small style="font-size:14px;color:#ffb547;font-weight:600">coins</small></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
             <div style="background:#0e1116;border:1px solid #2a313d;border-radius:10px;padding:9px">
-              <div class="text-xs text-muted">Accrued (Demo)</div>
+              <div class="text-xs text-muted">Accrued</div>
               <strong class="text-gold tabular text-sm">₹${s.accruedExact.toFixed(4)}</strong>
             </div>
             <div style="background:#0e1116;border:1px solid #2a313d;border-radius:10px;padding:9px">
@@ -1037,7 +1034,7 @@ TP.AccountUI = (function () {
             <button type="button" class="btn btn-primary" style="flex:1" id="sfIn">Move In</button>
             <button type="button" class="btn btn-ghost" style="flex:1" id="sfOut">Move Out</button>
           </div>
-          <p class="text-xs text-muted" style="margin:8px 0 0">Total demo interest earned: <strong>${TP.Fmt.money(s.totalEarned)}</strong> · Calculated every minute on virtual Vault balance.</p>
+          <p class="text-xs text-muted" style="margin:8px 0 0">Total interest earned: <strong>${TP.Fmt.money(s.totalEarned)}</strong> · Calculated every minute on Vault balance.</p>
         </section>
       </div>
     `;
@@ -1066,7 +1063,7 @@ TP.AccountUI = (function () {
       try {
         const amt = TP.API.claimSafeInterest();
         TP.Sound.win();
-        TP.UI.toast(`Claimed ${TP.Fmt.money(amt)} Vault demo interest!`, 'success');
+        TP.UI.toast(`Claimed ${TP.Fmt.money(amt)} Vault interest!`, 'success');
         renderSafe(root);
       } catch (err) { TP.UI.toast(err.message, 'error'); }
     });
@@ -1081,14 +1078,14 @@ TP.AccountUI = (function () {
       <div class="screen">
         ${TP.UI.topBar({ title: 'Wallet details', back: 'account' })}
         <section class="dep-bal-card text-center">
-          <div class="text-xs text-muted">Total Demo Balance</div>
+          <div class="text-xs text-muted">Total Balance</div>
           <div style="font-size:32px;font-weight:800;margin:6px 0" class="tabular">${fmtCoins(total)} <small style="font-size:15px;color:#ffb547;font-weight:600">coins</small></div>
           <div class="vip-bar"><div class="vip-bar-fill" style="width:${mainPct}%"></div></div>
           <div class="vip-bar-meta"><span>Main: ${mainPct}%</span><span>Vault: ${100 - mainPct}%</span></div>
         </section>
         <div class="ac-hist-grid">
           <div class="card text-center"><div class="text-xs text-muted">Main Play Wallet</div><strong class="text-gold tabular" style="font-size:18px;display:block;margin-top:4px">${fmtCoins(s.mainBalance)}</strong></div>
-          <div class="card text-center"><div class="text-xs text-muted">Demo Vault</div><strong class="text-green tabular" style="font-size:18px;display:block;margin-top:4px">${fmtCoins(s.safeBalance)}</strong></div>
+          <div class="card text-center"><div class="text-xs text-muted">Vault</div><strong class="text-green tabular" style="font-size:18px;display:block;margin-top:4px">${fmtCoins(s.safeBalance)}</strong></div>
         </div>
         <div class="ac-quick4 mt-3 card" style="padding:14px 10px">
           <button type="button" class="ac-qbtn" data-go="account/deposit"><span class="ac-qico">${svgIcon(ICONS.plus, 20, 2)}</span><span>Add coins</span></button>
@@ -1155,7 +1152,7 @@ TP.AccountUI = (function () {
             </div>
           </div>
           <div class="ledger-row"><span>UID</span><strong class="text-gold">${TP.Fmt.esc(u.uid)}</strong></div>
-          <div class="ledger-row" style="margin-bottom:0"><span>Engine Mode</span><span class="badge ${TP.API.isLive ? 'badge-green' : 'badge-orange'}">${TP.API.isLive ? 'LIVE SERVER' : 'LOCAL DEMO'}</span></div>
+          <div class="ledger-row" style="margin-bottom:0"><span>Engine Mode</span><span class="badge ${TP.API.isLive ? 'badge-green' : 'badge-orange'}">${TP.API.isLive ? 'LIVE SERVER' : 'LOCAL SYNC'}</span></div>
         </section>
 
         <section class="ac-menu-panel">
@@ -1163,7 +1160,7 @@ TP.AccountUI = (function () {
           <button type="button" class="ac-mrow" id="stLangBtn"><span class="ac-mico">🌐</span><span>Language</span><span class="ac-mval">${TP.Fmt.esc(lang)}</span><span class="ac-mchev">›</span></button>
         </section>
 
-        <button type="button" class="btn btn-red btn-block mt-3" id="stResetBtn">Reset Demo Balance &amp; Progress</button>
+        <button type="button" class="btn btn-red btn-block mt-3" id="stResetBtn">Reset Balance &amp; Progress</button>
       </div>
     `;
     TP.UI.bindTopBar(root);

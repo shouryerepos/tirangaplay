@@ -1,7 +1,7 @@
 /* =====================================================================
    TirangaPlay · Plinko — HTML5 Canvas Neon Peg Pyramid Game
    Fair binomial crypto-RNG drops across 8 / 12 / 16 rows & 3 risk tiers.
-   ~99.0% RTP exact binomial paytables. Virtual demo coins only.
+   ~99.0% RTP exact binomial paytables · 18+ only.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -418,7 +418,7 @@ TP.PlinkoUI = (function () {
                 <button type="button" class="arc-cta-sec ${autoOn ? 'active' : ''}" id="pkAutoBtn">${autoOn ? 'Stop Auto' : 'Auto'}</button>
               </div>
 
-              <div class="arc-note">Virtual demo coins only · Fair binomial crypto-RNG · Up to 10,000× Extreme</div>
+              <div class="arc-note">Fair binomial crypto-RNG · Up to 10,000× Extreme</div>
             </div>
           </div>
         </div>

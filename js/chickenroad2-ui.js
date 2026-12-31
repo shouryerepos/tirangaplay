@@ -293,7 +293,7 @@ TP.ChickenRoad2UI = (function () {
           <p><strong>How to play:</strong> Pick your stake and difficulty (<code>Easy</code>, <code>Medium</code>, <code>Hard</code>, or <code>Hardcore</code>), then tap <strong>PLAY</strong>. Hop lane-by-lane across the road grates.</p>
           <p style="margin-top:8px">Every safe step turns the lane into a golden coin and unlocks the next multiplier. Tap <strong>CASH OUT</strong> anytime or <strong>GO</strong> to keep going. Spacebar also hops on desktop!</p>
           <p style="margin-top:8px"><strong>Fair Math:</strong> Every step uses Web Crypto RNG calibrated to <strong>96.0% RTP</strong> across all 4 risk levels.</p>
-          <p style="margin-top:8px;color:#93a2cd">Virtual demo coins only — no real money or redeemable value.</p>
+          <p style="margin-top:8px;color:#93a2cd">Real money gaming · 18+ only.</p>
         </div>
       `
     });
