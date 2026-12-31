@@ -776,7 +776,8 @@ TP.App = (function () {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.showToast('Please enter a valid email.', 'error');
       if (!otpSent && hasClerk()) return TP.UI.showToast('Tap Send OTP first.', 'error');
       if (code.length !== 6) return TP.UI.showToast('Enter the 6-digit OTP code.', 'error');
-      if (pass.length < 6) return TP.UI.showToast('New password must be at least 6 characters.', 'error');
+      if (hasClerk() && pass.length < 8) return TP.UI.showToast('New password must be at least 8 characters.', 'error');
+      if (!hasClerk() && pass.length < 6) return TP.UI.showToast('New password must be at least 6 characters.', 'error');
       if (pass !== conf) return TP.UI.showToast('Passwords do not match.', 'error');
 
       const btn = root.querySelector('#rsSubmit');
