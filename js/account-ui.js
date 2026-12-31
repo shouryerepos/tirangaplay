@@ -242,7 +242,7 @@ TP.AccountUI = (function () {
           <div class="ac-quick4">
             <button type="button" class="ac-qbtn" data-go="account/wallet"><span class="ac-qico wallet">👛</span><span>Wallet</span></button>
             <button type="button" class="ac-qbtn" data-go="account/deposit"><span class="ac-qico dep">💰</span><span>Add Coins</span></button>
-            <button type="button" class="ac-qbtn" data-go="account/withdraw"><span class="ac-qico wd">🏦</span><span>Demo Vault</span></button>
+            <button type="button" class="ac-qbtn" data-go="account/withdraw"><span class="ac-qico wd">${TP.API.getWageringInfo().unlocked ? '🏦' : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ffc247" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'}</span><span>${TP.API.getWageringInfo().unlocked ? 'Demo Vault' : 'Locked'}</span></button>
             <button type="button" class="ac-qbtn" data-go="account/vip"><span class="ac-qico vip">💎</span><span>VIP</span></button>
           </div>
         </section>
@@ -650,6 +650,7 @@ TP.AccountUI = (function () {
   // ---------- 4. Demo Vault / Withdraw History ----------
   function renderWithdraw(root) {
     const u = TP.API.getUser();
+    const wag = TP.API.getWageringInfo();
     const all = TP.API.getVaultHistory();
     const list = all.filter((r) => {
       if (vaultFilter === 'vault' && !r.dest.toLowerCase().includes('vault')) return false;
@@ -667,6 +668,12 @@ TP.AccountUI = (function () {
             <strong class="text-sm">Move Coins to Demo Vault</strong>
             <span class="text-xs text-muted">Avail: <strong class="text-gold">${TP.Fmt.money(u.balance)}</strong></span>
           </div>
+          ${!wag.unlocked ? `
+            <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,194,71,.08);border:1px solid rgba(255,194,71,.28);color:#ffc247;font-size:11.5px;margin-bottom:8px">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              <span>Withdrawal unlocks at 5× deposit turnover (${TP.Fmt.money(wag.turnover)} / ${TP.Fmt.money(wag.required)} · ${wag.pct}%)</span>
+            </div>
+          ` : ''}
           <div class="flex gap-2">
             <div class="input-wrap" style="flex:1">
               <span class="input-prefix">₹</span>
@@ -677,7 +684,10 @@ TP.AccountUI = (function () {
               <option value="Saved Coins">Saved Coins</option>
             </select>
           </div>
-          <button type="button" class="btn btn-orange btn-block mt-2" id="vlSubmit">Move to Vault (Demo)</button>
+          <button type="button" class="btn btn-orange btn-block mt-2" id="vlSubmit" style="display:flex;align-items:center;justify-content:center;gap:6px">
+            ${wag.unlocked ? '' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'}
+            <span>${wag.unlocked ? 'Move to Vault (Demo)' : 'Locked · Complete 5× Turnover'}</span>
+          </button>
           <p class="text-xs text-muted" style="margin:6px 0 0">Virtual transfer log only — no real bank, UPI, or cash-out gateway.</p>
         </section>
 
@@ -891,7 +901,7 @@ TP.AccountUI = (function () {
         </div>
         <div class="ac-quick4 mt-3 card" style="padding:14px 10px">
           <button type="button" class="ac-qbtn" data-go="account/deposit"><span class="ac-qico dep">💰</span><span>Add Coins</span></button>
-          <button type="button" class="ac-qbtn" data-go="account/withdraw"><span class="ac-qico wd">🏦</span><span>Demo Vault</span></button>
+          <button type="button" class="ac-qbtn" data-go="account/withdraw"><span class="ac-qico wd">${TP.API.getWageringInfo().unlocked ? '🏦' : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ffc247" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'}</span><span>${TP.API.getWageringInfo().unlocked ? 'Demo Vault' : 'Locked'}</span></button>
           <button type="button" class="ac-qbtn" data-go="account/safe"><span class="ac-qico vip">🔐</span><span>Safe</span></button>
           <button type="button" class="ac-qbtn" data-go="account/transactions"><span class="ac-qico wallet">🧾</span><span>Records</span></button>
         </div>

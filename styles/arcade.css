@@ -198,6 +198,7 @@
 .arc-seg button.active.risk-low { background: #12b76a; }
 .arc-seg button.active.risk-medium { background: #ff8a1f; }
 .arc-seg button.active.risk-high { background: #f04438; }
+.arc-seg button.active.risk-extreme { background: #2563eb; }
 
 .arc-cta-row {
   display: flex;

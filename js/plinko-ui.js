@@ -10,20 +10,33 @@ TP.PlinkoUI = (function () {
     8: {
       low: [5.6, 2.1, 1.1, 1.0, 0.5, 1.0, 1.1, 2.1, 5.6],
       medium: [13, 3, 1.3, 0.7, 0.4, 0.7, 1.3, 3, 13],
-      high: [29, 4, 1.5, 0.3, 0.2, 0.3, 1.5, 4, 29]
+      high: [29, 4, 1.5, 0.3, 0.2, 0.3, 1.5, 4, 29],
+      extreme: [48, 5.2, 0.8, 0.2, 0.1, 0.2, 0.8, 5.2, 48]
     },
     12: {
       low: [10, 3, 1.6, 1.4, 1.1, 1.0, 0.5, 1.0, 1.1, 1.4, 1.6, 3, 10],
       medium: [33, 11, 4, 2, 1.1, 0.6, 0.3, 0.6, 1.1, 2, 4, 11, 33],
-      high: [170, 24, 8.1, 2, 0.7, 0.2, 0.2, 0.2, 0.7, 2, 8.1, 24, 170]
+      high: [170, 24, 8.1, 2, 0.7, 0.2, 0.2, 0.2, 0.7, 2, 8.1, 24, 170],
+      extreme: [360, 38, 7.2, 1.5, 0.4, 0.2, 0.1, 0.2, 0.4, 1.5, 7.2, 38, 360]
     },
     16: {
       low: [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1.0, 0.5, 1.0, 1.1, 1.2, 1.4, 1.4, 2, 9, 16],
       medium: [110, 41, 10, 5, 3, 1.5, 1.0, 0.5, 0.3, 0.5, 1.0, 1.5, 3, 5, 10, 41, 110],
-      high: [1000, 130, 26, 9, 4, 2, 0.2, 0.2, 0.2, 0.2, 0.2, 2, 4, 9, 26, 130, 1000]
+      high: [1000, 130, 26, 9, 4, 2, 0.2, 0.2, 0.2, 0.2, 0.2, 2, 4, 9, 26, 130, 1000],
+      extreme: [10000, 213, 22, 5, 2, 0.9, 0.3, 0.2, 0.1, 0.2, 0.3, 0.9, 2, 5, 22, 213, 10000]
     }
   };
   const STAKE_PRESETS = [10, 50, 100, 500];
+  const BALL_COUNTS = [1, 10, 20, 50, 100];
+  const PRESETS = {
+    classic: { label: 'Classic', risk: 'low', rows: 12 },
+    balanced: { label: 'Balanced', risk: 'medium', rows: 12 },
+    wild: { label: 'Wild', risk: 'high', rows: 16 },
+    extreme: { label: 'Extreme', risk: 'extreme', rows: 16 }
+  };
+  let turboOn = false;
+  let ballsPerDrop = 1;
+  let presetKey = 'balanced';
 
   let hostRoot = null;
   let canvas = null;
@@ -368,30 +381,65 @@ TP.PlinkoUI = (function () {
               </div>
 
               <div>
-                <div class="arc-field-head"><span>Risk Level</span><strong id="pkRiskLbl">${risk.toUpperCase()}</strong></div>
-                <div class="arc-seg" id="pkRiskSeg">
-                  ${['low', 'medium', 'high'].map((rk) => `<button type="button" class="${risk === rk ? `active risk-${rk}` : ''}" data-pk-risk="${rk}">${rk.charAt(0).toUpperCase() + rk.slice(1)}</button>`).join('')}
+                <div class="arc-field-head"><span>Turbo Mode</span><strong id="pkTurboLbl">${turboOn ? 'ON' : 'OFF'}</strong></div>
+                <button type="button" class="arc-cta-sec${turboOn ? ' active' : ''}" id="pkTurboBtn" style="width:100%;min-height:38px">Turbo Mode: ${turboOn ? 'ON' : 'OFF'}</button>
+              </div>
+
+              <div>
+                <div class="arc-field-head"><span>Balls per drop</span><strong id="pkTotalBetLbl">Total: ${TP.Fmt.money(stake * ballsPerDrop)}</strong></div>
+                <div class="arc-seg" id="pkBatchSeg" style="grid-template-columns:repeat(5,1fr)">
+                  ${BALL_COUNTS.map((cnt) => `<button type="button" class="${ballsPerDrop === cnt ? 'active' : ''}" data-pk-batch="${cnt}">${cnt}</button>`).join('')}
                 </div>
               </div>
 
               <div>
-                <div class="arc-field-head"><span>Rows</span><strong id="pkRowsLbl">${rows} Rows · 99% RTP</strong></div>
+                <div class="arc-field-head"><span>Risk Level</span><strong id="pkRiskLbl">${risk.toUpperCase()}</strong></div>
+                <div class="arc-seg" id="pkRiskSeg" style="grid-template-columns:repeat(4,1fr)">
+                  ${['low', 'medium', 'high', 'extreme'].map((rk) => `<button type="button" class="${risk === rk ? `active risk-${rk}` : ''}" data-pk-risk="${rk}">${rk.charAt(0).toUpperCase() + rk.slice(1)}</button>`).join('')}
+                </div>
+              </div>
+
+              <div>
+                <div class="arc-field-head"><span>Rows</span><strong id="pkRowsLbl">${rows} Rows · ${rows === 16 && risk === 'extreme' ? '96.9' : '99'}% RTP</strong></div>
                 <div class="arc-seg" id="pkRowsSeg">
                   ${[8, 12, 16].map((r) => `<button type="button" class="${rows === r ? 'active' : ''}" data-pk-rows="${r}">${r}</button>`).join('')}
                 </div>
               </div>
 
+              <div>
+                <div class="arc-field-head"><span>Presets</span></div>
+                <div class="arc-seg" id="pkPresetSeg" style="grid-template-columns:repeat(4,1fr)">
+                  ${Object.keys(PRESETS).map((pk) => `<button type="button" class="${presetKey === pk ? 'active' : ''}" data-pk-preset="${pk}">${PRESETS[pk].label}</button>`).join('')}
+                </div>
+              </div>
+
               <div class="arc-cta-row">
-                <button type="button" class="arc-cta green" id="pkDropBtn">Drop Ball</button>
+                <button type="button" class="arc-cta green" id="pkDropBtn">Bet · ${ballsPerDrop} Ball${ballsPerDrop > 1 ? 's' : ''}</button>
                 <button type="button" class="arc-cta-sec ${autoOn ? 'active' : ''}" id="pkAutoBtn">${autoOn ? 'Stop Auto' : 'Auto'}</button>
               </div>
 
-              <div class="arc-note">Virtual demo coins only · Fair binomial crypto-RNG · ~99.0% RTP</div>
+              <div class="arc-note">Virtual demo coins only · Fair binomial crypto-RNG · Up to 10,000× Extreme</div>
             </div>
           </div>
         </div>
       </div>
     `;
+  }
+
+  function updateBatchUI() {
+    if (!hostRoot) return;
+    const tb = hostRoot.querySelector('#pkTotalBetLbl');
+    if (tb) tb.textContent = `Total: ${TP.Fmt.money(stake * ballsPerDrop)}`;
+    const db = hostRoot.querySelector('#pkDropBtn');
+    if (db) db.textContent = `Bet · ${ballsPerDrop} Ball${ballsPerDrop > 1 ? 's' : ''}`;
+  }
+
+  function dropBatch() {
+    const n = ballsPerDrop;
+    const gap = turboOn ? 35 : 95;
+    for (let i = 0; i < n; i++) {
+      setTimeout(() => { if (hostRoot) dropBall(); }, i * gap);
+    }
   }
 
   function bind() {
@@ -407,18 +455,35 @@ TP.PlinkoUI = (function () {
       stake = Math.max(TP_CONFIG.MIN_BET, Math.min(TP_CONFIG.MAX_BET, Math.round(Number(inp.value) || 20)));
       inp.value = stake;
       hostRoot.querySelectorAll('[data-pk-chip]').forEach((b) => b.classList.toggle('active', Number(b.dataset.pkChip) === stake));
+      updateBatchUI();
     });
-    hostRoot.querySelector('#pkHalf').addEventListener('click', () => { stake = Math.max(TP_CONFIG.MIN_BET, Math.round(stake / 2)); inp.value = stake; });
-    hostRoot.querySelector('#pkDouble').addEventListener('click', () => { stake = Math.min(TP_CONFIG.MAX_BET, Math.round(stake * 2)); inp.value = stake; });
+    hostRoot.querySelector('#pkHalf').addEventListener('click', () => { stake = Math.max(TP_CONFIG.MIN_BET, Math.round(stake / 2)); inp.value = stake; updateBatchUI(); });
+    hostRoot.querySelector('#pkDouble').addEventListener('click', () => { stake = Math.min(TP_CONFIG.MAX_BET, Math.round(stake * 2)); inp.value = stake; updateBatchUI(); });
     hostRoot.querySelector('#pkMax').addEventListener('click', () => {
-      stake = Math.max(TP_CONFIG.MIN_BET, Math.min(TP_CONFIG.MAX_BET, Math.floor(TP.API.getUser().balance) || 20));
+      stake = Math.max(TP_CONFIG.MIN_BET, Math.min(TP_CONFIG.MAX_BET, Math.floor((TP.API.getUser().balance || 20) / ballsPerDrop) || 10));
       inp.value = stake;
+      updateBatchUI();
     });
     hostRoot.querySelectorAll('[data-pk-chip]').forEach((btn) => {
       btn.addEventListener('click', () => {
         stake = Number(btn.dataset.pkChip) || 20;
         inp.value = stake;
         hostRoot.querySelectorAll('[data-pk-chip]').forEach((b) => b.classList.toggle('active', b === btn));
+        updateBatchUI();
+      });
+    });
+    hostRoot.querySelector('#pkTurboBtn').addEventListener('click', (e) => {
+      turboOn = !turboOn;
+      e.currentTarget.classList.toggle('active', turboOn);
+      e.currentTarget.textContent = `Turbo Mode: ${turboOn ? 'ON' : 'OFF'}`;
+      const tl = hostRoot.querySelector('#pkTurboLbl');
+      if (tl) tl.textContent = turboOn ? 'ON' : 'OFF';
+    });
+    hostRoot.querySelectorAll('[data-pk-batch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ballsPerDrop = Number(btn.dataset.pkBatch) || 1;
+        hostRoot.querySelectorAll('[data-pk-batch]').forEach((b) => b.classList.toggle('active', Number(b.dataset.pkBatch) === ballsPerDrop));
+        updateBatchUI();
       });
     });
     hostRoot.querySelectorAll('[data-pk-risk]').forEach((btn) => {
@@ -429,6 +494,8 @@ TP.PlinkoUI = (function () {
         });
         const lbl = hostRoot.querySelector('#pkRiskLbl');
         if (lbl) lbl.textContent = risk.toUpperCase();
+        const rLbl = hostRoot.querySelector('#pkRowsLbl');
+        if (rLbl) rLbl.textContent = `${rows} Rows · ${rows === 16 && risk === 'extreme' ? '96.9' : '99'}% RTP`;
         renderBins();
       });
     });
@@ -439,13 +506,37 @@ TP.PlinkoUI = (function () {
         pegHits.clear();
         hostRoot.querySelectorAll('[data-pk-rows]').forEach((b) => b.classList.toggle('active', Number(b.dataset.pkRows) === rows));
         const lbl = hostRoot.querySelector('#pkRowsLbl');
-        if (lbl) lbl.textContent = `${rows} Rows · 99% RTP`;
+        if (lbl) lbl.textContent = `${rows} Rows · ${rows === 16 && risk === 'extreme' ? '96.9' : '99'}% RTP`;
         renderBins();
         resizeCanvas();
         drawFrame(performance.now());
       });
     });
-    hostRoot.querySelector('#pkDropBtn').addEventListener('click', dropBall);
+    hostRoot.querySelectorAll('[data-pk-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.pkPreset;
+        const p = PRESETS[key];
+        if (!p) return;
+        presetKey = key;
+        risk = p.risk;
+        rows = p.rows;
+        balls = [];
+        pegHits.clear();
+        hostRoot.querySelectorAll('[data-pk-preset]').forEach((b) => b.classList.toggle('active', b === btn));
+        hostRoot.querySelectorAll('[data-pk-risk]').forEach((b) => {
+          b.className = b.dataset.pkRisk === risk ? `active risk-${risk}` : '';
+        });
+        hostRoot.querySelectorAll('[data-pk-rows]').forEach((b) => b.classList.toggle('active', Number(b.dataset.pkRows) === rows));
+        const lbl = hostRoot.querySelector('#pkRiskLbl');
+        if (lbl) lbl.textContent = risk.toUpperCase();
+        const rLbl = hostRoot.querySelector('#pkRowsLbl');
+        if (rLbl) rLbl.textContent = `${rows} Rows · ${rows === 16 && risk === 'extreme' ? '96.9' : '99'}% RTP`;
+        renderBins();
+        resizeCanvas();
+        drawFrame(performance.now());
+      });
+    });
+    hostRoot.querySelector('#pkDropBtn').addEventListener('click', dropBatch);
     hostRoot.querySelector('#pkAutoBtn').addEventListener('click', () => toggleAuto());
   }
 

@@ -1,526 +1,431 @@
 /* =====================================================================
-   Tiranga Play · Win Go — Activity Hub & All 7 Sub-Screens
-   - #activity            (Hub: Today's/Total bonus, Bonus details, 5 icons,
-                           Gifts + Attendance cards, Virtual Promo cards)
-   - #activity/award      (Daily mission / Weekly tasks + Collection record)
-   - #activity/rebate     (Real-time betting rebate + One-Click + History)
-   - #activity/jackpot    (Super Jackpot win-streak tiers)
-   - #activity/firstgift  (First Gift 30% virtual bonus details)
-   - #activity/wheel      (Invite Wheel daily spin mini-game)
-   - #activity/gifts      (Gift Code redemption + History + Notes)
-   - #activity/attendance (7-day consecutive check-in streak)
+   TirangaPlay · Rewards (Activity) Screen — Clean Navy Row Layout
+   Zero emoji, zero cartoon art, zero poster tiles.
+   Line SVG icons (20px, 1.6px stroke) + Neutral Rows + 5x Wagering Bar
+   + Self-contained conic-gradient Wheel (X500 weight 0 decorative slice).
    ===================================================================== */
 window.TP = window.TP || {};
 
 TP.ActivityUI = (function () {
+  const ICONS = {
+    medal: '<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M9 9L6 3h12l-3 6"/><path d="M12 11v6M9.5 14h5"/></svg>',
+    coins: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M14.5 9.5a5 5 0 1 1-5 5"/></svg>',
+    calendar: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
+    percent: '<svg viewBox="0 0 24 24"><path d="M19 5L5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>',
+    users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><path d="M16 7a3 3 0 1 1 0 6M22 20a5.5 5.5 0 0 0-4-5.2"/></svg>',
+    wheel: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>',
+    gift: '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13"/><path d="M12 8C10 5 7 5 7 7s3 1 5 1zm0 0c2-3 5-3 5-1s-3 1-5 1z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+  };
+
   let missionTab = 'daily';
-  let wheelAngle = 0;
-  let spinning = false;
 
-  function openBonusDetails() {
-    const sum = TP.API.getBonusSummary();
-    TP.UI.openDialog({
-      title: 'Bonus Details',
-      body: `
-        <div class="act-sum-cols mb-2" style="background:rgba(10,18,44,.5);border-radius:12px;padding:10px;border:1px solid var(--line)">
-          <div class="act-sum-col"><span>Today's bonus</span><strong class="text-green">${TP.Fmt.money(sum.todayBonus)}</strong></div>
-          <div class="act-sum-col"><span>Total bonus</span><strong class="text-gold">${TP.Fmt.money(sum.totalBonus)}</strong></div>
-        </div>
-        ${sum.records.map((r) => `
-          <div class="ledger-row">
-            <div><strong class="text-sm">${TP.Fmt.esc(r.label)}</strong><div class="text-xs text-muted">${TP.Fmt.dateTime(r.ts)}</div></div>
-            <strong class="text-green tabular">+${TP.Fmt.money(r.amount)}</strong>
-          </div>
-        `).join('') || '<div class="text-muted text-sm text-center" style="padding:18px 0">No bonus records yet. Claim Attendance, Gifts, Wheel, or Missions!</div>'}
-      `
+  // ---------- Self-Contained Wheel Controller (exact user spec) ----------
+  function mountWheel(root, onAfterSpin) {
+    const cfg = TP.API.getRewardConfig();
+    const w = cfg.spinWeights || {};
+    const SEGMENTS = [
+      { label: 'X0', weight: Number(w.X0 ?? 25) },
+      { label: 'X1', weight: Number(w.X1 ?? 30) },
+      { label: 'X2', weight: Number(w.X2 ?? 20) },
+      { label: 'X3', weight: Number(w.X3 ?? 12) },
+      { label: 'X5', weight: Number(w.X5 ?? 7) },
+      { label: 'X500', weight: 0 }, // decorative slice, never lands
+      { label: 'X10', weight: Number(w.X10 ?? 4) },
+      { label: 'X20', weight: Number(w.X20 ?? 1.5) },
+      { label: 'X50', weight: Number(w.X50 ?? 0.4) }
+    ];
+    const BASE = Number(cfg.spinBase || 470);
+    const N = SEGMENTS.length;
+    const STEP = 360 / N;
+
+    const wheel = root.querySelector('#wheel');
+    const labels = root.querySelector('#wheelLabels');
+    const btn = root.querySelector('#spinBtn');
+    const countEl = root.querySelector('#spinCount');
+    const badgeEl = root.querySelector('#rwSpinBadge');
+    const out = root.querySelector('#wheelResult');
+    if (!wheel || !labels || !btn) return;
+
+    const stops = SEGMENTS.map((s, i) => {
+      const fill = s.label === 'X500' ? '#3a2a10' : (i % 2 ? '#26326b' : '#1f2a52');
+      return `${fill} ${i * STEP}deg ${(i + 1) * STEP}deg`;
+    }).join(',');
+    wheel.style.background = `conic-gradient(${stops})`;
+    labels.innerHTML = '';
+
+    SEGMENTS.forEach((s, i) => {
+      const a = i * STEP + STEP / 2;
+      const b = document.createElement('b');
+      b.textContent = s.label;
+      b.style.transform = `rotate(${a}deg) translateY(-102px) rotate(${-a}deg) translate(-50%,-50%)`;
+      labels.appendChild(b);
+    });
+
+    const loadState = () => {
+      try {
+        return JSON.parse(localStorage.getItem('wheelState') || '{"spins":0,"firstDone":false}');
+      } catch {
+        return { spins: 0, firstDone: false };
+      }
+    };
+    const state = loadState();
+    let rotation = Number(localStorage.getItem('wheelRotation') || 0);
+    wheel.style.transform = `rotate(${rotation}deg)`;
+
+    const save = () => {
+      try { localStorage.setItem('wheelState', JSON.stringify(state)); } catch { /* */ }
+    };
+    const renderCount = () => {
+      if (countEl) countEl.textContent = String(state.spins);
+      if (badgeEl) badgeEl.textContent = `${state.spins} spin${state.spins === 1 ? '' : 's'}`;
+      btn.disabled = state.spins < 1;
+    };
+    renderCount();
+
+    // Default server-sync hook: credits bonus balance (locked until 5x wagering)
+    window.onSpinResult = (amount, mult) => {
+      TP.API.recordWheelSpin(amount, mult);
+      if (onAfterSpin) onAfterSpin(amount, mult);
+    };
+    window.grantSpin = (n = 1) => { state.spins += Number(n) || 1; save(); renderCount(); };
+    window.setSpins = (n) => { state.spins = Math.max(0, Number(n) || 0); save(); renderCount(); };
+
+    function pick() {
+      if (!state.firstDone) return 1; // forced X1 on first ever spin
+      const pool = SEGMENTS.filter((s) => s.weight > 0);
+      const total = pool.reduce((a, s) => a + s.weight, 0);
+      let r = Math.random() * total;
+      for (const s of pool) {
+        r -= s.weight;
+        if (r <= 0) return SEGMENTS.indexOf(s);
+      }
+      return 1;
+    }
+
+    btn.addEventListener('click', () => {
+      if (state.spins < 1 || btn.disabled) return;
+      state.spins -= 1;
+      save();
+      renderCount();
+      btn.disabled = true;
+      if (out) out.textContent = '';
+
+      const idx = pick();
+      const centre = idx * STEP + STEP / 2;
+      const jitter = (Math.random() * 2 - 1) * (STEP * 0.28);
+      const curMod = ((rotation % 360) + 360) % 360;
+      const want = ((360 - centre) - curMod + 360) % 360;
+      rotation += 360 * 5 + want + jitter;
+      wheel.style.transform = `rotate(${rotation}deg)`;
+      TP.Sound.tap();
+
+      setTimeout(() => {
+        const seg = SEGMENTS[idx];
+        const mult = Number(seg.label.slice(1));
+        const amount = mult === 0 ? 0 : Math.round(mult * BASE + (Math.random() * 20 - 10));
+        if (out) {
+          out.className = 'wheelResult' + (amount ? '' : ' zero');
+          out.textContent = amount ? `You won ₹${amount} (bonus locked)` : 'No luck this time';
+        }
+        state.firstDone = true;
+        save();
+        try { localStorage.setItem('wheelRotation', String(rotation)); } catch { /* */ }
+        if (amount > 0) TP.Sound.cashout();
+        if (window.onSpinResult) window.onSpinResult(amount, mult);
+        btn.disabled = state.spins < 1;
+      }, 4100);
     });
   }
 
-  function openCollectionRecord() {
-    const m = TP.API.getActivityMissions();
-    TP.UI.openDialog({
-      title: 'Collection Record',
-      body: m.records.map((r) => `
-        <div class="ledger-row">
-          <div><strong class="text-sm">${TP.Fmt.esc(r.label)}</strong><div class="text-xs text-muted">${TP.Fmt.dateTime(r.ts)}</div></div>
-          <strong class="text-green tabular">+${TP.Fmt.money(r.amount)}</strong>
-        </div>
-      `).join('') || '<div class="text-muted text-sm text-center" style="padding:18px 0">No task rewards collected yet.</div>'
-    });
-  }
-
-  // ---------- HUB ----------
+  // ---------- 1. Main REWARDS Hub ----------
   function renderHub(root) {
-    const sum = TP.API.getBonusSummary();
-    const rebate = TP.API.getRebateInfo();
-    const attend = TP.API.getAttendanceInfo();
-    const wheel = TP.API.getWheelInfo();
-    const fg = TP.API.getFirstGiftInfo();
+    const ov = TP.API.getRewardsOverview();
+    const wag = ov.wagering;
+    const t = ov.tasks;
+    const streakDots = Array.from({ length: 7 }).map((_, i) => `<i class="${i < t.dailyDeposit.streak ? 'on' : ''}"></i>`).join('');
 
     root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'Activity', back: 'home', rightBadge: true })}
+      <div class="screen rw-screen">
+        ${TP.UI.topBar({ title: 'Rewards', back: 'home', rightBadge: true })}
 
-        <section class="act-summary">
-          <div class="act-sum-cols">
-            <div class="act-sum-col"><span>Today's bonus</span><strong>${TP.Fmt.money(sum.todayBonus)}</strong></div>
-            <div class="act-sum-col"><span>Total bonus</span><strong>${TP.Fmt.money(sum.totalBonus)}</strong></div>
+        <section class="rw-card">
+          <div class="rw-sum-label">Claimable now</div>
+          <div class="rw-sum-num" id="rwClaimable">${TP.Fmt.money(ov.claimableNow)}</div>
+          <div class="rw-stat-chips">
+            <div class="rw-chip"><span>Rebate earned</span><strong class="green">${TP.Fmt.money(ov.rebateEarned)}</strong></div>
+            <div class="rw-chip"><span>Bonus locked</span><strong class="gold">${TP.Fmt.money(ov.bonusLocked)}</strong></div>
+            <div class="rw-chip"><span>Wagering</span><strong>${wag.pct}%</strong></div>
           </div>
-          <button type="button" class="act-bonus-btn" id="actBonusDetails">Bonus details</button>
         </section>
 
-        <div class="act-icon-grid">
-          <button type="button" class="act-tile-btn" data-go="activity/award">
-            <span class="act-tile-ico coral">🏅</span>
-            <span>Activity<br>Award</span>
-          </button>
-          <button type="button" class="act-tile-btn" data-go="activity/rebate">
-            <span class="act-tile-ico amber">💰${rebate.claimable >= 0.01 ? '<i class="act-dot"></i>' : ''}</span>
-            <span>Betting<br>rebate</span>
-          </button>
-          <button type="button" class="act-tile-btn" data-go="activity/jackpot">
-            <span class="act-tile-ico mint">🏆</span>
-            <span>Super<br>Jackpot</span>
-          </button>
-          <button type="button" class="act-tile-btn" data-go="activity/firstgift">
-            <span class="act-tile-ico violet">🎁${fg.canClaim ? '<i class="act-dot"></i>' : ''}</span>
-            <span>First<br>gift</span>
-          </button>
-          <button type="button" class="act-tile-btn" data-go="activity/wheel">
-            <span class="act-tile-ico rose">🎡${!wheel.spunToday ? '<i class="act-dot"></i>' : ''}</span>
-            <span>Invite<br>Wheel</span>
-          </button>
+        <section class="rw-card">
+          <div class="rw-wag-head">
+            <span>${TP.Fmt.money(wag.turnover)} / ${TP.Fmt.money(wag.required)}</span>
+            <span class="rw-wag-status${wag.unlocked ? ' open' : ''}">${wag.unlocked ? 'Unlocked' : `${ICONS.lock} Locked`}</span>
+          </div>
+          <div class="rw-wag-bar"><div class="rw-wag-fill${wag.unlocked ? ' open' : ''}" style="width:${wag.pct}%"></div></div>
+          <div class="rw-wag-cap">Withdrawal unlocks at ${wag.mult}x deposit turnover</div>
+        </section>
+
+        <div class="rw-sec-label"><span>Reward Tasks</span><span>Bonus rules</span></div>
+        <div class="rw-tasks">
+          <div class="rw-row">
+            <div class="rw-ico">${ICONS.medal}</div>
+            <div class="rw-body">
+              <div class="rw-title">Loss back</div>
+              <div class="rw-sub">₹${t.lossBack.reward} back on ₹${t.lossBack.threshold.toLocaleString('en-IN')} net loss · daily, needs ₹${t.lossBack.turnoverReq.toLocaleString('en-IN')} turnover</div>
+              <div class="rw-prog"><i class="${t.lossBack.canClaim || t.lossBack.claimed ? 'done' : ''}" style="width:${t.lossBack.pct}%"></i></div>
+            </div>
+            <div class="rw-right">
+              <span class="rw-reward">₹${t.lossBack.reward}</span>
+              <button type="button" class="rw-claim${t.lossBack.canClaim ? ' ready' : ''}" id="rwClaimLB" ${t.lossBack.canClaim ? '' : 'disabled'}>${t.lossBack.claimed ? 'Done' : 'Claim'}</button>
+            </div>
+          </div>
+
+          <div class="rw-row">
+            <div class="rw-ico">${ICONS.calendar}</div>
+            <div class="rw-body">
+              <div class="rw-title">Daily deposit</div>
+              <div class="rw-sub">Deposit ₹${t.dailyDeposit.target}, get ₹${t.dailyDeposit.reward} daily</div>
+              <div class="rw-streak" aria-label="${t.dailyDeposit.streak} of 7 days">${streakDots}</div>
+            </div>
+            <div class="rw-right">
+              <span class="rw-reward">₹${t.dailyDeposit.reward}</span>
+              <button type="button" class="rw-claim${t.dailyDeposit.canClaim ? ' ready' : ''}" id="rwClaimDD" ${t.dailyDeposit.canClaim ? '' : 'disabled'}>${t.dailyDeposit.claimed ? 'Done' : 'Claim'}</button>
+            </div>
+          </div>
+
+          <div class="rw-row">
+            <div class="rw-ico">${ICONS.coins}</div>
+            <div class="rw-body">
+              <div class="rw-title">Deposit bonus</div>
+              <div class="rw-sub">${t.depositBonus.pctRate}% extra on every deposit, max ₹${t.depositBonus.cap}</div>
+              <div class="rw-prog"><i class="${t.depositBonus.canClaim ? 'done' : ''}" style="width:${t.depositBonus.pct}%"></i></div>
+            </div>
+            <div class="rw-right">
+              <span class="rw-reward">${t.depositBonus.reward > 0 ? TP.Fmt.money(t.depositBonus.reward) : `Max ₹${t.depositBonus.cap}`}</span>
+              <button type="button" class="rw-claim${t.depositBonus.canClaim ? ' ready' : ''}" id="rwClaimDB" ${t.depositBonus.canClaim ? '' : 'disabled'}>Claim</button>
+            </div>
+          </div>
+
+          <div class="rw-row">
+            <div class="rw-ico">${ICONS.percent}</div>
+            <div class="rw-body">
+              <div class="rw-title">Betting rebate</div>
+              <div class="rw-sub">${ov.cfg.rebatePct}% of turnover, auto-credited to main balance</div>
+              <div class="rw-prog"><i class="${t.rebate.canClaim ? 'done' : ''}" style="width:${t.rebate.pct}%"></i></div>
+            </div>
+            <div class="rw-right">
+              <span class="rw-reward">${TP.Fmt.money(t.rebate.reward)}</span>
+              <button type="button" class="rw-claim${t.rebate.canClaim ? ' ready' : ''}" id="rwClaimRB" ${t.rebate.canClaim ? '' : 'disabled'}>Claim</button>
+            </div>
+          </div>
+
+          <div class="rw-row">
+            <div class="rw-ico">${ICONS.users}</div>
+            <div class="rw-body">
+              <div class="rw-title">Invite wheel</div>
+              <div class="rw-sub">Invite ${t.inviteWheel.inviteTarget} friends and deposit ₹${t.inviteWheel.minDeposit} (${t.inviteWheel.inviteCount}/${t.inviteWheel.inviteTarget})</div>
+              <div class="rw-prog"><i class="${t.inviteWheel.canClaim ? 'done' : ''}" style="width:${t.inviteWheel.pct}%"></i></div>
+            </div>
+            <div class="rw-right">
+              <span class="rw-reward">${t.inviteWheel.rewardLabel}</span>
+              <button type="button" class="rw-claim${t.inviteWheel.canClaim ? ' ready' : ''}" id="rwClaimIV" ${t.inviteWheel.canClaim ? '' : 'disabled'}>Claim</button>
+            </div>
+          </div>
         </div>
 
-        <div class="act-dual-cards">
-          <button type="button" class="act-feature-card" data-go="activity/gifts">
-            <div class="act-fc-art gifts">🧧</div>
-            <div class="act-fc-body">
-              <strong>Gifts</strong>
-              <span>Enter redemption code to receive virtual rewards</span>
+        <section class="rw-wheel-card">
+          <div class="rw-wheel-head">
+            <strong>Reward Wheel</strong>
+            <span class="rw-spin-badge" id="rwSpinBadge">0 spins</span>
+          </div>
+          <div class="wheelWrap">
+            <div class="wheelPointer"></div>
+            <div class="wheel" id="wheel" aria-label="Reward wheel">
+              <div class="wheelLabels" id="wheelLabels"></div>
             </div>
-          </button>
-          <button type="button" class="act-feature-card" data-go="activity/attendance">
-            <div class="act-fc-art attend">${attend.claimedToday ? '✅' : '📅'}</div>
-            <div class="act-fc-body">
-              <strong>Attendance bonus</strong>
-              <span>Consecutive check-in days earn higher virtual bonus</span>
-            </div>
-          </button>
+            <div class="wheelHub"><span id="spinCount">0</span><small>spins</small></div>
+          </div>
+          <div class="wheelFoot">
+            <p>Invite 20 friends and deposit ₹200 for one spin. First spin always pays out (₹460–₹480). Later milestones pay flat ₹500.</p>
+            <button type="button" class="spinBtn" id="spinBtn" disabled>Spin</button>
+          </div>
+          <div class="wheelResult" id="wheelResult" role="status"></div>
+        </section>
+
+        <div class="rw-sub-links">
+          <button type="button" class="rw-slink" data-go="activity/gifts">${ICONS.gift}<span>Gift Code</span></button>
+          <button type="button" class="rw-slink" data-go="activity/attendance">${ICONS.calendar}<span>Check-In</span></button>
+          <button type="button" class="rw-slink" data-go="activity/award">${ICONS.medal}<span>Missions</span></button>
         </div>
 
-        <button type="button" class="act-promo-card" data-go="activity/firstgift">
-          <div class="act-promo-art teal">
-            <div>
-              <strong>FIRST TOP-UP BONUS</strong>
-              <small>Up to 30% extra virtual demo coins (max ₹200)</small>
-            </div>
-            <span style="font-size:36px">🎁</span>
+        <div class="rw-sec-label"><span>Claims History</span><span>${ov.history.length}</span></div>
+        <section class="rw-card">
+          <div class="rw-hist-list">
+            ${ov.history.length ? ov.history.slice(0, 15).map((r) => `
+              <div class="rw-hist-row">
+                <div>
+                  <strong>${TP.Fmt.esc(r.label)}</strong>
+                  <small>${TP.Fmt.dateTime(r.ts)}${r.locked ? ' · Bonus locked' : ''}</small>
+                </div>
+                <span class="rw-hist-amt${r.kind === 'rebate' ? ' main' : ''}">${r.amount > 0 ? `+${TP.Fmt.money(r.amount)}` : '₹0.00'}</span>
+              </div>
+            `).join('') : '<div class="text-xs text-muted text-center" style="padding:14px 0">No claims recorded yet. Complete a task above to earn demo rewards.</div>'}
           </div>
-          <div class="act-promo-foot">💸 First Demo Top-Up Bonus</div>
-        </button>
-
-        <button type="button" class="act-promo-card" data-go="aviator">
-          <div class="act-promo-art sky">
-            <div>
-              <strong>AVIATOR SPECIAL CHALLENGE</strong>
-              <small>Fly high, cash out before crash & build rebate volume</small>
-            </div>
-            <span style="font-size:36px">✈️</span>
-          </div>
-          <div class="act-promo-foot">✈️ Aviator Multiplier Challenge</div>
-        </button>
+        </section>
       </div>
     `;
+
     TP.UI.bindTopBar(root);
-    root.querySelector('#actBonusDetails').addEventListener('click', openBonusDetails);
+
+    const bindClaim = (id, fn) => {
+      const el = root.querySelector(id);
+      if (!el) return;
+      el.addEventListener('click', () => {
+        try {
+          const res = fn();
+          TP.Sound.coin();
+          if (typeof res === 'object' && res && res.kind === 'spin') {
+            if (window.grantSpin) window.grantSpin(1);
+            TP.UI.showToast('Unlocked 1 Reward Wheel spin!', 'success');
+          } else {
+            TP.UI.showToast(`Claimed ${TP.Fmt.money(typeof res === 'object' ? res.amount : res)}!`, 'success');
+          }
+          renderHub(root);
+        } catch (err) {
+          TP.UI.showToast(err.message || 'Not eligible yet.', 'error');
+        }
+      });
+    };
+    bindClaim('#rwClaimLB', () => TP.API.claimLossBack());
+    bindClaim('#rwClaimDD', () => TP.API.claimDailyDeposit());
+    bindClaim('#rwClaimDB', () => TP.API.claimDepositBonus());
+    bindClaim('#rwClaimRB', () => TP.API.claimRebate());
+    bindClaim('#rwClaimIV', () => TP.API.claimInviteMilestone());
+
+    mountWheel(root, () => {
+      const upd = TP.API.getRewardsOverview();
+      const bLock = root.querySelector('.rw-stat-chips .gold');
+      if (bLock) bLock.textContent = TP.Fmt.money(upd.bonusLocked);
+    });
   }
 
-  // ---------- 1. ACTIVITY AWARD (Daily / Weekly Missions) ----------
+  // ---------- Sub-screens (clean navy theme, zero emoji) ----------
   function renderAward(root) {
     const data = TP.API.getActivityMissions();
     const list = missionTab === 'daily' ? data.daily : data.weekly;
     root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'Activity Award', back: 'activity' })}
-
-        <div class="sub-banner orange">
-          <div>
-            <h2>Activity Award</h2>
-            <p>Complete daily or weekly Win Go tasks to earn virtual bonus coins. Unclaimed tasks reset at the end of each period.</p>
-          </div>
-          <span class="sub-banner-ico">🎁</span>
-        </div>
-
-        <div class="flex justify-between items-center mt-2">
-          <span class="text-xs text-muted">Progress tracks Win Go volume live</span>
-          <button type="button" class="badge badge-blue" id="awRecords" style="padding:5px 10px">Collection record</button>
-        </div>
-
+      <div class="screen rw-sub-screen">
+        ${TP.UI.topBar({ title: 'Missions', back: 'activity' })}
         <div class="act-seg" role="tablist">
-          <button type="button" role="tab" class="act-seg-btn ${missionTab === 'daily' ? 'active' : ''}" aria-selected="${missionTab === 'daily'}" data-mtab="daily">Daily mission</button>
-          <button type="button" role="tab" class="act-seg-btn ${missionTab === 'weekly' ? 'active' : ''}" aria-selected="${missionTab === 'weekly'}" data-mtab="weekly">Weekly tasks</button>
+          <button type="button" class="${missionTab === 'daily' ? 'active' : ''}" data-mt="daily">Daily</button>
+          <button type="button" class="${missionTab === 'weekly' ? 'active' : ''}" data-mt="weekly">Weekly</button>
         </div>
-
-        ${list.map((m) => {
-          const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
-          return `
-            <div class="mission-card">
-              <div class="mission-head">
-                <span class="mission-tag ${m.period}">${m.period === 'daily' ? 'Daily mission' : 'Weekly tasks'}</span>
-                <span class="text-xs ${m.claimed ? 'text-green' : m.canClaim ? 'text-gold' : 'text-muted'}">${m.claimed ? 'Claimed' : m.canClaim ? 'Ready!' : 'Unfinished'}</span>
+        <div class="rw-tasks">
+          ${list.map((m) => `
+            <div class="rw-row">
+              <div class="rw-ico">${ICONS.medal}</div>
+              <div class="rw-body">
+                <div class="rw-title">${TP.Fmt.esc(m.title)}</div>
+                <div class="rw-sub">${TP.Fmt.money(m.progress)} / ${TP.Fmt.money(m.target)} volume</div>
+                <div class="rw-prog"><i class="${m.canClaim || m.claimed ? 'done' : ''}" style="width:${Math.min(100, Math.round((m.progress / m.target) * 100))}%"></i></div>
               </div>
-              <div class="mission-body">
-                <div class="mission-row">
-                  <span>🎯 ${TP.Fmt.esc(m.title)}</span>
-                  <span class="text-red tabular">${Math.floor(m.progress)} / ${m.target}</span>
-                </div>
-                <div class="mission-bar"><div class="mission-fill" style="width:${pct}%"></div></div>
-                <div class="mission-award">
-                  <span class="text-muted">Award amount</span>
-                  <strong class="text-gold tabular">${TP.Fmt.money(m.reward)}</strong>
-                </div>
-                ${m.claimed
-                  ? `<button type="button" class="btn btn-ghost btn-block btn-sm" disabled>Collected</button>`
-                  : m.canClaim
-                    ? `<button type="button" class="btn btn-green btn-block btn-sm" data-mclaim="${m.id}">Claim ${TP.Fmt.money(m.reward)}</button>`
-                    : `<button type="button" class="btn btn-ghost btn-block btn-sm" data-go="wingo/30">to complete</button>`}
+              <div class="rw-right">
+                <span class="rw-reward">₹${m.reward}</span>
+                <button type="button" class="rw-claim${m.canClaim ? ' ready' : ''}" data-mclaim="${m.id}" ${m.canClaim ? '' : 'disabled'}>${m.claimed ? 'Done' : 'Claim'}</button>
               </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-    TP.UI.bindTopBar(root);
-    root.querySelector('#awRecords').addEventListener('click', openCollectionRecord);
-    root.querySelectorAll('[data-mtab]').forEach((b) => b.addEventListener('click', () => {
-      missionTab = b.dataset.mtab;
-      TP.Sound.tap();
-      renderAward(root);
-    }));
-    root.querySelectorAll('[data-mclaim]').forEach((b) => b.addEventListener('click', () => {
-      try {
-        const amt = TP.API.claimMission(b.dataset.mclaim);
-        TP.Sound.win();
-        TP.UI.toast(`Mission reward +${TP.Fmt.money(amt)} claimed!`, 'success');
-        renderAward(root);
-      } catch (err) { TP.UI.toast(err.message, 'warning'); }
-    }));
-  }
-
-  // ---------- 2. BETTING REBATE ----------
-  function renderRebate(root) {
-    const info = TP.API.getRebateInfo();
-    root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'Rebate', back: 'activity' })}
-
-        <div class="act-seg">
-          <button type="button" class="act-seg-btn active">All</button>
-          <button type="button" class="act-seg-btn">Win Go</button>
-        </div>
-
-        <section class="rebate-hero">
-          <div class="flex items-center justify-between">
-            <strong class="text-sm">Total betting rebate</strong>
-            <span class="badge badge-blue">Real-time count</span>
-          </div>
-          <div class="rebate-val">${info.claimable.toFixed(2)}</div>
-          <div class="text-xs text-muted">Current VIP rate: <strong class="text-gold">${info.ratePct}</strong> on Win Go virtual volume (₹${info.pendingTurnover.toFixed(2)} pending)</div>
-
-          <div class="rebate-dual">
-            <div class="rebate-mini"><span>Today rebate</span><strong>${info.todayRebate.toFixed(2)}</strong></div>
-            <div class="rebate-mini"><span>Total rebate</span><strong>${info.totalRebate.toFixed(2)}</strong></div>
-          </div>
-
-          <button type="button" class="btn ${info.claimable >= 0.01 ? 'btn-primary' : 'btn-ghost'} btn-block" id="rbClaimBtn" ${info.claimable < 0.01 ? 'disabled' : ''}>One-Click Rebate</button>
-        </section>
-
-        <div class="sec-head"><div class="sec-title"><span class="sec-bar"></span><span>Rebate history</span></div></div>
-
-        ${info.history.length ? info.history.map((r) => `
-          <div class="card">
-            <div class="flex items-center justify-between">
-              <div><strong class="text-sm">${TP.Fmt.esc(r.game)}</strong><div class="text-xs text-muted">${TP.Fmt.dateTime(r.ts)}</div></div>
-              <span class="text-xs text-green font-bold">Completed</span>
-            </div>
-            <div class="rebate-tl">
-              <div class="rebate-tl-row"><span>Betting volume</span><strong class="tabular">${Number(r.turnover).toFixed(2)}</strong></div>
-              <div class="rebate-tl-row"><span>Rebate rate</span><strong class="text-red">${TP.Fmt.esc(r.ratePct)}</strong></div>
-              <div class="rebate-tl-row"><span>Rebate amount</span><strong class="text-orange tabular">${Number(r.amount).toFixed(2)}</strong></div>
-            </div>
-          </div>
-        `).join('') : '<div class="card text-center text-muted text-sm">No rebate claims yet. Play Win Go to build real-time rebate!</div>'}
-      </div>
-    `;
-    TP.UI.bindTopBar(root);
-    root.querySelector('#rbClaimBtn')?.addEventListener('click', () => {
-      try {
-        const amt = TP.API.claimRebate();
-        TP.Sound.coin();
-        TP.UI.toast(`Claimed +${TP.Fmt.money(amt)} rebate!`, 'success');
-        renderRebate(root);
-      } catch (err) { TP.UI.toast(err.message, 'warning'); }
-    });
-  }
-
-  // ---------- 3. SUPER JACKPOT ----------
-  function renderJackpot(root) {
-    const jp = TP.API.getJackpotInfo();
-    root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'Super Jackpot', back: 'activity' })}
-        <div class="sub-banner violet">
-          <div>
-            <h2>Super Jackpot</h2>
-            <p>Hit consecutive winning rounds in Win Go to unlock virtual streak bonuses!</p>
-          </div>
-          <span class="sub-banner-ico">🏆</span>
-        </div>
-        <div class="home-stats">
-          <div class="hstat"><strong class="text-green">${jp.currentStreak}</strong><span>Current Streak</span></div>
-          <div class="hstat"><strong class="text-gold">${jp.bestStreak}</strong><span>Best Streak</span></div>
-          <div class="hstat"><strong class="text-orange">₹500</strong><span>Top Tier</span></div>
-        </div>
-        ${jp.tiers.map((t) => `
-          <div class="card flex items-center justify-between gap-2 mt-2">
-            <div><strong class="text-sm">${TP.Fmt.esc(t.label)}</strong><div class="text-xs text-muted">Bonus: <strong class="text-gold">${TP.Fmt.money(t.reward)}</strong></div></div>
-            ${t.claimed
-              ? `<span class="badge badge-green">Claimed</span>`
-              : t.canClaim
-                ? `<button type="button" class="btn btn-green btn-sm" data-jpclaim="${t.id}">Claim</button>`
-                : `<button type="button" class="btn btn-ghost btn-sm" data-go="wingo/30">Play</button>`}
-          </div>
-        `).join('')}
-      </div>
-    `;
-    TP.UI.bindTopBar(root);
-    root.querySelectorAll('[data-jpclaim]').forEach((b) => b.addEventListener('click', () => {
-      try {
-        const amt = TP.API.claimJackpot(b.dataset.jpclaim);
-        TP.Sound.win();
-        TP.UI.toast(`Jackpot bonus +${TP.Fmt.money(amt)}!`, 'success');
-        renderJackpot(root);
-      } catch (err) { TP.UI.toast(err.message, 'warning'); }
-    }));
-  }
-
-  // ---------- 4. FIRST GIFT ----------
-  function renderFirstGift(root) {
-    const fg = TP.API.getFirstGiftInfo();
-    root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'First Gift Details', back: 'activity' })}
-        <div class="sub-banner orange">
-          <div>
-            <h2>First Gift Bonus</h2>
-            <p>New demo accounts earn 30% extra virtual coins on their first Add Coins top-up (up to ₹200.00).</p>
-          </div>
-          <span class="sub-banner-ico">🎁</span>
-        </div>
-
-        <table class="gift-table">
-          <thead><tr><th>Condition</th><th>Bonus Reward</th><th>Bonus Limit</th></tr></thead>
-          <tbody>
-            <tr>
-              <td>First demo top-up<br>for new accounts</td>
-              <td>Total <strong class="text-red">30%</strong> extra<br>virtual demo coins</td>
-              <td><strong class="text-gold">₹200.00</strong></td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="card mt-3 text-center">
-          <div class="text-xs text-muted">First Top-Up Detected: <strong class="text-gold">${TP.Fmt.money(fg.firstTopupAmount)}</strong></div>
-          <div class="text-sm mt-1 mb-2">Eligible Bonus: <strong class="text-green">${TP.Fmt.money(fg.potential)}</strong></div>
-          ${fg.claimed
-            ? `<button type="button" class="btn btn-ghost btn-block" disabled>Already Claimed</button>`
-            : fg.canClaim
-              ? `<button type="button" class="btn btn-green btn-block" id="fgClaim">Claim +${TP.Fmt.money(fg.potential)}</button>`
-              : `<button type="button" class="btn btn-primary btn-block" id="fgAddCoins">Add Virtual Demo Coins</button>`}
-        </div>
-        <div class="card text-xs text-muted">Demo entertainment reward only — virtual coins are non-redeemable.</div>
-      </div>
-    `;
-    TP.UI.bindTopBar(root);
-    root.querySelector('#fgClaim')?.addEventListener('click', () => {
-      try {
-        const amt = TP.API.claimFirstGift();
-        TP.Sound.win();
-        TP.UI.toast(`First Gift +${TP.Fmt.money(amt)} claimed!`, 'success');
-        renderFirstGift(root);
-      } catch (err) { TP.UI.toast(err.message, 'warning'); }
-    });
-    root.querySelector('#fgAddCoins')?.addEventListener('click', () => {
-      TP.UI.openAddCoinsDialog();
-    });
-    if (!renderFirstGift._bound) {
-      renderFirstGift._bound = true;
-      TP.API.onWallet(() => {
-        if (location.hash === '#activity/firstgift') {
-          const out = document.getElementById('screenOutlet');
-          if (out) renderFirstGift(out);
-        }
-      });
-    }
-  }
-
-  // ---------- 5. INVITE WHEEL ----------
-  function renderWheel(root) {
-    const info = TP.API.getWheelInfo();
-    const sliceDeg = 360 / info.slices.length;
-    root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'Invite Wheel', back: 'activity' })}
-        <div class="sub-banner orange">
-          <div>
-            <h2>Daily Bonus Wheel</h2>
-            <p>Spin once per day to win up to ₹200 in virtual demo coins!</p>
-          </div>
-          <span class="sub-banner-ico">🎡</span>
-        </div>
-
-        <div class="wheel-wrap">
-          <div class="wheel-pointer"></div>
-          <div class="wheel-disc" id="wheelDisc" style="transform:rotate(${wheelAngle}deg)">
-            ${info.slices.map((v, i) => {
-              const deg = i * sliceDeg + sliceDeg / 2 - 90;
-              return `<span class="wheel-lbl" style="transform:rotate(${deg}deg) translateX(74px)">₹${v}</span>`;
-            }).join('')}
-          </div>
-          <button type="button" class="wheel-center" id="wheelSpinBtn" ${info.spunToday ? 'disabled' : ''}>${info.spunToday ? 'DONE' : 'SPIN'}</button>
-        </div>
-
-        <div class="card text-center">
-          <div class="text-sm">${info.spunToday ? 'Today’s free spin is used. Come back tomorrow!' : 'Tap SPIN to claim today’s random virtual bonus.'}</div>
-        </div>
-      </div>
-    `;
-    TP.UI.bindTopBar(root);
-    root.querySelector('#wheelSpinBtn')?.addEventListener('click', () => {
-      if (spinning) return;
-      try {
-        const res = TP.API.spinInviteWheel();
-        spinning = true;
-        const targetSliceAngle = res.index * sliceDeg + sliceDeg / 2;
-        wheelAngle += 360 * 5 + (360 - targetSliceAngle - (wheelAngle % 360));
-        const disc = root.querySelector('#wheelDisc');
-        if (disc) disc.style.transform = `rotate(${wheelAngle}deg)`;
-        TP.Sound.tap();
-        setTimeout(() => {
-          spinning = false;
-          TP.Sound.win();
-          TP.UI.toast(`Wheel landed on +${TP.Fmt.money(res.reward)}!`, 'success');
-          renderWheel(root);
-        }, 3300);
-      } catch (err) {
-        TP.UI.toast(err.message, 'warning');
-      }
-    });
-  }
-
-  // ---------- 6. GIFTS (Redemption Code) ----------
-  function renderGifts(root) {
-    const hist = TP.API.getGiftHistory();
-    root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'Gifts', back: 'activity' })}
-        <div class="sub-banner blue">
-          <div>
-            <h2>Hi!</h2>
-            <p>We have a gift for you. Try demo codes: <strong>TIRANGA50</strong>, <strong>WINGO100</strong>, <strong>WELCOME500</strong>, <strong>BONUS25</strong>.</p>
-          </div>
-          <span class="sub-banner-ico">👑</span>
-        </div>
-
-        <div class="card mt-3">
-          <strong class="text-sm">Please enter the gift code below</strong>
-          <div class="field mt-2"><div class="input-wrap"><input type="text" id="gfInput" placeholder="Please enter gift code" style="text-transform:uppercase"></div></div>
-          <button type="button" class="btn btn-primary btn-block" id="gfReceiveBtn">Receive</button>
-        </div>
-
-        <div class="card mt-3">
-          <strong class="text-sm">History</strong>
-          ${hist.length ? hist.map((h) => `
-            <div class="ledger-row mt-2">
-              <div><strong class="text-sm">${TP.Fmt.esc(h.code)}</strong><div class="text-xs text-muted">${TP.Fmt.dateTime(h.ts)}</div></div>
-              <strong class="text-green tabular">+${TP.Fmt.money(h.amount)}</strong>
-            </div>
-          `).join('') : '<div class="text-muted text-sm text-center" style="padding:20px 0">No data yet</div>'}
-        </div>
-
-        <div class="card mt-3">
-          <strong class="text-sm">Redemption Notes</strong>
-          <ul class="text-xs text-muted" style="margin:8px 0 0;padding-left:18px;line-height:1.5">
-            <li>Each demo code can be claimed once per browser profile.</li>
-            <li>Virtual bonus coins are credited immediately to your play balance.</li>
-          </ul>
-        </div>
-      </div>
-    `;
-    TP.UI.bindTopBar(root);
-    root.querySelector('#gfReceiveBtn').addEventListener('click', () => {
-      try {
-        const res = TP.API.redeemCode(root.querySelector('#gfInput').value);
-        TP.Sound.win();
-        TP.UI.toast(`Received +${TP.Fmt.money(res.amount)} from ${res.code}!`, 'success');
-        renderGifts(root);
-      } catch (err) {
-        TP.UI.toast(err.message, 'error');
-      }
-    });
-  }
-
-  // ---------- 7. ATTENDANCE BONUS (7-Day Streak) ----------
-  function renderAttendance(root) {
-    const info = TP.API.getAttendanceInfo();
-    root.innerHTML = `
-      <div class="screen">
-        ${TP.UI.topBar({ title: 'Attendance Bonus', back: 'activity' })}
-        <div class="sub-banner orange">
-          <div>
-            <h2>${info.claimedToday ? `Day ${((info.streak - 1) % 7) + 1} Checked In ✓` : `Day ${info.dayNumber} Streak`}</h2>
-            <p>Check in daily to unlock higher consecutive virtual rewards up to ₹500 on Day 7!</p>
-          </div>
-          <span class="sub-banner-ico">📅</span>
-        </div>
-
-        <div class="attend-grid">
-          ${info.tiers.map((t) => `
-            <div class="attend-cell ${t.day === 7 ? 'day7' : ''} ${t.done ? 'done' : t.active ? 'active' : ''}">
-              <span>Day ${t.day} ${t.done ? '✓' : ''}</span>
-              <strong>₹${t.reward}</strong>
             </div>
           `).join('')}
         </div>
-
-        <div class="card mt-3 text-center">
-          <button type="button" class="btn ${info.claimedToday ? 'btn-ghost' : 'btn-orange'} btn-block" id="atClaimBtn" ${info.claimedToday ? 'disabled' : ''}>
-            ${info.claimedToday ? 'Checked In Today ✓' : `Check In & Claim ₹${info.nextReward}`}
-          </button>
-          <div class="text-xs text-muted mt-2">Total check-in days recorded: ${info.streak}</div>
-        </div>
       </div>
     `;
     TP.UI.bindTopBar(root);
-    root.querySelector('#atClaimBtn')?.addEventListener('click', () => {
+    root.querySelectorAll('[data-mt]').forEach((b) => b.addEventListener('click', () => { missionTab = b.dataset.mt; renderAward(root); }));
+    root.querySelectorAll('[data-mclaim]').forEach((b) => b.addEventListener('click', () => {
+      try {
+        const r = TP.API.claimMission(b.dataset.mclaim);
+        TP.Sound.coin();
+        TP.UI.showToast(`Claimed ₹${r}!`, 'success');
+        renderAward(root);
+      } catch (e) { TP.UI.showToast(e.message, 'error'); }
+    }));
+  }
+
+  function renderGifts(root) {
+    const hist = TP.API.getGiftHistory();
+    root.innerHTML = `
+      <div class="screen rw-sub-screen">
+        ${TP.UI.topBar({ title: 'Gift Codes', back: 'activity' })}
+        <section class="rw-card">
+          <div class="rw-title" style="margin-bottom:8px">Redeem Demo Code</div>
+          <input type="text" class="gift-code-input" id="gfInput" placeholder="WELCOME500 / WINGO100 / TIRANGA50" autocomplete="off">
+          <button type="button" class="btn btn-primary btn-block mt-2" id="gfSubmit" style="min-height:44px">Redeem Code</button>
+        </section>
+        <div class="rw-sec-label"><span>History</span><span>${hist.length}</span></div>
+        <section class="rw-card">
+          <div class="rw-hist-list">
+            ${hist.length ? hist.map((g) => `
+              <div class="rw-hist-row">
+                <div><strong>${TP.Fmt.esc(g.code)}</strong><small>${TP.Fmt.dateTime(g.ts)}</small></div>
+                <span class="rw-hist-amt main">+${TP.Fmt.money(g.amount)}</span>
+              </div>
+            `).join('') : '<div class="text-xs text-muted text-center" style="padding:12px 0">No gift codes redeemed yet.</div>'}
+          </div>
+        </section>
+      </div>
+    `;
+    TP.UI.bindTopBar(root);
+    root.querySelector('#gfSubmit').addEventListener('click', () => {
+      try {
+        const res = TP.API.redeemCode(root.querySelector('#gfInput').value);
+        TP.Sound.coin();
+        TP.UI.showToast(`Redeemed ₹${res.amount}!`, 'success');
+        renderGifts(root);
+      } catch (e) { TP.UI.showToast(e.message, 'error'); }
+    });
+  }
+
+  function renderAttendance(root) {
+    const info = TP.API.getAttendanceInfo();
+    root.innerHTML = `
+      <div class="screen rw-sub-screen">
+        ${TP.UI.topBar({ title: 'Daily Check-In', back: 'activity' })}
+        <section class="rw-card">
+          <div class="rw-sum-label">Consecutive Streak</div>
+          <div class="rw-sum-num">${info.streak} day${info.streak === 1 ? '' : 's'}</div>
+        </section>
+        <div class="att-grid mt-2">
+          ${info.tiers.map((t, i) => `
+            <div class="att-card${t.active ? ' active' : ''}${t.done ? ' done' : ''}${i === 6 ? ' wide' : ''}">
+              <span class="att-day">Day ${t.day}</span>
+              <span class="att-amt">₹${t.reward}</span>
+            </div>
+          `).join('')}
+        </div>
+        <button type="button" class="btn btn-primary btn-block mt-3" id="attClaimBtn" style="min-height:46px" ${info.claimedToday ? 'disabled' : ''}>
+          ${info.claimedToday ? 'Checked in today' : `Claim Day ${info.dayNumber} (₹${info.nextReward})`}
+        </button>
+      </div>
+    `;
+    TP.UI.bindTopBar(root);
+    const btn = root.querySelector('#attClaimBtn');
+    if (btn) btn.addEventListener('click', () => {
       try {
         const amt = TP.API.claimDailyCheckIn();
-        TP.Sound.win();
-        TP.UI.toast(`Attendance reward +${TP.Fmt.money(amt)}!`, 'success');
+        TP.Sound.coin();
+        TP.UI.showToast(`Checked in! +₹${amt}`, 'success');
         renderAttendance(root);
-      } catch (err) { TP.UI.toast(err.message, 'warning'); }
+      } catch (e) { TP.UI.showToast(e.message, 'error'); }
     });
   }
 
   function render(root, sub) {
-    if (sub === 'award') return renderAward(root);
-    if (sub === 'rebate') return renderRebate(root);
-    if (sub === 'jackpot') return renderJackpot(root);
-    if (sub === 'firstgift') return renderFirstGift(root);
-    if (sub === 'wheel') return renderWheel(root);
-    if (sub === 'gifts') return renderGifts(root);
-    if (sub === 'attendance') return renderAttendance(root);
+    const s = String(sub || '').toLowerCase();
+    if (s === 'award') return renderAward(root);
+    if (s === 'gifts') return renderGifts(root);
+    if (s === 'attendance') return renderAttendance(root);
     return renderHub(root);
   }
 

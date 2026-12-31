@@ -597,6 +597,23 @@ TP.API = (function () {
   ];
   const WHEEL_SLICES = [5, 10, 20, 50, 15, 25, 100, 200];
 
+  const DEFAULT_REWARD_CONFIG = {
+    lossBackAmount: 50,
+    lossBackThreshold: 1000,
+    lossBackTurnoverReq: 1000,
+    dailyDepositTarget: 500,
+    dailyDepositReward: 10,
+    depositBonusPct: 10,
+    depositBonusCap: 200,
+    rebatePct: 0.06,
+    wageringMult: 5,
+    inviteTarget: 20,
+    inviteMinDeposit: 200,
+    inviteFlatReward: 500,
+    spinBase: 470,
+    spinWeights: { X0: 25, X1: 30, X2: 20, X3: 12, X5: 7, X10: 4, X20: 1.5, X50: 0.4, X100: 0.1 }
+  };
+
   function ensureActivity() {
     if (!local.activity || typeof local.activity !== 'object') local.activity = {};
     const a = local.activity;
@@ -612,7 +629,41 @@ TP.API = (function () {
     if (typeof a.firstGiftClaimed !== 'boolean') a.firstGiftClaimed = false;
     if (typeof a.lastWheelDate !== 'string') a.lastWheelDate = '';
     if (typeof a.lastCheckIn !== 'string') a.lastCheckIn = '';
+    if (typeof a.bonusLocked !== 'number' || !Number.isFinite(a.bonusLocked)) a.bonusLocked = 0;
+    if (!Array.isArray(a.claimedLossBackDates)) a.claimedLossBackDates = [];
+    if (!Array.isArray(a.claimedDailyDeposits)) a.claimedDailyDeposits = [];
+    if (!Array.isArray(a.claimedDepositBonusIds)) a.claimedDepositBonusIds = [];
+    if (typeof a.inviteCount !== 'number') a.inviteCount = 0;
+    if (typeof a.inviteMilestonesClaimed !== 'number') a.inviteMilestonesClaimed = 0;
+    if (typeof a.wheelSpins !== 'number') a.wheelSpins = 0;
+    if (typeof a.wheelFirstDone !== 'boolean') a.wheelFirstDone = false;
+    if (!a.rewardConfig || typeof a.rewardConfig !== 'object') a.rewardConfig = {};
     return a;
+  }
+
+  function getRewardConfig() {
+    const a = ensureActivity();
+    return {
+      ...DEFAULT_REWARD_CONFIG,
+      ...a.rewardConfig,
+      spinWeights: {
+        ...DEFAULT_REWARD_CONFIG.spinWeights,
+        ...(a.rewardConfig.spinWeights || {})
+      }
+    };
+  }
+
+  function updateRewardConfig(patch) {
+    const a = ensureActivity();
+    if (patch && typeof patch === 'object') {
+      const next = { ...a.rewardConfig, ...patch };
+      if (patch.spinWeights) {
+        next.spinWeights = { ...(a.rewardConfig.spinWeights || {}), ...patch.spinWeights };
+      }
+      a.rewardConfig = next;
+      saveLocal();
+    }
+    return getRewardConfig();
   }
 
   function recordBonus(kind, label, amount) {
@@ -621,12 +672,28 @@ TP.API = (function () {
     local.user.balance = Math.round((local.user.balance + val) * 100) / 100;
     const ts = Date.now();
     const date = TP.Fmt.dateStamp(ts);
-    a.bonusLog.unshift({ id: TP.Fmt.uid('bn'), kind, label, amount: val, date, ts });
+    a.bonusLog.unshift({ id: TP.Fmt.uid('bn'), kind, label, amount: val, date, ts, locked: false });
     if (a.bonusLog.length > 200) a.bonusLog.length = 200;
     local.transactions.unshift({ id: TP.Fmt.uid('tx'), type: 'bonus', label, amount: val, balanceAfter: local.user.balance, ts });
     if (local.transactions.length > 300) local.transactions.length = 300;
     saveLocal();
     emit('wallet', local.user.balance);
+    return val;
+  }
+
+  function recordLockedBonus(kind, label, amount) {
+    const a = ensureActivity();
+    const val = Math.round(Math.max(0, Number(amount) || 0) * 100) / 100;
+    const wag = getWageringInfo();
+    const ts = Date.now();
+    const date = TP.Fmt.dateStamp(ts);
+    if (wag.unlocked && wag.required > 0) {
+      return recordBonus(kind, label, val);
+    }
+    a.bonusLocked = Math.round((a.bonusLocked + val) * 100) / 100;
+    a.bonusLog.unshift({ id: TP.Fmt.uid('bn'), kind, label, amount: val, date, ts, locked: true });
+    if (a.bonusLog.length > 200) a.bonusLog.length = 200;
+    saveLocal();
     return val;
   }
 
@@ -643,35 +710,257 @@ TP.API = (function () {
     let daily = 0;
     let weekly = 0;
     let total = 0;
-    for (const b of local.bets) {
-      const s = Number(b.stake) || 0;
-      total += s;
-      if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
-      if (b.createdAt >= weekStart) weekly += s;
-    }
-    for (const b of (local.aviatorBets || [])) {
-      const s = Number(b.stake) || 0;
-      total += s;
-      if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
-      if (b.createdAt >= weekStart) weekly += s;
-    }
-    for (const b of (local.luckyJetBets || [])) {
-      const s = Number(b.stake) || 0;
-      total += s;
-      if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
-      if (b.createdAt >= weekStart) weekly += s;
-    }
-    for (const b of (local.arcadeBets || [])) {
-      const s = Number(b.stake) || 0;
-      total += s;
-      if (TP.Fmt.dateStamp(b.createdAt) === today) daily += s;
-      if (b.createdAt >= weekStart) weekly += s;
-    }
+    let dailyStaked = 0;
+    let dailyWon = 0;
+    const scan = (arr) => {
+      for (const b of (arr || [])) {
+        const s = Number(b.stake) || 0;
+        const p = Number(b.payout) || 0;
+        const ts = b.createdAt || b.ts || 0;
+        total += s;
+        if (ts && TP.Fmt.dateStamp(ts) === today) {
+          daily += s;
+          dailyStaked += s;
+          dailyWon += p;
+        }
+        if (ts >= weekStart) weekly += s;
+      }
+    };
+    scan(local.bets);
+    scan(local.aviatorBets);
+    scan(local.luckyJetBets);
+    scan(local.rocketQueenBets);
+    scan(local.arcadeBets);
     return {
       daily: Math.round(daily * 100) / 100,
       weekly: Math.round(weekly * 100) / 100,
-      total: Math.round(total * 100) / 100
+      total: Math.round(total * 100) / 100,
+      dailyNetLoss: Math.max(0, Math.round((dailyStaked - dailyWon) * 100) / 100)
     };
+  }
+
+  function getTotalDeposits() {
+    const deps = Array.isArray(local.depositHistory) ? local.depositHistory : [];
+    let sum = 0;
+    for (const d of deps) {
+      if (!d || d.status === 'failed' || d.status === 'rejected') continue;
+      sum += Number(d.amount) || 0;
+    }
+    return Math.round(sum * 100) / 100;
+  }
+
+  function getWageringInfo() {
+    const a = ensureActivity();
+    const cfg = getRewardConfig();
+    const mult = Math.max(1, Number(cfg.wageringMult) || 5);
+    const totalDeposits = getTotalDeposits();
+    const required = Math.round(totalDeposits * mult * 100) / 100;
+    const turnover = getTurnoverStats().total;
+    const unlocked = required === 0 ? true : turnover >= required;
+    const pct = required === 0 ? 100 : Math.min(100, Math.round((turnover / required) * 100));
+
+    // Auto-release locked bonus to main balance once 5x wagering is completed
+    if (unlocked && required > 0 && a.bonusLocked > 0) {
+      const release = Math.round(a.bonusLocked * 100) / 100;
+      a.bonusLocked = 0;
+      local.user.balance = Math.round((local.user.balance + release) * 100) / 100;
+      local.transactions.unshift({
+        id: TP.Fmt.uid('tx'),
+        type: 'bonus',
+        label: `Bonus Unlocked (${mult}x wagering complete)`,
+        amount: release,
+        balanceAfter: local.user.balance,
+        ts: Date.now()
+      });
+      if (local.transactions.length > 300) local.transactions.length = 300;
+      saveLocal();
+      emit('wallet', local.user.balance);
+    }
+
+    return { mult, totalDeposits, turnover, required, pct, unlocked };
+  }
+
+  function getRewardsOverview() {
+    const a = ensureActivity();
+    const cfg = getRewardConfig();
+    const tv = getTurnoverStats();
+    const wag = getWageringInfo();
+    const today = TP.Fmt.dateStamp();
+
+    // 1. Loss back
+    const lbClaimed = a.claimedLossBackDates.includes(today);
+    const lbPct = Math.min(100, Math.round(Math.min(
+      tv.dailyNetLoss / Math.max(1, cfg.lossBackThreshold),
+      tv.daily / Math.max(1, cfg.lossBackTurnoverReq)
+    ) * 100));
+    const lbCanClaim = !lbClaimed && tv.dailyNetLoss >= cfg.lossBackThreshold && tv.daily >= cfg.lossBackTurnoverReq;
+
+    // 2. Daily deposit
+    const deps = Array.isArray(local.depositHistory) ? local.depositHistory : [];
+    let todayDep = 0;
+    for (const d of deps) {
+      if (!d || d.status === 'failed' || d.status === 'rejected') continue;
+      if (TP.Fmt.dateStamp(d.ts) === today) todayDep += Number(d.amount) || 0;
+    }
+    const ddClaimed = a.claimedDailyDeposits.includes(today);
+    const ddCanClaim = !ddClaimed && todayDep >= cfg.dailyDepositTarget;
+    const streak = a.claimedDailyDeposits.length % 7 || (a.claimedDailyDeposits.length > 0 ? 7 : 0);
+
+    // 3. Deposit bonus (per deposit, 10% capped at ₹200)
+    const unclaimedDep = deps.find((d) => d && d.id && d.status !== 'failed' && d.status !== 'rejected' && !a.claimedDepositBonusIds.includes(d.id));
+    const dbReward = unclaimedDep ? Math.min(cfg.depositBonusCap, Math.round((Number(unclaimedDep.amount) || 0) * (cfg.depositBonusPct / 100) * 100) / 100) : 0;
+    const dbCanClaim = Boolean(unclaimedDep && dbReward > 0);
+
+    // 4. Betting rebate (0.06% of turnover to main balance)
+    const rebateInfo = getRebateInfo();
+    const rbRate = Number(cfg.rebatePct) / 100;
+    const rbPending = Math.max(0, Math.round((tv.total - a.rebatedTurnover) * 100) / 100);
+    const rbReward = Math.round(rbPending * rbRate * 100) / 100;
+    const rbCanClaim = rbReward >= 0.01;
+
+    // 5. Invite wheel milestone (20 invites + ₹200 deposit)
+    const ivTarget = Math.max(1, Number(cfg.inviteTarget) || 20);
+    const ivUsed = a.inviteMilestonesClaimed * ivTarget;
+    const ivProgress = Math.max(0, a.inviteCount - ivUsed);
+    const ivCanClaim = ivProgress >= ivTarget && wag.totalDeposits >= cfg.inviteMinDeposit;
+    const isFirstSpinPending = !a.wheelFirstDone && a.inviteMilestonesClaimed === 0;
+    const ivRewardLabel = isFirstSpinPending ? '1 Spin' : `₹${cfg.inviteFlatReward}`;
+
+    const claimableNow = Math.round((
+      (lbCanClaim ? cfg.lossBackAmount : 0) +
+      (ddCanClaim ? cfg.dailyDepositReward : 0) +
+      (dbCanClaim ? dbReward : 0) +
+      (rbCanClaim ? rbReward : 0) +
+      (ivCanClaim && !isFirstSpinPending ? cfg.inviteFlatReward : 0)
+    ) * 100) / 100;
+
+    return {
+      cfg,
+      claimableNow,
+      rebateEarned: rebateInfo.totalRebate,
+      bonusLocked: Math.round(a.bonusLocked * 100) / 100,
+      wagering: wag,
+      tasks: {
+        lossBack: {
+          reward: cfg.lossBackAmount,
+          threshold: cfg.lossBackThreshold,
+          turnoverReq: cfg.lossBackTurnoverReq,
+          netLoss: tv.dailyNetLoss,
+          pct: lbClaimed ? 100 : lbPct,
+          claimed: lbClaimed,
+          canClaim: lbCanClaim
+        },
+        dailyDeposit: {
+          target: cfg.dailyDepositTarget,
+          reward: cfg.dailyDepositReward,
+          todayDep: Math.round(todayDep * 100) / 100,
+          streak: Math.min(7, streak),
+          claimed: ddClaimed,
+          canClaim: ddCanClaim
+        },
+        depositBonus: {
+          pctRate: cfg.depositBonusPct,
+          cap: cfg.depositBonusCap,
+          reward: dbReward,
+          depositId: unclaimedDep ? unclaimedDep.id : null,
+          pct: dbCanClaim ? 100 : 0,
+          canClaim: dbCanClaim
+        },
+        rebate: {
+          reward: rbReward,
+          pendingTurnover: rbPending,
+          pct: rbCanClaim ? 100 : Math.min(95, Math.round((rbPending / 20) * 100)),
+          canClaim: rbCanClaim
+        },
+        inviteWheel: {
+          inviteTarget: ivTarget,
+          minDeposit: cfg.inviteMinDeposit,
+          inviteCount: ivProgress,
+          rewardLabel: ivRewardLabel,
+          pct: Math.min(100, Math.round((ivProgress / ivTarget) * 100)),
+          canClaim: ivCanClaim
+        }
+      },
+      history: a.bonusLog.slice(0, 40)
+    };
+  }
+
+  function claimLossBack() {
+    const a = ensureActivity();
+    const ov = getRewardsOverview();
+    const t = ov.tasks.lossBack;
+    if (t.claimed) throw new Error('Loss back already claimed today.');
+    if (!t.canClaim) throw new Error(`Need ₹${t.threshold} net loss and ₹${t.turnoverReq} turnover today.`);
+    a.claimedLossBackDates.push(TP.Fmt.dateStamp());
+    const amt = recordLockedBonus('lossback', `Loss back (₹${t.threshold} net loss)`, t.reward);
+    return { kind: 'bonus', amount: amt };
+  }
+
+  function claimDailyDeposit() {
+    const a = ensureActivity();
+    const ov = getRewardsOverview();
+    const t = ov.tasks.dailyDeposit;
+    if (t.claimed) throw new Error('Daily deposit bonus already claimed today.');
+    if (!t.canClaim) throw new Error(`Deposit at least ₹${t.target} today first.`);
+    a.claimedDailyDeposits.push(TP.Fmt.dateStamp());
+    const amt = recordLockedBonus('daily_deposit', `Daily deposit streak (${t.target})`, t.reward);
+    return { kind: 'bonus', amount: amt };
+  }
+
+  function claimDepositBonus() {
+    const a = ensureActivity();
+    const ov = getRewardsOverview();
+    const t = ov.tasks.depositBonus;
+    if (!t.canClaim || !t.depositId) throw new Error('No unclaimed deposit bonus available.');
+    a.claimedDepositBonusIds.push(t.depositId);
+    const amt = recordLockedBonus('deposit_bonus', `Deposit bonus (${t.pctRate}%)`, t.reward);
+    return { kind: 'bonus', amount: amt };
+  }
+
+  function claimInviteMilestone() {
+    const a = ensureActivity();
+    const ov = getRewardsOverview();
+    const t = ov.tasks.inviteWheel;
+    if (!t.canClaim) throw new Error(`Need ${t.inviteTarget} invites and ₹${t.minDeposit} deposit.`);
+    const isFirst = !a.wheelFirstDone && a.inviteMilestonesClaimed === 0;
+    a.inviteMilestonesClaimed += 1;
+    if (isFirst) {
+      a.wheelSpins += 1;
+      a.bonusLog.unshift({
+        id: TP.Fmt.uid('bn'),
+        kind: 'invite_spin',
+        label: 'Invite Milestone (1 Reward Wheel spin)',
+        amount: 0,
+        date: TP.Fmt.dateStamp(),
+        ts: Date.now(),
+        locked: false
+      });
+      saveLocal();
+      return { kind: 'spin', amount: 1 };
+    }
+    const amt = recordLockedBonus('invite_flat', `Invite Milestone (${t.inviteTarget} friends)`, ov.cfg.inviteFlatReward);
+    return { kind: 'bonus', amount: amt };
+  }
+
+  function recordWheelSpin(amount, mult) {
+    const a = ensureActivity();
+    const val = Math.round(Math.max(0, Number(amount) || 0) * 100) / 100;
+    a.wheelFirstDone = true;
+    if (a.wheelSpins > 0) a.wheelSpins -= 1;
+    if (val > 0) {
+      return recordLockedBonus('wheel', `Reward Wheel (X${mult})`, val);
+    }
+    a.bonusLog.unshift({
+      id: TP.Fmt.uid('bn'),
+      kind: 'wheel',
+      label: `Reward Wheel (X${mult})`,
+      amount: 0,
+      date: TP.Fmt.dateStamp(),
+      ts: Date.now(),
+      locked: false
+    });
+    saveLocal();
+    return 0;
   }
 
   function getBonusSummary() {
@@ -723,8 +1012,8 @@ TP.API = (function () {
   function getRebateInfo() {
     const a = ensureActivity();
     const tv = getTurnoverStats();
-    const vip = getCurrentVipTier(tv.total);
-    const rate = vip.rebateRate;
+    const cfg = getRewardConfig();
+    const rate = Math.max(0, Number(cfg.rebatePct) || 0.06) / 100;
     const pendingTurnover = Math.max(0, Math.round((tv.total - a.rebatedTurnover) * 100) / 100);
     const claimable = Math.round(pendingTurnover * rate * 100) / 100;
     const today = TP.Fmt.dateStamp();
@@ -1207,6 +1496,7 @@ TP.API = (function () {
     const mn = calcStats(arcAll.filter((b) => b.game === 'mines'));
     const pk = calcStats(arcAll.filter((b) => b.game === 'plinko'));
     const lm = calcStats(arcAll.filter((b) => b.game === 'limbo'));
+    const dc = calcStats(arcAll.filter((b) => b.game === 'dice'));
     const cr2 = calcStats(arcAll.filter((b) => b.game === 'chickenroad2'));
     const rdr = calcStats(arcAll.filter((b) => b.game === 'rolldogroll'));
     return {
@@ -1218,6 +1508,7 @@ TP.API = (function () {
       mines: mn,
       plinko: pk,
       limbo: lm,
+      dice: dc,
       chickenroad2: cr2,
       rolldogroll: rdr
     };
@@ -1795,6 +2086,15 @@ TP.API = (function () {
     addDemoCoins: addDemoCoinsTracked,
     moveDemoVault,
     getBonusSummary,
+    getRewardConfig,
+    updateRewardConfig,
+    getWageringInfo,
+    getRewardsOverview,
+    claimLossBack,
+    claimDailyDeposit,
+    claimDepositBonus,
+    claimInviteMilestone,
+    recordWheelSpin,
     getActivityMissions,
     claimMission,
     getRebateInfo,

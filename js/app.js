@@ -997,10 +997,11 @@ TP.App = (function () {
     if (route === 'rocketqueen') return 'Rocket Queen — TirangaPlay';
     if (route === 'chickenroad2') return 'Chicken Road 2 — TirangaPlay';
     if (route === 'rolldogroll') return 'Roll Dog Roll — TirangaPlay';
+    if (route === 'dice') return 'Dice — TirangaPlay';
     if (route === 'mines') return 'Mines — TirangaPlay';
     if (route === 'plinko') return 'Plinko — TirangaPlay';
     if (route === 'limbo') return 'Limbo — TirangaPlay';
-    if (route.startsWith('activity')) return 'Activity — TirangaPlay';
+    if (route.startsWith('activity')) return 'Rewards — TirangaPlay';
     if (route === 'promotion') return 'Promotion — TirangaPlay';
     if (route.startsWith('account')) return 'Account — TirangaPlay';
     return 'TirangaPlay';
@@ -1022,6 +1023,7 @@ TP.App = (function () {
     if (TP.RocketQueenUI) TP.RocketQueenUI.unmount();
     if (TP.ChickenRoad2UI) TP.ChickenRoad2UI.unmount();
     if (TP.RollDogRollUI) TP.RollDogRollUI.unmount();
+    if (TP.DiceUI) TP.DiceUI.unmount();
     if (TP.MinesUI) TP.MinesUI.unmount();
     if (TP.PlinkoUI) TP.PlinkoUI.unmount();
     if (TP.LimboUI) TP.LimboUI.unmount();
@@ -1029,7 +1031,7 @@ TP.App = (function () {
 
     nav.hidden = isAuth;
     const isCrashWide = route === 'aviator' || route === 'luckyjet' || route === 'rocketqueen';
-    const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo' || route === 'chickenroad2' || route === 'rolldogroll' || route.startsWith('play/');
+    const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo' || route === 'dice' || route === 'chickenroad2' || route === 'rolldogroll' || route.startsWith('play/');
     const isWinGo = route === 'wingo' || route.startsWith('wingo/');
     const shell = document.getElementById('appShell');
     if (shell) {
@@ -1080,6 +1082,8 @@ TP.App = (function () {
       TP.ChickenRoad2UI.render(outlet);
     } else if (route === 'rolldogroll') {
       TP.RollDogRollUI.render(outlet);
+    } else if (route === 'dice') {
+      TP.DiceUI.render(outlet);
     } else if (route === 'mines') {
       TP.MinesUI.render(outlet);
     } else if (route === 'plinko') {

@@ -80,10 +80,10 @@ const CFG = sandbox.TP_CONFIG;
   assert.strictEqual(TP.API.getFirstGiftInfo().canClaim, true);
   assert.strictEqual(TP.API.claimFirstGift(), 30);
 
-  // Real-time rebate after placing ₹500 bet (0.1% = ₹0.50) + daily mission ₹500 -> ₹2
+  // Real-time rebate after placing ₹500 bet (0.06% = ₹0.30) + daily mission ₹500 -> ₹2
   await TP.API.placeBet({ mode: 30, type: 'color', selection: 'green', unit: 100, qty: 5, mult: 1 });
-  assert.strictEqual(TP.API.getRebateInfo().claimable, 0.5);
-  assert.strictEqual(TP.API.claimRebate(), 0.5);
+  assert.strictEqual(TP.API.getRebateInfo().claimable, 0.3);
+  assert.strictEqual(TP.API.claimRebate(), 0.3);
   assert.strictEqual(TP.API.getRebateInfo().history.length, 1);
 
   const ms = TP.API.getActivityMissions();
@@ -101,7 +101,7 @@ const CFG = sandbox.TP_CONFIG;
   const balBeforeAv = TP.API.getUser().balance;
   const av1 = TP.API.createAviatorBet({ roundId: 99, stake: 50, panel: 1 });
   assert.strictEqual(av1.ok, true);
-  assert.strictEqual(TP.API.getUser().balance, balBeforeAv - 50);
+  assert.strictEqual(TP.API.getUser().balance, Math.round((balBeforeAv - 50) * 100) / 100);
   assert.strictEqual(TP.API.refundAviatorBet(av1.bet.id), true);
   assert.strictEqual(TP.API.getUser().balance, balBeforeAv);
 
@@ -109,8 +109,8 @@ const CFG = sandbox.TP_CONFIG;
   assert.strictEqual(TP.API.settleAviatorBet(av2.bet.id, 250, 3.12, 2.50), true);
   assert.strictEqual(TP.API.getUser().balance, balBeforeAv + 150);
   assert.strictEqual(TP.API.getAviatorBets().length, 1);
-  // Aviator ₹100 bet should appear in claimable rebate (0.1% -> ₹0.10)
-  assert.strictEqual(TP.API.getRebateInfo().claimable, 0.1);
+  // Aviator ₹100 bet should appear in claimable rebate (0.06% -> ₹0.06)
+  assert.strictEqual(TP.API.getRebateInfo().claimable, 0.06);
 
   // Account Hub: depositHistory (+3% VIP bonus), vaultHistory (VL... order), Safe, VIP2 unlock & rewards, stats
   assert.strictEqual(TP.API.getDepositHistory().length, 1);
@@ -136,7 +136,7 @@ const CFG = sandbox.TP_CONFIG;
   assert.strictEqual(vip.currentLevel, 2);
   assert.strictEqual(vip.tiers[1].canClaim, true);
   assert.strictEqual(TP.API.claimVipLevelReward(2), 180);
-  assert.strictEqual(TP.API.getRebateInfo().rate, 0.0015);
+  assert.strictEqual(TP.API.getRebateInfo().rate, 0.0006);
   assert.ok(vip.expLog.length >= 3);
 
   // Unified game history & stats

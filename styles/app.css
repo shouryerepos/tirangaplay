@@ -456,8 +456,7 @@ body.route-aviator {
   font-weight: 700;
   padding: 0;
 }
-.nv.go .wheel,
-.wheel {
+.nv.go .wheel {
   width: 36px;
   height: 36px;
   border-radius: 50%;
