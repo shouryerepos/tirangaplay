@@ -341,9 +341,13 @@ TP.App = (function () {
               return resolve(window.Clerk);
             }
           } catch { /* try next */ }
+          if (s.parentNode) s.parentNode.removeChild(s);
           trySrc(idx + 1);
         };
-        s.onerror = () => trySrc(idx + 1);
+        s.onerror = () => {
+          if (s.parentNode) s.parentNode.removeChild(s);
+          trySrc(idx + 1);
+        };
         document.head.appendChild(s);
       };
       trySrc(0);
@@ -414,6 +418,7 @@ TP.App = (function () {
           <div class="auth-forgot-row">
             <button type="button" class="auth-link-btn" data-go="reset">Forgot password?</button>
           </div>
+          <div id="lgStatus" style="font-size:11.5px;margin:2px 2px 10px;min-height:16px;color:#a9b3c1;"></div>
 
           <button type="submit" class="auth-primary-btn" id="lgSubmitBtn">Log in</button>
           <button type="button" class="auth-outline-btn" data-go="register">Don't have an account? <strong>Register</strong></button>
@@ -429,6 +434,13 @@ TP.App = (function () {
 
     TP.UI.bindTopBar(root);
     bindEyeToggles(root);
+    const lgStatus = root.querySelector('#lgStatus');
+    const setLgMsg = (msg, kind) => {
+      if (!lgStatus) return;
+      lgStatus.textContent = msg || '';
+      lgStatus.style.color = kind === 'err' ? '#ff9b93' : kind === 'ok' ? '#7ee2a8' : '#a9b3c1';
+    };
+
     root.querySelector('#authBackBtn').addEventListener('click', () => {
       TP.UI.showToast('Log in with your email to open TirangaPlay.', 'info');
     });
@@ -438,15 +450,18 @@ TP.App = (function () {
       const email = (root.querySelector('#lgEmail').value || '').trim().toLowerCase();
       const password = root.querySelector('#lgPass').value || '';
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setLgMsg('Please enter a valid email address.', 'err');
         TP.UI.showToast('Please enter a valid email address.', 'error');
         return;
       }
       if (password.length < 6) {
+        setLgMsg('Password must be at least 6 characters.', 'err');
         TP.UI.showToast('Password must be at least 6 characters.', 'error');
         return;
       }
       const btn = root.querySelector('#lgSubmitBtn');
       btn.disabled = true;
+      setLgMsg(hasClerk() ? 'Signing in…' : '');
       try {
         let clerkJwt = null;
         if (hasClerk()) {
@@ -469,16 +484,23 @@ TP.App = (function () {
               throw firstErr;
             }
           }
-          if (res.status !== 'complete') throw new Error('Additional verification required in Clerk.');
+          if (res.status !== 'complete') {
+            if (res.status === 'needs_client_trust' || res.status === 'needs_second_factor') {
+              throw new Error('Additional email/device verification is required in Clerk.');
+            }
+            throw new Error('Additional verification required in Clerk.');
+          }
           await clerk.setActive({ session: res.createdSessionId });
-          clerkJwt = await clerk.session.getToken();
+          clerkJwt = clerk.session ? await clerk.session.getToken() : null;
         }
         await TP.API.loginEmail(email, clerkJwt ? { clerkJwt } : undefined);
         TP.Sound.coin();
         TP.UI.showToast('Welcome to TirangaPlay!', 'success');
         go('home');
       } catch (err) {
-        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Invalid email or password.', 'error');
+        const msg = (err.errors && err.errors[0] && (err.errors[0].longMessage || err.errors[0].message)) || err.message || 'Invalid email or password.';
+        setLgMsg(msg, 'err');
+        TP.UI.showToast(msg, 'error');
       } finally {
         btn.disabled = false;
       }
@@ -600,14 +622,37 @@ TP.App = (function () {
           if (!clerk || !clerk.client) {
             throw new Error('Could not load Clerk OTP service. Please check your connection.');
           }
-          const password = root.querySelector('#rgPass').value || '';
-          const username = makeUsername(email);
-          const payload = { emailAddress: email, username };
-          if (password.length >= 8) payload.password = password;
-          const su = await clerk.client.signUp.create(payload);
-          await su.prepareEmailAddressVerification({ strategy: 'email_code' });
-          clerkSignUpAttempt = su;
-          clerkSignUpAttempt._tpUsername = username;
+          if (clerk.session) {
+            try { await clerk.signOut(); } catch { /* ignore */ }
+          }
+          if (
+            clerkSignUpAttempt &&
+            clerkSignUpAttempt._tpEmail === email &&
+            clerkSignUpAttempt.status === 'missing_requirements'
+          ) {
+            await clerkSignUpAttempt.prepareEmailAddressVerification({ strategy: 'email_code' });
+          } else {
+            const password = root.querySelector('#rgPass').value || '';
+            const username = makeUsername(email);
+            const payload = { emailAddress: email, username };
+            if (password.length >= 8) payload.password = password;
+            let su;
+            try {
+              su = await clerk.client.signUp.create(payload);
+            } catch (firstErr) {
+              const code = firstErr && firstErr.errors && firstErr.errors[0] && firstErr.errors[0].code;
+              if (code === 'session_exists') {
+                await clerk.signOut().catch(() => {});
+                su = await clerk.client.signUp.create(payload);
+              } else {
+                throw firstErr;
+              }
+            }
+            await su.prepareEmailAddressVerification({ strategy: 'email_code' });
+            clerkSignUpAttempt = su;
+            clerkSignUpAttempt._tpUsername = username;
+            clerkSignUpAttempt._tpEmail = email;
+          }
         }
         otpSent = true;
         startResendCountdown(sendBtn, 60);
@@ -631,13 +676,15 @@ TP.App = (function () {
       const inviteCode = (root.querySelector('#rgInvite').value || '').trim().toUpperCase();
       const agreed = root.querySelector('#rgAgree').checked;
 
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.showToast('Please enter a valid email.', 'error');
-      if (!otpSent && hasClerk()) return TP.UI.showToast('Tap Send to receive your email OTP first.', 'error');
-      if (code.length !== 6) return TP.UI.showToast('Enter the 6-digit verification code.', 'error');
-      if (hasClerk() && pass.length < 8) return TP.UI.showToast('Password must be at least 8 characters.', 'error');
-      if (!hasClerk() && pass.length < 6) return TP.UI.showToast('Password must be at least 6 characters.', 'error');
-      if (pass !== conf) return TP.UI.showToast('Passwords do not match.', 'error');
-      if (!agreed) return TP.UI.showToast('Please accept the Privacy Agreement.', 'error');
+      const failVal = (m) => { setOtpMsg(m, 'err'); TP.UI.showToast(m, 'error'); };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return failVal('Please enter a valid email.');
+      if (!otpSent && hasClerk()) return failVal('Tap Send to receive your email OTP first.');
+      if (hasClerk() && (!clerkSignUpAttempt || clerkSignUpAttempt._tpEmail !== email)) return failVal('Tap Send to receive an OTP for this email address.');
+      if (code.length !== 6) return failVal('Enter the 6-digit verification code.');
+      if (hasClerk() && pass.length < 8) return failVal('Password must be at least 8 characters.');
+      if (!hasClerk() && pass.length < 6) return failVal('Password must be at least 6 characters.');
+      if (pass !== conf) return failVal('Passwords do not match.');
+      if (!agreed) return failVal('Please accept the Privacy Agreement.');
 
       const btn = root.querySelector('#rgSubmit');
       btn.disabled = true;
@@ -661,7 +708,7 @@ TP.App = (function () {
           }
           const clerk = await loadClerk();
           await clerk.setActive({ session: res.createdSessionId });
-          clerkJwt = await clerk.session.getToken();
+          clerkJwt = clerk.session ? await clerk.session.getToken() : null;
         } else if (code !== '123456') {
           throw new Error('Demo OTP code is 123456.');
         }
@@ -765,10 +812,24 @@ TP.App = (function () {
           if (clerk.session) {
             try { await clerk.signOut(); } catch { /* ignore */ }
           }
-          clerkResetAttempt = await clerk.client.signIn.create({
-            strategy: 'reset_password_email_code',
-            identifier: email
-          });
+          try {
+            clerkResetAttempt = await clerk.client.signIn.create({
+              strategy: 'reset_password_email_code',
+              identifier: email
+            });
+          } catch (firstErr) {
+            const code = firstErr && firstErr.errors && firstErr.errors[0] && firstErr.errors[0].code;
+            if (code === 'session_exists') {
+              await clerk.signOut().catch(() => {});
+              clerkResetAttempt = await clerk.client.signIn.create({
+                strategy: 'reset_password_email_code',
+                identifier: email
+              });
+            } else {
+              throw firstErr;
+            }
+          }
+          clerkResetAttempt._tpEmail = email;
         }
         otpSent = true;
         startResendCountdown(sendBtn, 60);
@@ -790,12 +851,14 @@ TP.App = (function () {
       const pass = root.querySelector('#rsPass').value || '';
       const conf = root.querySelector('#rsConfirm').value || '';
 
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.showToast('Please enter a valid email.', 'error');
-      if (!otpSent && hasClerk()) return TP.UI.showToast('Tap Send OTP first.', 'error');
-      if (code.length !== 6) return TP.UI.showToast('Enter the 6-digit OTP code.', 'error');
-      if (hasClerk() && pass.length < 8) return TP.UI.showToast('New password must be at least 8 characters.', 'error');
-      if (!hasClerk() && pass.length < 6) return TP.UI.showToast('New password must be at least 6 characters.', 'error');
-      if (pass !== conf) return TP.UI.showToast('Passwords do not match.', 'error');
+      const failVal = (m) => { setRsMsg(m, 'err'); TP.UI.showToast(m, 'error'); };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return failVal('Please enter a valid email.');
+      if (!otpSent && hasClerk()) return failVal('Tap Send OTP first.');
+      if (hasClerk() && (!clerkResetAttempt || clerkResetAttempt._tpEmail !== email)) return failVal('Tap Send OTP for this email address first.');
+      if (code.length !== 6) return failVal('Enter the 6-digit OTP code.');
+      if (hasClerk() && pass.length < 8) return failVal('New password must be at least 8 characters.');
+      if (!hasClerk() && pass.length < 6) return failVal('New password must be at least 6 characters.');
+      if (pass !== conf) return failVal('Passwords do not match.');
 
       const btn = root.querySelector('#rsSubmit');
       btn.disabled = true;
@@ -814,8 +877,8 @@ TP.App = (function () {
           const clerk = await loadClerk();
           if (res.createdSessionId && clerk) {
             await clerk.setActive({ session: res.createdSessionId });
-            const clerkJwt = await clerk.session.getToken();
-            await TP.API.loginEmail(email, { clerkJwt });
+            const clerkJwt = clerk.session ? await clerk.session.getToken() : null;
+            await TP.API.loginEmail(email, clerkJwt ? { clerkJwt } : undefined);
             clearAuthTimer();
             TP.Sound.win();
             TP.UI.showToast('Password updated! Welcome back.', 'success');
@@ -829,7 +892,9 @@ TP.App = (function () {
         TP.UI.showToast('Password reset complete! Please log in.', 'success');
         go('login');
       } catch (err) {
-        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Password reset failed.', 'error');
+        const msg = (err.errors && err.errors[0] && (err.errors[0].longMessage || err.errors[0].message)) || err.message || 'Password reset failed.';
+        setRsMsg(msg, 'err');
+        TP.UI.showToast(msg, 'error');
       } finally {
         btn.disabled = false;
       }
