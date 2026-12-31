@@ -10,7 +10,8 @@ window.TP_CONFIG = {
   API_BASE: '',
   CLERK_PUBLISHABLE_KEY: 'pk_test_aHVtYmxlLXdlYXNlbC00MTUyLmNsZXJrLmFjY291bnRzLmRldiQ',
   APP_NAME: 'Tiranga Play',
-  START_BALANCE: 500,
+  START_BALANCE: 0,
+  DEPOSITS_ENABLED: false,
   LOCK_SECONDS: 5,       // Betting locks with big 05..01 countdown overlay
   COMMIT_SECONDS: 3,     // Server generates & commits hidden SHA-256 draw hash
   MODES: [

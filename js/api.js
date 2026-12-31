@@ -36,19 +36,19 @@ TP.API = (function () {
       user: {
         id: 'u_demo',
         uid: '5841920',
-        phone: '9876543210',
+        phone: '',
         name: 'PLAYER01',
-        balance: TP_CONFIG.START_BALANCE,
-        inviteCode: 'WINGO2026',
+        balance: Number(TP_CONFIG.START_BALANCE) || 0,
+        inviteCode: '',
+        referredBy: '',
+        referrals: [],
         vip: 1
       },
-      ticker: 'Welcome to Tiranga Play Win Go · Automatic 30s / 1m / 3m / 5m rounds · Virtual demo coins only!',
+      ticker: 'Welcome to Tiranga Play · Automatic 30s / 1m / 3m / 5m rounds · Virtual demo coins only!',
       settings: { sound: true },
       activity: { lastCheckIn: '', checkIns: [], redeemedCodes: [] },
       bets: [],          // newest first
-      transactions: [
-        { id: 'tx_init', type: 'bonus', label: 'Welcome Virtual Balance', amount: TP_CONFIG.START_BALANCE, balanceAfter: TP_CONFIG.START_BALANCE, ts: Date.now() }
-      ],
+      transactions: [],
       history: {}        // [mode]: [{ period, slotIndex, number, size, colors, ball, hash, closedAt }]
     };
   }
@@ -319,14 +319,19 @@ TP.API = (function () {
       return exchangeClerkSession(clerkJwt);
     }
     const cleanName = String(name || '').trim() || cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 14).toUpperCase() || 'PLAYER01';
+    const newUid = String(Math.floor(1000000 + Math.random() * 8999999));
+    const myCode = `TP${newUid.slice(-6)}`;
+    const cleanRef = String(inviteCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
     local.session = { loggedIn: true, token: '', mode: 'demo' };
     local.user = {
       ...local.user,
       email: cleanEmail,
       name: cleanName,
-      uid: String(Math.floor(1000000 + Math.random() * 8999999)),
-      balance: TP_CONFIG.START_BALANCE,
-      referredBy: String(inviteCode || '').trim().toUpperCase(),
+      uid: newUid,
+      inviteCode: myCode,
+      balance: Number(TP_CONFIG.START_BALANCE) || 0,
+      referredBy: cleanRef && cleanRef !== myCode ? cleanRef : '',
+      referrals: Array.isArray(local.user.referrals) ? local.user.referrals : [],
       lastLogin: TP.Fmt.dateTime()
     };
     ensureAccount();
@@ -506,6 +511,9 @@ TP.API = (function () {
   }
 
   async function addDemoCoins(amount, note, opts) {
+    if (TP_CONFIG.DEPOSITS_ENABLED === false) {
+      throw new Error('Deposits are currently paused. Please try again later.');
+    }
     const val = Math.round(Number(amount) * 100) / 100;
     if (!Number.isFinite(val) || val < 10 || val > 50000) throw new Error('Enter ₹10 – ₹50,000 demo coins.');
     const method = (opts && opts.method) || (note ? String(note) : 'Quick Demo');
@@ -1590,9 +1598,7 @@ TP.API = (function () {
       aviatorHistory: keepAvHistory || [],
       luckyJetBets: [],
       luckyJetHistory: keepLjHistory || [],
-      transactions: [
-        { id: TP.Fmt.uid('tx'), type: 'bonus', label: 'Demo Account Reset', amount: TP_CONFIG.START_BALANCE, balanceAfter: TP_CONFIG.START_BALANCE, ts: Date.now() }
-      ],
+      transactions: [],
       history: keepHistory || {},
       safeBalance: 0,
       safePendingInterest: 0,
@@ -2101,6 +2107,52 @@ TP.API = (function () {
     claimMission,
     getRebateInfo,
     claimRebate,
+    getReferralInfo: async function () {
+      const u = local.user || {};
+      const fallbackCode = u.inviteCode || `TP${String(u.uid || '584192').slice(-6)}`;
+      if (!u.inviteCode) { u.inviteCode = fallbackCode; saveLocal(); }
+      if (isLive) {
+        try {
+          const data = await http('/referral/summary', { method: 'GET' });
+          if (data && data.inviteCode) {
+            u.inviteCode = data.inviteCode;
+            u.referredBy = data.referredBy || '';
+            u.referrals = Array.isArray(data.members) ? data.members : [];
+            saveLocal();
+            return data;
+          }
+        } catch { /* fall back to local */ }
+      }
+      const members = Array.isArray(u.referrals) ? u.referrals : [];
+      return {
+        inviteCode: u.inviteCode,
+        referredBy: u.referredBy || '',
+        totalMembers: members.length,
+        counts: {
+          direct: members.filter((m) => Number(m.level) === 1).length,
+          sub: members.filter((m) => Number(m.level) === 2).length,
+          team: members.filter((m) => Number(m.level) === 3).length
+        },
+        members
+      };
+    },
+    applyReferralCode: async function (code) {
+      const clean = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+      if (clean.length < 3) throw new Error('Enter a valid invite code.');
+      const u = local.user || {};
+      const myCode = u.inviteCode || `TP${String(u.uid || '584192').slice(-6)}`;
+      if (u.referredBy) throw new Error(`Already linked to ${u.referredBy}`);
+      if (clean === myCode) throw new Error('You cannot use your own invite code.');
+      if (isLive) {
+        const res = await http('/referral/apply', { method: 'POST', body: JSON.stringify({ code: clean }) });
+        u.referredBy = res.referredBy || clean;
+        saveLocal();
+        return res;
+      }
+      u.referredBy = clean;
+      saveLocal();
+      return { ok: true, referredBy: clean };
+    },
     getFirstGiftInfo,
     claimFirstGift,
     getAttendanceInfo,

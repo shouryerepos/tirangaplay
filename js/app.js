@@ -191,12 +191,23 @@ TP.UI = (function () {
   }
 
   function openAddCoinsDialog() {
+    if (TP_CONFIG.DEPOSITS_ENABLED === false) {
+      openDialog({
+        title: 'Deposits Paused',
+        body: '<p class="text-sm text-muted">Deposits and free coin top-ups are currently disabled.</p>',
+        foot: '<button type="button" class="btn btn-primary w-full" id="acClose">OK</button>',
+        onMount(d, close) {
+          d.querySelector('#acClose').addEventListener('click', close);
+        }
+      });
+      return;
+    }
     openDialog({
-      title: 'Add Virtual Coins (Demo)',
+      title: 'Add Coins',
       body: `
-        <p class="text-xs text-muted mb-2">Virtual, non-redeemable demo coins only. No real money or payment required.</p>
-        <div class="field"><label class="field-label" for="acAmt">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="acAmt" inputmode="numeric" pattern="[0-9]*" value="500" min="10" max="50000" autofocus></div></div>
-        <div class="field"><label class="field-label" for="acNote">Note (optional)</label><div class="input-wrap"><input type="text" id="acNote" placeholder="Demo top-up"></div></div>
+        <p class="text-xs text-muted mb-2">Virtual, non-redeemable coins only. No real money or payment required.</p>
+        <div class="field"><label class="field-label" for="acAmt">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="acAmt" inputmode="numeric" pattern="[0-9]*" value="100" min="10" max="50000" autofocus></div></div>
+        <div class="field"><label class="field-label" for="acNote">Note (optional)</label><div class="input-wrap"><input type="text" id="acNote" placeholder="Top-up"></div></div>
       `,
       foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="acCancel">Cancel</button><button type="button" class="btn btn-green" style="flex:1.4" id="acSubmit">Add Coins</button>`,
       onMount(d, close) {
@@ -209,10 +220,10 @@ TP.UI = (function () {
             const note = (d.querySelector('#acNote').value || '').trim();
             await TP.API.addDemoCoins(amt, note);
             TP.Sound.coin();
-            showToast(`Added ${TP.Fmt.money(amt)} virtual coins!`, 'success');
+            showToast(`Added ${TP.Fmt.money(amt)} coins!`, 'success');
             close();
           } catch (err) {
-            showToast(err.message || 'Failed to add coins.', 'error');
+            showToast(err.message || 'Deposits are currently paused.', 'error');
           } finally {
             btn.disabled = false;
           }
@@ -289,31 +300,53 @@ TP.App = (function () {
     return Boolean(TP_CONFIG.CLERK_PUBLISHABLE_KEY && TP_CONFIG.CLERK_PUBLISHABLE_KEY.trim());
   }
 
+  function getClerkDomain() {
+    try {
+      const pk = (TP_CONFIG.CLERK_PUBLISHABLE_KEY || '').trim();
+      const b64 = pk.replace(/^pk_(test|live)_/, '');
+      if (!b64) return '';
+      return atob(b64).replace(/\$$/, '');
+    } catch {
+      return '';
+    }
+  }
+
   function loadClerk() {
     if (!hasClerk()) return Promise.resolve(null);
     if (window.Clerk && window.Clerk.loaded) return Promise.resolve(window.Clerk);
     if (clerkReadyPromise) return clerkReadyPromise;
+    const pk = TP_CONFIG.CLERK_PUBLISHABLE_KEY.trim();
+    const domain = getClerkDomain();
+    const sources = [
+      domain ? `https://${domain}/npm/@clerk/clerk-js@5/dist/clerk.browser.js` : '',
+      'https://cdn.jsdelivr.net/npm/@clerk/clerk-js@5/dist/clerk.browser.js'
+    ].filter(Boolean);
+
     clerkReadyPromise = new Promise((resolve) => {
-      const existing = document.querySelector('script[data-clerk-sdk]');
-      const initClerk = async () => {
-        try {
-          if (window.Clerk) {
-            await window.Clerk.load();
-            return resolve(window.Clerk);
-          }
-        } catch { /* fallback to null */ }
-        resolve(null);
+      const trySrc = (idx) => {
+        if (idx >= sources.length) {
+          clerkReadyPromise = null;
+          return resolve(null);
+        }
+        const s = document.createElement('script');
+        s.async = true;
+        s.crossOrigin = 'anonymous';
+        s.dataset.clerkSdk = '1';
+        s.dataset.clerkPublishableKey = pk;
+        s.src = sources[idx];
+        s.onload = async () => {
+          try {
+            if (window.Clerk) {
+              await window.Clerk.load();
+              return resolve(window.Clerk);
+            }
+          } catch { /* try next */ }
+          trySrc(idx + 1);
+        };
+        s.onerror = () => trySrc(idx + 1);
+        document.head.appendChild(s);
       };
-      if (existing) { existing.addEventListener('load', initClerk); return; }
-      const s = document.createElement('script');
-      s.async = true;
-      s.crossOrigin = 'anonymous';
-      s.dataset.clerkSdk = '1';
-      s.dataset.clerkPublishableKey = TP_CONFIG.CLERK_PUBLISHABLE_KEY.trim();
-      s.src = 'https://cdn.jsdelivr.net/npm/@clerk/clerk-js@latest/dist/clerk.browser.js';
-      s.onload = initClerk;
-      s.onerror = () => resolve(null);
-      document.head.appendChild(s);
+      trySrc(0);
     });
     return clerkReadyPromise;
   }
@@ -418,12 +451,13 @@ TP.App = (function () {
         let clerkJwt = null;
         if (hasClerk()) {
           const clerk = await loadClerk();
-          if (clerk && clerk.client) {
-            const res = await clerk.client.signIn.create({ identifier: email, password });
-            if (res.status !== 'complete') throw new Error('Additional verification required in Clerk.');
-            await clerk.setActive({ session: res.createdSessionId });
-            clerkJwt = await clerk.session.getToken();
+          if (!clerk || !clerk.client) {
+            throw new Error('Could not load Clerk login. Please check your connection and try again.');
           }
+          const res = await clerk.client.signIn.create({ identifier: email, password });
+          if (res.status !== 'complete') throw new Error('Additional verification required in Clerk.');
+          await clerk.setActive({ session: res.createdSessionId });
+          clerkJwt = await clerk.session.getToken();
         }
         await TP.API.loginEmail(email, clerkJwt ? { clerkJwt } : undefined);
         TP.Sound.coin();
@@ -506,6 +540,20 @@ TP.App = (function () {
       openPrivacyDialog();
     });
 
+    const pendingRef = (() => {
+      try {
+        const fromUrl = new URLSearchParams(location.search).get('ref');
+        if (fromUrl) {
+          const clean = fromUrl.trim().toUpperCase().slice(0, 20);
+          localStorage.setItem('tp_pending_ref', clean);
+          return clean;
+        }
+        return (localStorage.getItem('tp_pending_ref') || '').trim().toUpperCase();
+      } catch { return ''; }
+    })();
+    const rgInvEl = root.querySelector('#rgInvite');
+    if (rgInvEl && pendingRef && !rgInvEl.value) rgInvEl.value = pendingRef;
+
     const sendBtn = root.querySelector('#rgSendBtn');
     sendBtn.addEventListener('click', async () => {
       const email = (root.querySelector('#rgEmail').value || '').trim().toLowerCase();
@@ -517,12 +565,13 @@ TP.App = (function () {
       try {
         if (hasClerk()) {
           const clerk = await loadClerk();
-          if (clerk && clerk.client) {
-            const password = root.querySelector('#rgPass').value || undefined;
-            const su = await clerk.client.signUp.create({ emailAddress: email, ...(password ? { password } : {}) });
-            await su.prepareEmailAddressVerification({ strategy: 'email_code' });
-            clerkSignUpAttempt = su;
+          if (!clerk || !clerk.client) {
+            throw new Error('Could not load Clerk OTP service. Please check your connection.');
           }
+          const password = root.querySelector('#rgPass').value || undefined;
+          const su = await clerk.client.signUp.create({ emailAddress: email, ...(password ? { password } : {}) });
+          await su.prepareEmailAddressVerification({ strategy: 'email_code' });
+          clerkSignUpAttempt = su;
         }
         otpSent = true;
         startResendCountdown(sendBtn, 60);
@@ -539,7 +588,7 @@ TP.App = (function () {
       const code = (root.querySelector('#rgOtp').value || '').trim();
       const pass = root.querySelector('#rgPass').value || '';
       const conf = root.querySelector('#rgConfirm').value || '';
-      const inviteCode = (root.querySelector('#rgInvite').value || '').trim();
+      const inviteCode = (root.querySelector('#rgInvite').value || '').trim().toUpperCase();
       const agreed = root.querySelector('#rgAgree').checked;
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.showToast('Please enter a valid email.', 'error');
@@ -553,7 +602,8 @@ TP.App = (function () {
       btn.disabled = true;
       try {
         let clerkJwt = null;
-        if (hasClerk() && clerkSignUpAttempt) {
+        if (hasClerk()) {
+          if (!clerkSignUpAttempt) throw new Error('Tap Send to get your email verification OTP first.');
           const res = await clerkSignUpAttempt.attemptEmailAddressVerification({ code });
           if (res.status !== 'complete') throw new Error('Email verification incomplete.');
           const clerk = await loadClerk();
@@ -564,6 +614,7 @@ TP.App = (function () {
         }
         clearAuthTimer();
         await TP.API.registerEmail({ email, inviteCode, clerkJwt });
+        try { localStorage.removeItem('tp_pending_ref'); } catch { /* ignore */ }
         TP.Sound.win();
         TP.UI.showToast('Account created! Welcome to TirangaPlay.', 'success');
         go('home');
@@ -641,12 +692,13 @@ TP.App = (function () {
       try {
         if (hasClerk()) {
           const clerk = await loadClerk();
-          if (clerk && clerk.client) {
-            clerkResetAttempt = await clerk.client.signIn.create({
-              strategy: 'reset_password_email_code',
-              identifier: email
-            });
+          if (!clerk || !clerk.client) {
+            throw new Error('Could not load Clerk OTP service. Please check your connection.');
           }
+          clerkResetAttempt = await clerk.client.signIn.create({
+            strategy: 'reset_password_email_code',
+            identifier: email
+          });
         }
         otpSent = true;
         startResendCountdown(sendBtn, 60);
@@ -673,7 +725,8 @@ TP.App = (function () {
       const btn = root.querySelector('#rsSubmit');
       btn.disabled = true;
       try {
-        if (hasClerk() && clerkResetAttempt) {
+        if (hasClerk()) {
+          if (!clerkResetAttempt) throw new Error('Tap Send OTP first.');
           let res = await clerkResetAttempt.attemptFirstFactor({
             strategy: 'reset_password_email_code',
             code,

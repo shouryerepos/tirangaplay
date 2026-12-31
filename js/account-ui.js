@@ -705,13 +705,14 @@ TP.AccountUI = (function () {
     }
   }
 
-  // ---------- 4. Virtual Top-Up (Deposit) ----------
+  // ---------- 4. Deposit / Top-Up (Currently Disabled) ----------
   function renderDeposit(root) {
     const u = TP.API.getUser();
     const vip = TP.API.getVipInfo();
+    const depositsEnabled = TP_CONFIG.DEPOSITS_ENABLED !== false;
     const modes = [
       { id: 'instant', icon: '⚡', label: 'Instant', bonusPct: vip.currentTier.depositBonusPct },
-      { id: 'quick', icon: '🎮', label: 'Quick Demo', bonusPct: 0 },
+      { id: 'quick', icon: '🎮', label: 'Quick Top-Up', bonusPct: 0 },
       { id: 'bonus', icon: '🎁', label: 'Bonus Pack', bonusPct: 5 }
     ];
     const activeMode = modes.find((m) => m.id === depMethod) || modes[0];
@@ -721,20 +722,27 @@ TP.AccountUI = (function () {
 
     root.innerHTML = `
       <div class="screen">
-        ${TP.UI.topBar({ title: 'Add coins', back: 'account' })}
+        ${TP.UI.topBar({ title: 'Deposit', back: 'account' })}
 
         <section class="dep-bal-card">
-          <div class="text-xs text-muted">Demo Main Balance</div>
+          <div class="text-xs text-muted">Available Balance</div>
           <div class="flex items-center gap-2" style="margin-top:4px">
             <strong style="font-size:28px;font-weight:800" class="tabular">${fmtCoins(u.balance)} <small style="font-size:14px;color:#ffb547;font-weight:600">coins</small></strong>
             <button type="button" class="icon-btn" id="depRefresh" aria-label="Refresh" style="width:30px;height:30px;font-size:14px;margin-left:auto">↻</button>
           </div>
-          <div class="text-xs text-muted" style="margin-top:6px">Practice coins only · No cash value</div>
+          <div class="text-xs text-muted" style="margin-top:6px">${depositsEnabled ? 'Virtual coins only · No cash value' : 'Deposits are currently paused'}</div>
         </section>
 
-        <div class="dep-methods">
+        ${!depositsEnabled ? `
+          <section class="card mt-3" style="border-color:rgba(255,181,71,0.38);background:#1b1a18">
+            <strong class="text-sm" style="color:#ffb547">Deposits Currently Disabled</strong>
+            <p class="text-xs text-muted" style="margin:6px 0 0;line-height:1.5">Adding coins or deposits is turned off right now. No free coins can be added here.</p>
+          </section>
+        ` : ''}
+
+        <div class="dep-methods" style="${depositsEnabled ? '' : 'opacity:0.5;pointer-events:none'}">
           ${modes.map((m) => `
-            <button type="button" class="dep-meth-btn ${m.id === activeMode.id ? 'active' : ''}" data-dep-m="${m.id}">
+            <button type="button" class="dep-meth-btn ${m.id === activeMode.id ? 'active' : ''}" data-dep-m="${m.id}" ${depositsEnabled ? '' : 'disabled'}>
               ${m.bonusPct > 0 ? `<span class="dep-bonus-tag">+${m.bonusPct}%</span>` : ''}
               <span style="font-size:20px">${m.icon}</span>
               <span>${m.label}</span>
@@ -742,41 +750,32 @@ TP.AccountUI = (function () {
           `).join('')}
         </div>
 
-        <section class="card mt-3">
-          <strong class="text-sm">Top-Up amount (Virtual)</strong>
+        <section class="card mt-3" style="${depositsEnabled ? '' : 'opacity:0.5;pointer-events:none'}">
+          <strong class="text-sm">Deposit amount</strong>
           <div class="dep-presets">
             ${presets.map((p) => `
-              <button type="button" class="dep-chip ${Number(depAmount) === p ? 'active' : ''}" data-dep-p="${p}">
+              <button type="button" class="dep-chip ${Number(depAmount) === p ? 'active' : ''}" data-dep-p="${p}" ${depositsEnabled ? '' : 'disabled'}>
                 ₹${p >= 1000 ? `${p / 1000}K` : p}
               </button>
             `).join('')}
           </div>
           <div class="input-wrap mt-3">
             <span class="input-prefix">₹</span>
-            <input type="number" id="depInput" value="${depAmount}" min="10" max="50000" placeholder="100 - 50000">
-            <button type="button" id="depClear" class="text-muted" style="padding:0 10px;font-size:16px" aria-label="Clear">×</button>
+            <input type="number" id="depInput" value="${depAmount}" min="10" max="50000" placeholder="100 - 50000" ${depositsEnabled ? '' : 'disabled'}>
+            <button type="button" id="depClear" class="text-muted" style="padding:0 10px;font-size:16px" aria-label="Clear" ${depositsEnabled ? '' : 'disabled'}>×</button>
           </div>
         </section>
 
         <div class="dep-sticky-bar">
           <div>
-            <div class="text-xs text-muted">Mode · ${activeMode.label}</div>
-            <strong class="text-sm tabular text-gold" id="depPreviewTxt">${TP.Fmt.money(depAmount)}${previewBonus > 0 ? ` + ${TP.Fmt.money(previewBonus)}` : ''}</strong>
+            <div class="text-xs text-muted">Status</div>
+            <strong class="text-sm tabular text-gold" id="depPreviewTxt">${depositsEnabled ? `${TP.Fmt.money(depAmount)}${previewBonus > 0 ? ` + ${TP.Fmt.money(previewBonus)}` : ''}` : 'Deposits paused'}</strong>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="depSubmit">Add Demo Coins</button>
+          <button type="button" class="btn btn-primary btn-sm" id="depSubmit" ${depositsEnabled ? '' : 'disabled'}>${depositsEnabled ? 'Add Coins' : 'Unavailable'}</button>
         </div>
 
-        <section class="card mt-3">
-          <strong class="text-sm">Demo Instructions</strong>
-          <ul class="text-xs text-muted" style="margin:8px 0 0;padding-left:16px;line-height:1.6">
-            <li>Coins added here are 100% virtual and non-redeemable.</li>
-            <li>No real money, UPI, Paytm, bank card, or crypto transfer is used.</li>
-            <li>Instant mode applies your VIP ${vip.currentLevel} bonus (+${vip.currentTier.depositBonusPct}%).</li>
-          </ul>
-        </section>
-
         <div class="sec-head mt-3">
-          <div class="sec-title"><span class="sec-bar"></span><span>Top-Up history</span></div>
+          <div class="sec-title"><span class="sec-bar"></span><span>Deposit history</span></div>
           <span class="text-xs text-muted">${hist.length} records</span>
         </div>
         ${hist.length ? hist.map((h) => `

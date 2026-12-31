@@ -1,8 +1,8 @@
 /* =====================================================================
-   TirangaPlay · Promotion Screen — Live Working Obsidian Black Edition
-   Live rebate claim bar wired directly to TP.API, real invite code,
-   3-level rebate chain, searchable My team, collapsible daily History,
-   Share/Copy, and How rebate works bottom sheet.
+   TirangaPlay · Promotion & 3-Level Referral Screen
+   Connected to TP.API referral endpoints (Cloudflare D1 when API_BASE is set).
+   Shows unique invite code, shareable ?ref= link, inline Apply invite code box,
+   real 3-level team counts (Direct / Sub / Team), searchable members & live rebate.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -37,8 +37,13 @@ TP.PromotionUI = (function () {
   function render(root) {
     const u = TP.API.getUser();
     const rb = TP.API.getRebateInfo();
-    const code = u.inviteCode || (`TP${String(u.uid || '2026').slice(-6)}`);
+    const code = u.inviteCode || (`TP${String(u.uid || '584192').slice(-6)}`);
     const members = Array.isArray(u.referrals) ? u.referrals : [];
+    const counts = {
+      direct: members.filter((m) => Number(m.level) === 1).length,
+      sub: members.filter((m) => Number(m.level) === 2).length,
+      team: members.filter((m) => Number(m.level) === 3).length
+    };
     const rebateHist = Array.isArray(rb.history) ? rb.history : [];
     const totalRebate = Math.round((Number(rb.totalRebate) || 0) * 100) / 100;
     const lastPayout = rebateHist.length ? Number(rebateHist[0].amount) || 0 : 0;
@@ -48,12 +53,12 @@ TP.PromotionUI = (function () {
         <header class="pm-head">
           <button type="button" class="pm-back" id="pmBackBtn" aria-label="Back">‹</button>
           <h1>Promotion</h1>
-          <div class="pm-bal"><small>Demo</small><span data-bal>${TP.Fmt.money(u.balance)}</span></div>
+          <div class="pm-bal"><span data-bal>${TP.Fmt.money(u.balance)}</span></div>
         </header>
 
         <div class="pm-ticket">
           <div class="pm-top">
-            <p>Your demo invite code</p>
+            <p>Your invite code</p>
             <div class="pm-code" id="pmCode">${TP.Fmt.esc(code)}</div>
           </div>
           <div class="pm-tear"></div>
@@ -64,10 +69,25 @@ TP.PromotionUI = (function () {
         </div>
 
         <div class="pm-stats">
-          <div><b class="pm-money">${rs(totalRebate)}</b><span>Total rebate</span></div>
+          <div><b class="pm-money" id="pmTotalRb">${rs(totalRebate)}</b><span>Total rebate</span></div>
           <div><b class="pm-money">${rs(lastPayout)}</b><span>Last payout</span></div>
-          <div><b>${members.length}</b><span>Team members</span></div>
+          <div><b id="pmTeamCount">${members.length}</b><span>Team members</span></div>
         </div>
+
+        ${!u.referredBy ? `
+          <div class="pm-claim-bar" style="gap:8px;align-items:center">
+            <input id="pmRefInput" type="text" maxlength="20" placeholder="Enter friend's invite code" aria-label="Invite code" style="flex:1;min-width:0;height:38px;padding:0 11px;border-radius:10px;border:1px solid #3a4352;background:#0e1116;color:#f2f4f7;font:inherit;font-size:13px;text-transform:uppercase">
+            <button type="button" class="pm-claim-mini" id="pmApplyRefBtn">Apply</button>
+          </div>
+        ` : `
+          <div class="pm-claim-bar">
+            <div>
+              <strong style="color:#7ee2a8">Referred by ${TP.Fmt.esc(u.referredBy)}</strong>
+              <small>Referral code linked to your account</small>
+            </div>
+            <span style="font-size:11px;font-weight:700;color:#7ee2a8;padding:4px 8px;border:1px solid rgba(126,226,168,0.35);border-radius:8px">Linked</span>
+          </div>
+        `}
 
         <div class="pm-claim-bar">
           <div>
@@ -88,16 +108,16 @@ TP.PromotionUI = (function () {
             ${TIERS.map((t, i) => `
               <li>
                 <div class="pm-node">${i + 1}</div>
-                <div class="pm-grow"><b>${t.name}</b><span>${t.who}</span></div>
+                <div class="pm-grow"><b>${t.name}</b><span>${t.who} · <strong id="pmLvl${i + 1}Cnt">${i === 0 ? counts.direct : i === 1 ? counts.sub : counts.team}</strong> joined</span></div>
                 <div class="pm-rate"><b class="pm-money">${t.rate}%</b><span>${rs(t.rate * 10)} per ₹1,000</span></div>
               </li>
             `).join('')}
           </ol>
-          <button type="button" class="pm-secondary pm-wide" id="pmHowBtn">How rebate works</button>
+          <button type="button" class="pm-secondary pm-wide" id="pmHowBtn">How referral works</button>
         </section>
 
         <section class="pm-sec" id="pmTeamSec" ${activeTab === 'team' ? '' : 'hidden'}>
-          <input class="pm-search" id="pmSearch" type="search" inputmode="numeric" placeholder="Search by member ID" aria-label="Search by member ID">
+          <input class="pm-search" id="pmSearch" type="search" placeholder="Search by member ID" aria-label="Search by member ID">
           <div class="pm-chips" id="pmChips"></div>
           <div id="pmMembers"></div>
         </section>
@@ -109,18 +129,19 @@ TP.PromotionUI = (function () {
               <div class="pm-grow"><b>Live rebate (${TP.Fmt.esc(h.ratePct || rb.ratePct)})</b><span>${TP.Fmt.dateTime(h.ts)}</span></div>
               <div class="pm-rate"><b class="pm-money">+${rs(h.amount)}</b></div>
             </div>
-          `).join('') : '<p class="pm-empty">No rebate payouts yet. Play games or invite friends once backend sync is connected.</p>'}
+          `).join('') : '<p class="pm-empty">No rebate payouts yet. Share your invite link or play to earn turnover rebate.</p>'}
         </section>
 
-        <p class="pm-note">Demo only. Virtual coins, no real money.</p>
+        <p class="pm-note">Virtual coins only — no real-money payments.</p>
       </div>
     `;
 
+    let liveMembers = members.slice();
     const drawTeam = () => {
-      const q = (root.querySelector('#pmSearch').value || '').trim();
+      const q = (root.querySelector('#pmSearch').value || '').trim().toUpperCase();
       root.querySelector('#pmChips').innerHTML = ['All', ...TIERS.map((t) => t.name)]
         .map((name, i) => `<button type="button" data-pm-lvl="${i}" aria-pressed="${i === teamLevel}">${name}</button>`).join('');
-      const filtered = members.filter((m) => (!teamLevel || Number(m.level) === teamLevel) && String(m.id || '').includes(q));
+      const filtered = liveMembers.filter((m) => (!teamLevel || Number(m.level) === teamLevel) && String(m.id || '').toUpperCase().includes(q));
       root.querySelector('#pmMembers').innerHTML = filtered.length
         ? filtered.map((m) => `
             <div class="pm-row">
@@ -128,11 +149,30 @@ TP.PromotionUI = (function () {
               <div class="pm-grow"><b>ID ${TP.Fmt.esc(String(m.id || ''))}</b><span>${TIERS[(Number(m.level) || 1) - 1]?.name || 'Direct'}, joined ${TP.Fmt.esc(String(m.joined || ''))}</span></div>
             </div>
           `).join('')
-        : (members.length
+        : (liveMembers.length
             ? '<p class="pm-empty">No member found. Clear the search or choose All.</p>'
-            : '<p class="pm-empty">No team members yet. Share your invite code once backend sync is live.</p>');
+            : '<p class="pm-empty">No team members yet. Share your invite code so friends can join your team.</p>');
     };
     drawTeam();
+
+    // Sync live 3-level referral tree from Cloudflare D1 when API_BASE is active
+    if (TP.API.getReferralInfo) {
+      TP.API.getReferralInfo().then((info) => {
+        if (!info || !document.body.contains(root)) return;
+        const codeEl = root.querySelector('#pmCode');
+        const cntEl = root.querySelector('#pmTeamCount');
+        if (codeEl && info.inviteCode) codeEl.textContent = info.inviteCode;
+        if (cntEl) cntEl.textContent = String(info.totalMembers || 0);
+        const l1 = root.querySelector('#pmLvl1Cnt');
+        const l2 = root.querySelector('#pmLvl2Cnt');
+        const l3 = root.querySelector('#pmLvl3Cnt');
+        if (l1) l1.textContent = String((info.counts && info.counts.direct) || 0);
+        if (l2) l2.textContent = String((info.counts && info.counts.sub) || 0);
+        if (l3) l3.textContent = String((info.counts && info.counts.team) || 0);
+        liveMembers = Array.isArray(info.members) ? info.members : [];
+        drawTeam();
+      }).catch(() => { /* keep cached */ });
+    }
 
     root.querySelector('#pmBackBtn').addEventListener('click', () => { location.hash = '#home'; });
     root.querySelector('#pmSearch').addEventListener('input', drawTeam);
@@ -153,6 +193,24 @@ TP.PromotionUI = (function () {
       });
     });
 
+    const applyBtn = root.querySelector('#pmApplyRefBtn');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', async () => {
+        const inp = root.querySelector('#pmRefInput');
+        const val = (inp && inp.value || '').trim().toUpperCase();
+        applyBtn.disabled = true;
+        try {
+          await TP.API.applyReferralCode(val);
+          TP.Sound.coin();
+          TP.UI.showToast(`Invite code ${val} linked!`, 'success');
+          render(root);
+        } catch (err) {
+          TP.UI.showToast(err.message || 'Could not apply invite code.', 'error');
+          applyBtn.disabled = false;
+        }
+      });
+    }
+
     const rbBtn = root.querySelector('#pmClaimRbBtn');
     if (rbBtn) {
       rbBtn.addEventListener('click', () => {
@@ -169,7 +227,8 @@ TP.PromotionUI = (function () {
 
     root.querySelector('#pmCopyBtn').addEventListener('click', async () => {
       const btn = root.querySelector('#pmCopyBtn');
-      const ok = await copyText(code);
+      const liveCode = (root.querySelector('#pmCode')?.textContent || code).trim();
+      const ok = await copyText(liveCode);
       if (!ok) { TP.UI.showToast('Copy failed. Long-press the code.', 'error'); return; }
       btn.textContent = 'Copied ✓';
       TP.UI.showToast('Invite code copied!', 'success');
@@ -177,9 +236,10 @@ TP.PromotionUI = (function () {
     });
 
     root.querySelector('#pmShareBtn').addEventListener('click', async () => {
-      const url = `${location.href.split(/[?#]/)[0]}?ref=${encodeURIComponent(code)}`;
+      const liveCode = (root.querySelector('#pmCode')?.textContent || code).trim();
+      const url = `${location.href.split(/[?#]/)[0]}?ref=${encodeURIComponent(liveCode)}#register`;
       try {
-        await navigator.share({ title: 'TirangaPlay Demo', text: `Try TirangaPlay demo (virtual coins only). Code: ${code}`, url });
+        await navigator.share({ title: 'TirangaPlay', text: `Join TirangaPlay with my invite code: ${liveCode}`, url });
       } catch (err) {
         if (err && err.name === 'AbortError') return;
         const ok = await copyText(url);
@@ -189,13 +249,13 @@ TP.PromotionUI = (function () {
 
     root.querySelector('#pmHowBtn').addEventListener('click', () => {
       TP.UI.openSheet({
-        title: 'How rebate works',
+        title: 'How referral works',
         body: `
           <ol style="padding:4px 0 6px 20px;line-height:1.6;font-size:13.5px;color:#cbd5e1">
-            <li>Anyone who joins with your code is your <strong>Direct</strong> member.</li>
-            <li>People they invite are your <strong>Sub</strong> members. The level after that is your <strong>Team</strong>.</li>
-            <li>You get a virtual share of each level’s demo bets at the rate shown.</li>
-            <li>Claim live turnover rebates directly above or check the <strong>History</strong> tab for daily payouts.</li>
+            <li>Share your unique invite link (auto-fills your code on Register).</li>
+            <li>Anyone who registers with your code joins your <strong>Direct (Level 1)</strong> team.</li>
+            <li>Friends they invite join as <strong>Sub (Level 2)</strong>, and one level deeper as <strong>Team (Level 3)</strong>.</li>
+            <li>Your live 3-level tree updates directly from Cloudflare D1 once connected.</li>
           </ol>
         `
       });
