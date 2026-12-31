@@ -1111,7 +1111,7 @@ body.route-auth .app-shell { max-width: 440px; }
 }
 
 .home-sec-wrap + .home-sec-wrap {
-  margin-top: 6px;
+  margin-top: 24px;
 }
 .sec {
   display: flex;
@@ -1131,7 +1131,7 @@ body.route-auth .app-shell { max-width: 440px; }
 .bar {
   width: 4px;
   height: 18px;
-  background: #3d7bff;
+  background: var(--fam, #3d7bff);
   border-radius: 2px;
   flex-shrink: 0;
 }
@@ -1204,6 +1204,7 @@ body.route-auth .app-shell { max-width: 440px; }
   display: block;
   height: 215px;
   border-radius: 10px;
+  border-top: 3px solid var(--fam, #3d7bff);
   box-shadow: none;
   overflow: hidden;
   background: #1b2a5e;
@@ -1211,7 +1212,44 @@ body.route-auth .app-shell { max-width: 440px; }
 }
 .gcard.span3 {
   grid-column: span 3;
-  height: 150px;
+  height: 175px;
+}
+.gcard-emblem {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 8px 34px;
+  color: var(--fam, #3d7bff);
+  background:
+    radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--fam, #3d7bff) 30%, transparent) 0%, transparent 62%),
+    linear-gradient(175deg, #1e2f6b 0%, #0f1a42 68%, #0a122e 100%);
+}
+.gcard-emblem-ring {
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11, 20, 51, 0.72);
+  border: 1.5px solid color-mix(in srgb, var(--fam, #3d7bff) 55%, transparent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.gcard-emblem-twist {
+  font-size: 9.5px;
+  line-height: 1.25;
+  text-align: center;
+  color: #b7c6ee;
+  font-weight: 600;
+  max-width: 96%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .gcard img {
   width: 100%;
@@ -1220,7 +1258,7 @@ body.route-auth .app-shell { max-width: 440px; }
   display: block;
 }
 .gcard.span3 img {
-  object-position: center 42%;
+  object-position: center 45%;
 }
 .gcard::after {
   content: "";
@@ -1233,7 +1271,8 @@ body.route-auth .app-shell { max-width: 440px; }
   position: absolute;
   top: 6px;
   left: 6px;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.62);
+  border: 1px solid color-mix(in srgb, var(--fam, #3d7bff) 65%, transparent);
   border-radius: 4px;
   font-size: 9px;
   font-weight: 700;
@@ -1247,12 +1286,15 @@ body.route-auth .app-shell { max-width: 440px; }
   right: 4px;
   bottom: 5px;
   text-align: center;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   text-transform: uppercase;
   color: #fff;
   z-index: 2;
   letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .gplay {
   display: flex;

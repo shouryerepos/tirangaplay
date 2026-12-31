@@ -633,3 +633,165 @@
   border-color: #60a5fa;
   color: #fff;
 }
+
+/* =================== 5 SHARED ENGINE FAMILIES UI =================== */
+.eng-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.eng-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+.eng-twist {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  color: #b7c6ee;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eng-rules-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #1b2a5e;
+  border: 1px solid rgba(154, 174, 224, 0.25);
+  font-size: 11px;
+  font-weight: 700;
+  color: #eaf0ff;
+  flex-shrink: 0;
+}
+.eng-stage {
+  min-height: 210px;
+  border-radius: 16px;
+  padding: 18px 14px;
+  background:
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--fam, #3d7bff) 26%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, #101d47 0%, #0a122e 100%);
+  border: 1px solid color-mix(in srgb, var(--fam, #3d7bff) 45%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+.eng-stage.win { border-color: #12b76a; }
+.eng-stage.loss { border-color: #f04438; }
+.eng-mult {
+  font-size: clamp(46px, 14vw, 72px);
+  font-weight: 900;
+  color: #eaf0ff;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.eng-stage.loss .eng-mult { color: #ff6b6b; }
+.eng-stage.win .eng-mult { color: #36f19c; }
+.eng-sub { font-size: 12px; color: #c7d1f0; font-weight: 700; }
+.eng-prog {
+  width: min(90%, 300px);
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.eng-prog i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--fam, #ff8a1f), #ffc247); }
+.eng-balloon {
+  width: 68px;
+  height: 82px;
+  border-radius: 50% 50% 48% 48%;
+  background: radial-gradient(circle at 35% 30%, #ff9c6e, #f04438 68%, #9e1b1b);
+  box-shadow: 0 0 26px rgba(240, 68, 56, 0.45);
+  transition: transform 0.1s linear;
+}
+.eng-fuel-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: 100%;
+  max-width: 300px;
+}
+.eng-fuel-bar span {
+  padding: 5px 6px;
+  border-radius: 7px;
+  background: #0b1433;
+  border: 1px solid rgba(154, 174, 224, 0.25);
+  font-size: 10px;
+  font-weight: 800;
+  color: #8fa4db;
+}
+.eng-fuel-bar span.lit {
+  background: rgba(255, 138, 31, 0.25);
+  border-color: #ff8a1f;
+  color: #ffd36e;
+}
+.ld-stack { display: flex; flex-direction: column; gap: 7px; }
+.ld-row { display: grid; grid-template-columns: 38px 1fr; gap: 7px; align-items: center; }
+.ld-lvl { font-size: 11px; font-weight: 800; color: #8fa4db; text-align: right; }
+.ld-row.active .ld-lvl { color: #36f19c; }
+.ld-cells { display: grid; gap: 6px; }
+.ld-cell {
+  height: 40px;
+  border-radius: 9px;
+  background: #17275c;
+  border: 1px solid rgba(154, 174, 224, 0.2);
+  color: #c7d1f0;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.ld-cell.cur { background: linear-gradient(180deg, #1b4e4c, #113540); border-color: #12b76a; color: #fff; }
+.ld-cell.safe { background: rgba(18, 183, 106, 0.28); border-color: #12b76a; color: #5ef2ad; }
+.ld-cell.bomb { background: rgba(240, 68, 56, 0.28); border-color: #f04438; color: #ff9c95; }
+.eng-wheel-disc {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 4px solid #eaf0ff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.eng-wheel-hub {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #0b1433;
+  border: 2px solid #eaf0ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff;
+}
+.eng-slider { width: 100%; accent-color: var(--fam, #22d3ee); }
+.eng-pick-grid { display: grid; gap: 6px; }
+.eng-pick {
+  min-height: 40px;
+  border-radius: 9px;
+  background: #1b2a5e;
+  border: 1.5px solid rgba(154, 174, 224, 0.22);
+  color: #dbe6ff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.eng-pick.active {
+  background: color-mix(in srgb, var(--pc, var(--fam, #3d7bff)) 30%, #101c44);
+  border-color: var(--pc, var(--fam, #3d7bff));
+  color: #fff;
+}
+.eng-table-res {
+  font-size: 26px;
+  font-weight: 900;
+  color: #ffc247;
+  letter-spacing: 0.03em;
+}

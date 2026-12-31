@@ -719,14 +719,13 @@ TP.App = (function () {
     return 200 + ((h >>> 0) % 791); // 200..990
   }
 
-  const HOME_GAMES = [
-    { id: 'wingo', title: 'WINGO', badge: 'Lottery', img: 'assets/wingo-art.jpg', alt: 'Win Go', href: '#wingo/30', cat: 'lottery', playing: seededPlayingCount('wingo'), rtp: '97.52%' },
-    { id: 'aviator', title: 'AVIATOR', badge: 'Crash', img: 'assets/aviator-art.jpg', alt: 'Aviator', href: '#aviator', cat: 'crash', playing: seededPlayingCount('aviator'), rtp: '96.85%' },
-    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Crash', img: 'assets/luckyjet-art.jpg?v=20261231b', alt: 'Lucky Jet', href: '#luckyjet', cat: 'crash', playing: seededPlayingCount('luckyjet'), rtp: '97.00%' },
-    { id: 'mines', title: 'MINES', badge: 'Original', img: 'assets/mines-art.jpg?v=20261231b', alt: 'Mines', href: '#mines', cat: 'originals', playing: seededPlayingCount('mines'), rtp: '96.28%' },
-    { id: 'plinko', title: 'PLINKO', badge: 'Original', img: 'assets/plinko-art.jpg', alt: 'Plinko', href: '#plinko', cat: 'originals', playing: seededPlayingCount('plinko'), rtp: '99.00%' },
-    { id: 'limbo', title: 'LIMBO', badge: 'Crash', img: 'assets/limbo-art.jpg', alt: 'Limbo', href: '#limbo', cat: 'crash', playing: seededPlayingCount('limbo'), rtp: '97.33%' }
-  ];
+  const HOME_GAMES = (TP.GAMES || []).map((g) => ({
+    ...g,
+    id: g.slug,
+    title: g.name.toUpperCase(),
+    alt: g.name,
+    playing: seededPlayingCount(g.slug)
+  }));
 
   const FLAG_SVG = `<svg viewBox="0 0 26 17" width="26" height="17" aria-hidden="true">
     <rect width="26" height="5.67" y="0" fill="#ff9933"/>
@@ -753,8 +752,11 @@ TP.App = (function () {
 
   function filteredGames(cat) {
     if (cat === 'popular') return HOME_GAMES;
-    if (cat === 'casino') return HOME_GAMES.filter((g) => g.cat === 'crash' || g.cat === 'originals');
-    return HOME_GAMES.filter((g) => g.cat === cat);
+    if (cat === 'lottery') return HOME_GAMES.filter((g) => g.family === 'lottery');
+    if (cat === 'casino') return HOME_GAMES.filter((g) => g.family === 'table' || g.family === 'crash' || g.family === 'mines' || g.family === 'ladder');
+    if (cat === 'slots') return HOME_GAMES.filter((g) => g.family === 'wheel');
+    if (TP.FAMILIES && TP.FAMILIES[cat]) return HOME_GAMES.filter((g) => g.family === cat);
+    return HOME_GAMES;
   }
 
   function gameCardsHTML(list, spanSingle) {
@@ -762,43 +764,48 @@ TP.App = (function () {
       return `
         <div class="home-empty">
           <strong>Coming soon</strong>
-          <span>More titles are being added here. Play Win Go, Aviator, Lucky Jet, Mines, Plinko &amp; Limbo now!</span>
+          <span>Check Popular to play all 30 games across 5 engine families!</span>
           <button type="button" class="btn btn-primary btn-sm mt-3" id="homeBackPopular">View Popular</button>
         </div>
       `;
     }
     const useSpan3 = Boolean(spanSingle && list.length === 1);
-    return list.map((g) => `
-      <div class="gcard-wrap${useSpan3 ? ' span3' : ''}">
-        <a class="gcard${useSpan3 ? ' span3' : ''}" href="${g.href}" data-home-game="${g.id}">
-          <img src="${g.img}" alt="${TP.Fmt.esc(g.alt)}">
-          <span class="gbadge">${TP.Fmt.esc(g.badge)}</span>
-          <span class="gtitle">${TP.Fmt.esc(g.title)}</span>
-        </a>
-        <span class="gplay"><i></i>${g.playing} playing</span>
-        <span class="grtp"><b>RTP</b><b>${g.rtp}</b></span>
-      </div>
-    `).join('');
+    return list.map((g) => {
+      const artInner = g.art
+        ? `<img src="${g.art}" alt="${TP.Fmt.esc(g.alt)}" loading="lazy">`
+        : `<div class="gcard-emblem"><div class="gcard-emblem-ring">${TP.getGameIconSVG(g.icon)}</div><div class="gcard-emblem-twist">${TP.Fmt.esc(g.twist)}</div></div>`;
+      return `
+        <div class="gcard-wrap${useSpan3 ? ' span3' : ''}" style="--fam:${g.accent || '#3d7bff'}">
+          <a class="gcard${useSpan3 ? ' span3' : ''}" href="${g.href}" data-home-game="${g.slug}">
+            ${artInner}
+            <span class="gbadge">${TP.Fmt.esc(g.badge)}</span>
+            <span class="gtitle">${TP.Fmt.esc(g.title)}</span>
+          </a>
+          <span class="gplay"><i></i>${g.playing} playing</span>
+          <span class="grtp"><b>RTP</b><b>${g.rtp}</b></span>
+        </div>
+      `;
+    }).join('');
   }
 
-  function homeSectionHTML({ key, title, list, jumpTab, horizontal, spanSingle }) {
-    const actionAttr = jumpTab ? `data-jump-tab="${jumpTab}"` : `data-open-filter="1"`;
-    const isSpan3 = Boolean(spanSingle && list.length === 1);
-    const showArrows = horizontal && !isSpan3 && list.length > 3;
+  function homeSectionHTML({ key, title, accent, list, allTarget, horizontal, cap }) {
+    const shown = cap && list.length > cap ? list.slice(0, cap) : list;
+    const isSpan3 = shown.length === 1;
+    const showArrows = horizontal && !isSpan3 && shown.length > 3;
     const gridCls = horizontal && !isSpan3 ? 'grid-row' : 'grid';
     return `
-      <div class="home-sec-wrap" data-sec="${key}">
+      <div class="home-sec-wrap" data-sec="${key}" style="--fam:${accent || '#3d7bff'}">
         <section class="sec">
           <h2><span class="bar"></span>${TP.Fmt.esc(title)}</h2>
           <div class="sec-actions">
-            <button type="button" class="all" ${actionAttr}>All ${list.length} ›</button>
+            <button type="button" class="all" data-jump-tab="${allTarget || key}">All ${list.length} ›</button>
             ${showArrows ? `
               <button type="button" class="sec-arr" data-slide-prev="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} left">‹</button>
               <button type="button" class="sec-arr" data-slide-next="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} right">›</button>
             ` : ''}
           </div>
         </section>
-        <div class="${gridCls}" id="secRow_${key}">${gameCardsHTML(list, isSpan3)}</div>
+        <div class="${gridCls}" id="secRow_${key}">${gameCardsHTML(shown, isSpan3)}</div>
       </div>
     `;
   }
@@ -810,7 +817,7 @@ TP.App = (function () {
     if (homeSkeletonTimer) { clearTimeout(homeSkeletonTimer); homeSkeletonTimer = null; }
     host.innerHTML = `
       <section class="sec">
-        <h2><span class="bar"></span>${cat === 'popular' ? 'Popular' : cat === 'casino' ? 'Originals & Crash' : (cat.charAt(0).toUpperCase() + cat.slice(1))}</h2>
+        <h2><span class="bar"></span>Loading games…</h2>
       </section>
       <div class="grid-row">${skeletonCardsHTML()}</div>
     `;
@@ -819,29 +826,29 @@ TP.App = (function () {
     homeSkeletonTimer = setTimeout(() => {
       if (!homeMounted || !root.contains(host)) return;
       if (cat === 'popular') {
-        host.innerHTML = [
-          homeSectionHTML({ key: 'popular', title: 'Popular', list: HOME_GAMES, jumpTab: '', horizontal: true }),
-          homeSectionHTML({ key: 'lottery', title: 'Lottery', list: filteredGames('lottery'), jumpTab: 'lottery', horizontal: false, spanSingle: true }),
-          homeSectionHTML({ key: 'crash', title: 'Crash Games', list: HOME_GAMES.filter((g) => g.cat === 'crash'), jumpTab: 'casino', horizontal: true }),
-          homeSectionHTML({ key: 'originals', title: 'Originals', list: HOME_GAMES.filter((g) => g.cat === 'originals'), jumpTab: 'casino', horizontal: true })
-        ].join('');
+        const fams = ['crash', 'mines', 'ladder', 'wheel', 'lottery', 'table'];
+        host.innerHTML = fams.map((fk) => {
+          const fm = TP.FAMILIES[fk];
+          const list = HOME_GAMES.filter((g) => g.family === fk);
+          return homeSectionHTML({ key: fk, title: fm.title, accent: fm.accent, list, allTarget: fk, horizontal: true, cap: 6 });
+        }).join('');
+      } else if (TP.FAMILIES && TP.FAMILIES[cat]) {
+        const fm = TP.FAMILIES[cat];
+        host.innerHTML = homeSectionHTML({ key: cat, title: fm.title, accent: fm.accent, list: filteredGames(cat), allTarget: 'popular', horizontal: false });
       } else {
-        const labels = { lottery: 'Lottery', casino: 'Originals & Crash', slots: 'Slots' };
+        const labels = { lottery: 'Lottery', casino: 'Crash · Mines · Ladder · Table', slots: 'Wheel & Dice' };
         host.innerHTML = homeSectionHTML({
           key: cat,
-          title: labels[cat] || 'Popular',
+          title: labels[cat] || 'All 30 Games',
+          accent: cat === 'slots' ? '#22d3ee' : cat === 'casino' ? '#ff8a1f' : '#3d7bff',
           list: filteredGames(cat),
-          jumpTab: '',
-          horizontal: false,
-          spanSingle: cat === 'lottery'
+          allTarget: 'popular',
+          horizontal: false
         });
       }
 
       host.querySelectorAll('[data-home-game]').forEach((a) => {
-        a.addEventListener('click', () => {
-          TP.UI.haptic();
-          TP.Sound.tap();
-        });
+        a.addEventListener('click', () => { TP.UI.haptic(); TP.Sound.tap(); });
       });
       host.querySelectorAll('[data-jump-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -850,12 +857,7 @@ TP.App = (function () {
           activeHomeTab = btn.dataset.jumpTab;
           root.querySelectorAll('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.hcat === activeHomeTab));
           renderHomeSections(root, activeHomeTab);
-        });
-      });
-      host.querySelectorAll('[data-open-filter]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          TP.UI.haptic();
-          openHomeFilterSheet();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       });
       const slideBy = (key, dir) => {
@@ -878,42 +880,20 @@ TP.App = (function () {
           renderHomeSections(root, 'popular');
         });
       }
-    }, reduced ? 0 : 400);
+    }, reduced ? 0 : 280);
   }
 
   function openHomeMenuSheet() {
     TP.UI.openSheet({
-      title: 'TirangaPlay Menu',
-      body: `
-        <button type="button" class="sheet-item" data-sgo="wingo/30"><span>Win Go (30s–5m)</span><span class="text-gold">9×</span></button>
-        <button type="button" class="sheet-item" data-sgo="aviator"><span>Aviator Crash</span><span class="text-green">96.85% RTP</span></button>
-        <button type="button" class="sheet-item" data-sgo="luckyjet"><span>Lucky Jet Crash</span><span style="color:#c084fc">97.00% RTP</span></button>
-        <button type="button" class="sheet-item" data-sgo="mines"><span>Mines (5×5)</span><span class="text-gold">96.28% RTP</span></button>
-        <button type="button" class="sheet-item" data-sgo="plinko"><span>Plinko Pyramid</span><span class="text-green">99.00% RTP</span></button>
-        <button type="button" class="sheet-item" data-sgo="limbo"><span>Limbo Multiplier</span><span style="color:#60a5fa">97.33% RTP</span></button>
-        <button type="button" class="sheet-item" data-sgo="activity"><span>Activity &amp; Rebate</span><span>›</span></button>
-        <button type="button" class="sheet-item" data-sgo="account"><span>Account &amp; Wallet</span><span>›</span></button>
-      `,
-      onMount(el, close) {
-        el.querySelectorAll('[data-sgo]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            TP.UI.haptic();
-            close();
-            go(btn.dataset.sgo);
-          });
-        });
-      }
-    });
-  }
-
-  function openHomeFilterSheet() {
-    TP.UI.openSheet({
-      title: 'Game Categories',
+      title: 'TirangaPlay — 30 Games',
       body: [
-        ['popular', 'Popular Games', HOME_GAMES.length],
-        ['lottery', 'Lottery (Win Go)', filteredGames('lottery').length],
-        ['casino', 'Originals & Crash', filteredGames('casino').length],
-        ['slots', 'Slots (Coming soon)', 0]
+        ['popular', 'All 30 Games (6 Families)', HOME_GAMES.length],
+        ['crash', 'Crash Games', HOME_GAMES.filter((g) => g.family === 'crash').length],
+        ['mines', 'Mines Games', HOME_GAMES.filter((g) => g.family === 'mines').length],
+        ['ladder', 'Ladder & Climb', HOME_GAMES.filter((g) => g.family === 'ladder').length],
+        ['wheel', 'Wheel & Dice', HOME_GAMES.filter((g) => g.family === 'wheel').length],
+        ['lottery', 'Lottery', HOME_GAMES.filter((g) => g.family === 'lottery').length],
+        ['table', 'Table Games', HOME_GAMES.filter((g) => g.family === 'table').length]
       ].map(([k, lbl, cnt]) => `
         <button type="button" class="sheet-item" data-fcat="${k}"><span>${lbl}</span><span class="badge badge-blue">${cnt}</span></button>
       `).join(''),
@@ -922,9 +902,9 @@ TP.App = (function () {
           btn.addEventListener('click', () => {
             TP.UI.haptic();
             activeHomeTab = btn.dataset.fcat;
-            outlet.querySelectorAll('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.hcat === activeHomeTab));
-            renderHomeSections(outlet, activeHomeTab);
             close();
+            if (parseHash() !== 'home') go('home');
+            else renderHomeSections(outlet, activeHomeTab);
           });
         });
       }
@@ -947,14 +927,14 @@ TP.App = (function () {
           <button type="button" role="tab" class="tab ${activeHomeTab === 'popular' ? 'active' : ''}" data-hcat="popular"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg><span>Popular</span></button>
           <button type="button" role="tab" class="tab ${activeHomeTab === 'lottery' ? 'active' : ''}" data-hcat="lottery"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M7 10v4M17 10v4"/></svg><span>Lottery</span></button>
           <button type="button" role="tab" class="tab ${activeHomeTab === 'casino' ? 'active' : ''}" data-hcat="casino"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/></svg><span>Casino</span></button>
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'slots' ? 'active' : ''}" data-hcat="slots"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M15 5v14M6 12h1M11.5 12h1M17 12h1"/></svg><span>Slots</span></button>
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'slots' ? 'active' : ''}" data-hcat="slots"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/></svg><span>Wheel</span></button>
         </nav>
 
         <div class="ticker">
           <span class="spk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></span>
           <div class="run">
-            <p>TirangaPlay · Demo coins only</p>
-            <p>Win Go · Mines · Plinko · Limbo</p>
+            <p>30 games · 5 shared engines · Demo coins</p>
+            <p>Crash · Mines · Ladder · Wheel · Lottery</p>
           </div>
           <button type="button" class="detail" id="homeDetailBtn">Detail</button>
         </div>
@@ -1009,7 +989,11 @@ TP.App = (function () {
     if (route === 'login') return 'Log in — TirangaPlay';
     if (route === 'register') return 'Register — TirangaPlay';
     if (route === 'reset') return 'Reset Password — TirangaPlay';
-    if (route === 'home') return 'TirangaPlay — Popular Games';
+    if (route === 'home') return 'TirangaPlay — 30 Games';
+    if (route.startsWith('play/')) {
+      const g = TP.getGameBySlug(route.split('/')[1]);
+      return g ? `${g.name} — TirangaPlay` : 'TirangaPlay';
+    }
     if (route.startsWith('wingo')) return 'Win Go — TirangaPlay';
     if (route === 'aviator') return 'Aviator — TirangaPlay';
     if (route === 'luckyjet') return 'Lucky Jet — TirangaPlay';
@@ -1038,10 +1022,11 @@ TP.App = (function () {
     if (TP.MinesUI) TP.MinesUI.unmount();
     if (TP.PlinkoUI) TP.PlinkoUI.unmount();
     if (TP.LimboUI) TP.LimboUI.unmount();
+    if (TP.Engines) TP.Engines.unmount();
 
     nav.hidden = isAuth;
     const isCrashWide = route === 'aviator' || route === 'luckyjet';
-    const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo';
+    const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo' || route.startsWith('play/');
     const isWinGo = route === 'wingo' || route.startsWith('wingo/');
     const shell = document.getElementById('appShell');
     if (shell) {
@@ -1077,7 +1062,9 @@ TP.App = (function () {
     else if (route === 'register') renderRegister(outlet);
     else if (route === 'reset') renderReset(outlet);
     else if (route === 'home') renderHome(outlet);
-    else if (isWinGo) {
+    else if (route.startsWith('play/')) {
+      TP.Engines.render(outlet, route.split('/')[1]);
+    } else if (isWinGo) {
       const m = Number(route.split('/')[1]) || 30;
       TP.WinGoUI.render(outlet, m);
     } else if (route === 'aviator') {
