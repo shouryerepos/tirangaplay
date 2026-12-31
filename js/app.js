@@ -740,12 +740,14 @@ TP.App = (function () {
   let currentRouteKey = '';
   const scrollPosByRoute = {};
 
+  const CHEV_R_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const CHEV_L_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+
   function skeletonCardsHTML() {
-    return Array.from({ length: 6 }).map(() => `
+    return Array.from({ length: 4 }).map(() => `
       <div class="gcard-wrap" aria-hidden="true">
         <div class="skeleton"></div>
-        <div class="skeleton-row" style="width:72%"></div>
-        <div class="skeleton-row" style="width:100%;height:20px;margin-top:4px;border-radius:5px"></div>
+        <div class="skeleton-row" style="width:65%"></div>
       </div>
     `).join('');
   }
@@ -759,7 +761,7 @@ TP.App = (function () {
     return HOME_GAMES;
   }
 
-  function gameCardsHTML(list, spanSingle) {
+  function gameCardsHTML(list) {
     if (!list.length) {
       return `
         <div class="home-empty">
@@ -769,43 +771,40 @@ TP.App = (function () {
         </div>
       `;
     }
-    const useSpan3 = Boolean(spanSingle && list.length === 1);
     return list.map((g) => {
       const artInner = g.art
         ? `<img src="${g.art}" alt="${TP.Fmt.esc(g.alt)}" loading="lazy">`
-        : `<div class="gcard-emblem"><div class="gcard-emblem-ring">${TP.getGameIconSVG(g.icon)}</div><div class="gcard-emblem-twist">${TP.Fmt.esc(g.twist)}</div></div>`;
+        : `<div class="gcard-emblem"><div class="gcard-emblem-ring">${TP.getGameIconSVG(g.icon)}</div></div>`;
       return `
-        <div class="gcard-wrap${useSpan3 ? ' span3' : ''}" style="--fam:${g.accent || '#3d7bff'}">
-          <a class="gcard${useSpan3 ? ' span3' : ''}" href="${g.href}" data-home-game="${g.slug}">
+        <div class="gcard-wrap" style="--fam:${g.accent || '#3d7bff'}">
+          <a class="gcard card-1w" href="${g.href}" data-home-game="${g.slug}">
             ${artInner}
-            <span class="gbadge">${TP.Fmt.esc(g.badge)}</span>
-            <span class="gtitle">${TP.Fmt.esc(g.title)}</span>
+            <span class="prov">${TP.Fmt.esc(g.badge)}</span>
+            <span class="name">${TP.Fmt.esc(g.title)}</span>
           </a>
-          <span class="gplay"><i></i>${g.playing} playing</span>
-          <span class="grtp"><b>RTP</b><b>${g.rtp}</b></span>
+          <span class="meta"><i></i><b>${g.playing}</b> playing</span>
         </div>
       `;
     }).join('');
   }
 
-  function homeSectionHTML({ key, title, accent, list, allTarget, horizontal, cap }) {
-    const shown = cap && list.length > cap ? list.slice(0, cap) : list;
-    const isSpan3 = shown.length === 1;
-    const showArrows = horizontal && !isSpan3 && shown.length > 3;
-    const gridCls = horizontal && !isSpan3 ? 'grid-row' : 'grid';
+  function homeSectionHTML({ key, title, accent, list, allTarget, horizontal }) {
+    const showArrows = horizontal && list.length > 3;
+    const containerCls = horizontal ? 'row' : 'grid';
     return `
       <div class="home-sec-wrap" data-sec="${key}" style="--fam:${accent || '#3d7bff'}">
         <section class="sec">
-          <h2><span class="bar"></span>${TP.Fmt.esc(title)}</h2>
-          <div class="sec-actions">
-            <button type="button" class="all" data-jump-tab="${allTarget || key}">All ${list.length} ›</button>
-            ${showArrows ? `
-              <button type="button" class="sec-arr" data-slide-prev="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} left">‹</button>
-              <button type="button" class="sec-arr" data-slide-next="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} right">›</button>
-            ` : ''}
-          </div>
+          <button type="button" class="sec-title-btn" data-jump-tab="${allTarget || key}">
+            <span>${TP.Fmt.esc(title)}</span>${CHEV_R_SVG}
+          </button>
+          ${showArrows ? `
+            <div class="sec-actions">
+              <button type="button" class="sec-arr" data-slide-prev="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} left">${CHEV_L_SVG}</button>
+              <button type="button" class="sec-arr" data-slide-next="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} right">${CHEV_R_SVG}</button>
+            </div>
+          ` : (!horizontal ? `<button type="button" class="sec-back-pill" data-jump-tab="popular">All 30</button>` : '')}
         </section>
-        <div class="${gridCls}" id="secRow_${key}">${gameCardsHTML(shown, isSpan3)}</div>
+        <div class="${containerCls}" id="secRow_${key}">${gameCardsHTML(list)}</div>
       </div>
     `;
   }
@@ -817,9 +816,9 @@ TP.App = (function () {
     if (homeSkeletonTimer) { clearTimeout(homeSkeletonTimer); homeSkeletonTimer = null; }
     host.innerHTML = `
       <section class="sec">
-        <h2><span class="bar"></span>Loading games…</h2>
+        <span class="sec-title-btn" style="opacity:.6">Loading games…</span>
       </section>
-      <div class="grid-row">${skeletonCardsHTML()}</div>
+      <div class="row">${skeletonCardsHTML()}</div>
     `;
 
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -830,7 +829,7 @@ TP.App = (function () {
         host.innerHTML = fams.map((fk) => {
           const fm = TP.FAMILIES[fk];
           const list = HOME_GAMES.filter((g) => g.family === fk);
-          return homeSectionHTML({ key: fk, title: fm.title, accent: fm.accent, list, allTarget: fk, horizontal: true, cap: 6 });
+          return homeSectionHTML({ key: fk, title: fm.title, accent: fm.accent, list, allTarget: fk, horizontal: true });
         }).join('');
       } else if (TP.FAMILIES && TP.FAMILIES[cat]) {
         const fm = TP.FAMILIES[cat];
@@ -863,8 +862,7 @@ TP.App = (function () {
       const slideBy = (key, dir) => {
         const row = host.querySelector(`#secRow_${key}`);
         if (!row) return;
-        const step = Math.max(240, row.clientWidth);
-        row.scrollBy({ left: dir * step, behavior: reduced ? 'auto' : 'smooth' });
+        row.scrollBy({ left: dir * 240, behavior: reduced ? 'auto' : 'smooth' });
       };
       host.querySelectorAll('[data-slide-prev]').forEach((btn) => {
         btn.addEventListener('click', () => { TP.UI.haptic(); slideBy(btn.dataset.slidePrev, -1); });
