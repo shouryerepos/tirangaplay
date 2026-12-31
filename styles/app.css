@@ -397,7 +397,7 @@ body.route-aviator {
 
 .acct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 
-/* Bottom Navigation (5 equal cells, solid 24px icons, in-flow 60px GO wheel) */
+/* Bottom Navigation (5 equal cells, 64px tall, 64px GO wheel inside nav) */
 .bottom-nav,
 .bottomnav {
   position: fixed;
@@ -406,13 +406,14 @@ body.route-aviator {
   transform: translateX(-50%);
   width: 100%;
   max-width: var(--shell-w);
+  height: calc(64px + env(safe-area-inset-bottom));
   z-index: 55;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  align-items: end;
+  align-items: center;
   background: #101c44;
   border-top: 1px solid #26325e;
-  padding: 6px 0 calc(8px + env(safe-area-inset-bottom));
+  padding: 4px 0 env(safe-area-inset-bottom);
 }
 .nav-item,
 .nv {
@@ -423,7 +424,7 @@ body.route-aviator {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   color: #8b93b8;
   font-size: 10px;
   font-weight: 600;
@@ -448,18 +449,20 @@ body.route-aviator {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 3px;
+  gap: 0;
   color: #fff;
   font-size: 10px;
   font-weight: 800;
+  padding-bottom: 2px;
 }
+.nv.go .wheel,
 .wheel {
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: radial-gradient(#ffb648, #ff8a1f 60%, #e26700);
   box-shadow: 0 4px 14px rgba(255, 138, 31, 0.45), 0 0 0 3px #101c44;
-  margin-top: -18px;
+  margin-top: -26px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -467,6 +470,13 @@ body.route-aviator {
   font-size: 15px;
   font-weight: 900;
   letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+.nv.go > span:not(.wheel) {
+  font-size: 10px;
+  line-height: 1.2;
+  margin-top: 2px;
+  white-space: nowrap;
 }
 
 /* Native Modal Dialogs (Modern Web Guidance patterns) */
@@ -953,8 +963,15 @@ body.route-auth .app-shell { max-width: 440px; }
   width: 26px;
   height: 17px;
   border-radius: 3px;
+  overflow: hidden;
   flex-shrink: 0;
-  background: linear-gradient(#ff9933 0 33%, #fff 33% 66%, #138808 66%);
+  display: inline-flex;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.flag svg {
+  width: 26px;
+  height: 17px;
+  display: block;
 }
 .collapse {
   margin-left: auto;
@@ -982,10 +999,12 @@ body.route-auth .app-shell { max-width: 440px; }
   margin-bottom: 6px;
 }
 .tab {
+  position: relative;
   height: 66px;
   min-height: 44px;
   border: 0;
   border-radius: 8px;
+  overflow: hidden;
   background: #1b2a5e;
   color: #c7d1f0;
   display: flex;
@@ -996,15 +1015,28 @@ body.route-auth .app-shell { max-width: 440px; }
   font-size: 12px;
   font-weight: 600;
 }
+.tab .icon,
 .tab svg {
   width: 22px;
   height: 22px;
-  fill: currentColor;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .tab.active {
   background: #3d7bff;
   color: #fff;
-  box-shadow: inset 0 -3px 0 #ff8a1f;
+}
+.tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #ff8a1f;
 }
 
 .ticker {
@@ -1085,11 +1117,11 @@ body.route-auth .app-shell { max-width: 440px; }
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 18px 0 10px;
+  margin: 16px 0 8px;
 }
 .sec h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 800;
   color: #eaf0ff;
   display: flex;
@@ -1127,14 +1159,14 @@ body.route-auth .app-shell { max-width: 440px; }
 .sec-arr:active:not(:disabled) { transform: scale(0.92); background: #2c4799; }
 .sec-arr:disabled { opacity: 0.35; }
 .all {
-  min-height: 30px;
+  min-height: 28px;
   border: 1px solid #2c3a6e;
   background: none;
   color: #93a2cd;
   border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
-  padding: 4px 11px;
+  padding: 3px 9px;
   white-space: nowrap;
 }
 
@@ -1164,6 +1196,9 @@ body.route-auth .app-shell { max-width: 440px; }
   flex-direction: column;
   min-width: 0;
 }
+.gcard-wrap.span3 {
+  grid-column: span 3;
+}
 .gcard {
   position: relative;
   display: block;
@@ -1174,24 +1209,31 @@ body.route-auth .app-shell { max-width: 440px; }
   background: #1b2a5e;
   text-decoration: none;
 }
+.gcard.span3 {
+  grid-column: span 3;
+  height: 150px;
+}
 .gcard img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
+.gcard.span3 img {
+  object-position: center 42%;
+}
 .gcard::after {
   content: "";
   position: absolute;
   inset: auto 0 0 0;
-  height: 44px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+  height: 32px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
 }
 .gbadge {
   position: absolute;
   top: 6px;
   left: 6px;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.55);
   border-radius: 4px;
   font-size: 9px;
   font-weight: 700;
@@ -1203,29 +1245,29 @@ body.route-auth .app-shell { max-width: 440px; }
   position: absolute;
   left: 4px;
   right: 4px;
-  bottom: 7px;
+  bottom: 5px;
   text-align: center;
   font-size: 13px;
   font-weight: 800;
   text-transform: uppercase;
   color: #fff;
   z-index: 2;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.3px;
 }
 .gplay {
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 10px;
-  color: #c7d1f0;
-  margin-top: 6px;
+  color: #8fa0cc;
+  margin-top: 5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .gplay i {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #12b76a;
   flex-shrink: 0;
@@ -1234,13 +1276,13 @@ body.route-auth .app-shell { max-width: 440px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 22px;
-  background: #4a7dff;
-  color: #fff;
-  font-size: 11px;
+  height: 20px;
+  background: rgba(74, 125, 255, 0.16);
+  color: #cfe0ff;
+  font-size: 10px;
   font-weight: 700;
-  padding: 0 6px;
-  border-radius: 6px;
+  padding: 0 7px;
+  border-radius: 5px;
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
 }

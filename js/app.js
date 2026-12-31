@@ -708,14 +708,34 @@ TP.App = (function () {
     });
   }
 
+  const PAGE_LOAD_SALT = Math.floor(Math.random() * 1000000);
+  function seededPlayingCount(id) {
+    let h = 2166136261 ^ PAGE_LOAD_SALT;
+    const s = String(id || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 200 + ((h >>> 0) % 791); // 200..990
+  }
+
   const HOME_GAMES = [
-    { id: 'wingo', title: 'WINGO', badge: 'Lottery', img: 'assets/wingo-art.jpg', alt: 'Win Go', href: '#wingo/30', cat: 'lottery', playing: 948, rtp: '97.52%' },
-    { id: 'aviator', title: 'AVIATOR', badge: 'Crash', img: 'assets/aviator-art.jpg', alt: 'Aviator', href: '#aviator', cat: 'crash', playing: 612, rtp: '97.00%' },
-    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Space', img: 'assets/luckyjet-art.jpg', alt: 'Lucky Jet', href: '#luckyjet', cat: 'crash', playing: 489, rtp: '97.00%' },
-    { id: 'mines', title: 'MINES', badge: 'Original', img: 'assets/mines-art.jpg', alt: 'Mines', href: '#mines', cat: 'originals', playing: 734, rtp: '97.00%' },
-    { id: 'plinko', title: 'PLINKO', badge: 'Original', img: 'assets/plinko-art.jpg', alt: 'Plinko', href: '#plinko', cat: 'originals', playing: 381, rtp: '99.00%' },
-    { id: 'limbo', title: 'LIMBO', badge: 'Crash', img: 'assets/limbo-art.jpg', alt: 'Limbo', href: '#limbo', cat: 'crash', playing: 294, rtp: '97.00%' }
+    { id: 'wingo', title: 'WINGO', badge: 'Lottery', img: 'assets/wingo-art.jpg', alt: 'Win Go', href: '#wingo/30', cat: 'lottery', playing: seededPlayingCount('wingo'), rtp: '97.52%' },
+    { id: 'aviator', title: 'AVIATOR', badge: 'Crash', img: 'assets/aviator-art.jpg', alt: 'Aviator', href: '#aviator', cat: 'crash', playing: seededPlayingCount('aviator'), rtp: '96.85%' },
+    { id: 'luckyjet', title: 'LUCKY JET', badge: 'Crash', img: 'assets/luckyjet-art.jpg', alt: 'Lucky Jet', href: '#luckyjet', cat: 'crash', playing: seededPlayingCount('luckyjet'), rtp: '97.00%' },
+    { id: 'mines', title: 'MINES', badge: 'Original', img: 'assets/mines-art.jpg', alt: 'Mines', href: '#mines', cat: 'originals', playing: seededPlayingCount('mines'), rtp: '96.28%' },
+    { id: 'plinko', title: 'PLINKO', badge: 'Original', img: 'assets/plinko-art.jpg', alt: 'Plinko', href: '#plinko', cat: 'originals', playing: seededPlayingCount('plinko'), rtp: '99.00%' },
+    { id: 'limbo', title: 'LIMBO', badge: 'Crash', img: 'assets/limbo-art.jpg', alt: 'Limbo', href: '#limbo', cat: 'crash', playing: seededPlayingCount('limbo'), rtp: '97.33%' }
   ];
+
+  const FLAG_SVG = `<svg viewBox="0 0 26 17" width="26" height="17" aria-hidden="true">
+    <rect width="26" height="5.67" y="0" fill="#ff9933"/>
+    <rect width="26" height="5.67" y="5.66" fill="#ffffff"/>
+    <rect width="26" height="5.67" y="11.33" fill="#138808"/>
+    <circle cx="13" cy="8.5" r="2.1" fill="none" stroke="#000080" stroke-width="0.55"/>
+    <circle cx="13" cy="8.5" r="0.55" fill="#000080"/>
+  </svg>`;
+
   let activeHomeTab = 'popular';
   let homeSkeletonTimer = null;
   let currentRouteKey = '';
@@ -726,7 +746,7 @@ TP.App = (function () {
       <div class="gcard-wrap" aria-hidden="true">
         <div class="skeleton"></div>
         <div class="skeleton-row" style="width:72%"></div>
-        <div class="skeleton-row" style="width:100%;height:22px;margin-top:4px;border-radius:6px"></div>
+        <div class="skeleton-row" style="width:100%;height:20px;margin-top:4px;border-radius:5px"></div>
       </div>
     `).join('');
   }
@@ -737,7 +757,7 @@ TP.App = (function () {
     return HOME_GAMES.filter((g) => g.cat === cat);
   }
 
-  function gameCardsHTML(list) {
+  function gameCardsHTML(list, spanSingle) {
     if (!list.length) {
       return `
         <div class="home-empty">
@@ -747,9 +767,10 @@ TP.App = (function () {
         </div>
       `;
     }
+    const useSpan3 = Boolean(spanSingle && list.length === 1);
     return list.map((g) => `
-      <div class="gcard-wrap">
-        <a class="gcard" href="${g.href}" data-home-game="${g.id}">
+      <div class="gcard-wrap${useSpan3 ? ' span3' : ''}">
+        <a class="gcard${useSpan3 ? ' span3' : ''}" href="${g.href}" data-home-game="${g.id}">
           <img src="${g.img}" alt="${TP.Fmt.esc(g.alt)}">
           <span class="gbadge">${TP.Fmt.esc(g.badge)}</span>
           <span class="gtitle">${TP.Fmt.esc(g.title)}</span>
@@ -760,10 +781,11 @@ TP.App = (function () {
     `).join('');
   }
 
-  function homeSectionHTML({ key, title, list, jumpTab, horizontal }) {
+  function homeSectionHTML({ key, title, list, jumpTab, horizontal, spanSingle }) {
     const actionAttr = jumpTab ? `data-jump-tab="${jumpTab}"` : `data-open-filter="1"`;
-    const showArrows = horizontal && list.length > 3;
-    const gridCls = horizontal ? 'grid-row' : 'grid';
+    const isSpan3 = Boolean(spanSingle && list.length === 1);
+    const showArrows = horizontal && !isSpan3 && list.length > 3;
+    const gridCls = horizontal && !isSpan3 ? 'grid-row' : 'grid';
     return `
       <div class="home-sec-wrap" data-sec="${key}">
         <section class="sec">
@@ -776,7 +798,7 @@ TP.App = (function () {
             ` : ''}
           </div>
         </section>
-        <div class="${gridCls}" id="secRow_${key}">${gameCardsHTML(list)}</div>
+        <div class="${gridCls}" id="secRow_${key}">${gameCardsHTML(list, isSpan3)}</div>
       </div>
     `;
   }
@@ -799,7 +821,7 @@ TP.App = (function () {
       if (cat === 'popular') {
         host.innerHTML = [
           homeSectionHTML({ key: 'popular', title: 'Popular', list: HOME_GAMES, jumpTab: '', horizontal: true }),
-          homeSectionHTML({ key: 'lottery', title: 'Lottery', list: filteredGames('lottery'), jumpTab: 'lottery', horizontal: true }),
+          homeSectionHTML({ key: 'lottery', title: 'Lottery', list: filteredGames('lottery'), jumpTab: 'lottery', horizontal: false, spanSingle: true }),
           homeSectionHTML({ key: 'crash', title: 'Crash Games', list: HOME_GAMES.filter((g) => g.cat === 'crash'), jumpTab: 'casino', horizontal: true }),
           homeSectionHTML({ key: 'originals', title: 'Originals', list: HOME_GAMES.filter((g) => g.cat === 'originals'), jumpTab: 'casino', horizontal: true })
         ].join('');
@@ -810,7 +832,8 @@ TP.App = (function () {
           title: labels[cat] || 'Popular',
           list: filteredGames(cat),
           jumpTab: '',
-          horizontal: false
+          horizontal: false,
+          spanSingle: cat === 'lottery'
         });
       }
 
@@ -863,11 +886,11 @@ TP.App = (function () {
       title: 'TirangaPlay Menu',
       body: `
         <button type="button" class="sheet-item" data-sgo="wingo/30"><span>Win Go (30s–5m)</span><span class="text-gold">9×</span></button>
-        <button type="button" class="sheet-item" data-sgo="aviator"><span>Aviator Crash</span><span class="text-green">97% RTP</span></button>
-        <button type="button" class="sheet-item" data-sgo="luckyjet"><span>Lucky Jet Space</span><span style="color:#c084fc">97% RTP</span></button>
-        <button type="button" class="sheet-item" data-sgo="mines"><span>Mines (5×5)</span><span class="text-gold">97% RTP</span></button>
-        <button type="button" class="sheet-item" data-sgo="plinko"><span>Plinko Pyramid</span><span class="text-green">99% RTP</span></button>
-        <button type="button" class="sheet-item" data-sgo="limbo"><span>Limbo Multiplier</span><span style="color:#60a5fa">97% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="aviator"><span>Aviator Crash</span><span class="text-green">96.85% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="luckyjet"><span>Lucky Jet Crash</span><span style="color:#c084fc">97.00% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="mines"><span>Mines (5×5)</span><span class="text-gold">96.28% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="plinko"><span>Plinko Pyramid</span><span class="text-green">99.00% RTP</span></button>
+        <button type="button" class="sheet-item" data-sgo="limbo"><span>Limbo Multiplier</span><span style="color:#60a5fa">97.33% RTP</span></button>
         <button type="button" class="sheet-item" data-sgo="activity"><span>Activity &amp; Rebate</span><span>›</span></button>
         <button type="button" class="sheet-item" data-sgo="account"><span>Account &amp; Wallet</span><span>›</span></button>
       `,
@@ -915,16 +938,16 @@ TP.App = (function () {
       <div class="screen">
         <header class="topbar">
           <div class="brand">Tiranga<i>Play</i></div>
-          <div class="flag" aria-label="India"></div>
+          <div class="flag" aria-label="India">${FLAG_SVG}</div>
           ${TP.UI.balPillHTML(user.balance, true)}
           <button type="button" class="collapse" id="homeCollapseBtn" aria-label="Menu">≡</button>
         </header>
 
         <nav class="tabs" role="tablist" aria-label="Game categories">
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'popular' ? 'active' : ''}" data-hcat="popular"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg><span>Popular</span></button>
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'lottery' ? 'active' : ''}" data-hcat="lottery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v3H4zM4 11h16v3H4zM4 16h10v3H4z"/></svg><span>Lottery</span></button>
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'casino' ? 'active' : ''}" data-hcat="casino"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v10H3zM6 8V6h4v2M14 8V6h4v2"/></svg><span>Casino</span></button>
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'slots' ? 'active' : ''}" data-hcat="slots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h3v3H8zM13 8h3v3h-3zM8 14h8v2H8z"/></svg><span>Slots</span></button>
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'popular' ? 'active' : ''}" data-hcat="popular"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg><span>Popular</span></button>
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'lottery' ? 'active' : ''}" data-hcat="lottery"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M7 10v4M17 10v4"/></svg><span>Lottery</span></button>
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'casino' ? 'active' : ''}" data-hcat="casino"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/></svg><span>Casino</span></button>
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'slots' ? 'active' : ''}" data-hcat="slots"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M15 5v14M6 12h1M11.5 12h1M17 12h1"/></svg><span>Slots</span></button>
         </nav>
 
         <div class="ticker">
