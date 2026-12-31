@@ -170,7 +170,7 @@ TP.LuckyJetUI = (function () {
 
   function buildSimBets(rid) {
     if (TP.CrashFeed && typeof TP.CrashFeed.buildRoundBetters === 'function') {
-      simBets = TP.CrashFeed.buildRoundBetters(rid, 'lj', 10);
+      simBets = TP.CrashFeed.buildRoundBetters(rid, 'lj', 12);
       return;
     }
     simBets = SIM_PLAYERS.map(([name, color, baseStake], i) => {

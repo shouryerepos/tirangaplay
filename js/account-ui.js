@@ -258,7 +258,7 @@ TP.AccountUI = (function () {
     const lang = TP.API.getLanguage();
     const notifs = TP.API.getNotifications();
     const unusedCoupons = TP.API.getCoupons().filter((c) => !c.redeemed).length;
-    const initials = getInitials(u.name);
+    const avatarSrc = TP.API.getAvatar ? TP.API.getAvatar() : 'assets/avatars/av_01.jpg';
     const lastLogin = u.lastLogin || TP.Fmt.dateTime();
 
     root.innerHTML = `
@@ -276,7 +276,10 @@ TP.AccountUI = (function () {
 
         <div class="ac-main">
           <section class="ac-prof" aria-label="Profile">
-            <div class="ac-initials" aria-hidden="true">${TP.Fmt.esc(initials)}</div>
+            <button type="button" class="ac-av-btn" data-go="account/avatar" aria-label="Change avatar">
+              <img class="ac-av-img" src="${TP.Fmt.esc(avatarSrc)}" alt="Profile avatar">
+              <span class="ac-av-edit" aria-hidden="true">${svgIcon(ICONS.edit, 12, 2.2)}</span>
+            </button>
             <div class="ac-prof-mid">
               <div class="ac-prof-name-row">
                 <span class="ac-prof-name">${TP.Fmt.esc(u.name)}</span>
@@ -550,7 +553,7 @@ TP.AccountUI = (function () {
         ${TP.UI.topBar({ title: 'VIP', back: 'account' })}
 
         <section class="ac-profile">
-          <div class="ac-initials" style="width:52px;height:52px;font-size:17px">${TP.Fmt.esc(getInitials(u.name))}</div>
+          <div class="ac-initials" style="width:52px;height:52px"><img class="ac-av-img" src="${TP.Fmt.esc(TP.API.getAvatar ? TP.API.getAvatar() : 'assets/avatars/av_01.jpg')}" alt="Avatar"></div>
           <div class="ac-pinfo">
             <span class="ac-vip-chip">VIP ${vip.currentLevel}</span>
             <div class="ac-name" style="margin-top:4px">${TP.Fmt.esc(u.name)}</div>
@@ -1177,15 +1180,15 @@ TP.AccountUI = (function () {
     root.querySelector('#stLangBtn').addEventListener('click', () => openLanguageDialog(() => renderSettings(root)));
     root.querySelector('#stResetBtn').addEventListener('click', () => {
       TP.UI.openDialog({
-        title: 'Reset Demo Account?',
-        body: '<p class="text-sm text-muted">This resets your virtual balance back to ₹500.00, Vault balance to ₹0.00, and clears local demo bets/VIP rewards.</p>',
+        title: 'Reset Account Progress?',
+        body: '<p class="text-sm text-muted">This resets your balance back to ₹0.00, Vault balance to ₹0.00, and clears local bets/VIP rewards.</p>',
         foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="rsCancel">Cancel</button><button type="button" class="btn btn-red" style="flex:1.2" id="rsConfirm">Reset Now</button>`,
         onMount(d, close) {
           d.querySelector('#rsCancel').addEventListener('click', close);
           d.querySelector('#rsConfirm').addEventListener('click', () => {
             TP.API.resetDemoAccount();
             selectedVipLv = 1;
-            TP.UI.toast('Demo account reset to ₹500.00', 'info');
+            TP.UI.toast('Account reset to ₹0.00', 'info');
             close();
             renderSettings(root);
           });
@@ -1194,10 +1197,54 @@ TP.AccountUI = (function () {
     });
   }
 
+  // ---------- 11. Change Avatar Screen ----------
+  const AVATAR_LIST = Array.from({ length: 18 }, (_, i) => `assets/avatars/av_${String(i + 1).padStart(2, '0')}.jpg`);
+
+  function renderAvatarPicker(root) {
+    const current = TP.API.getAvatar ? TP.API.getAvatar() : AVATAR_LIST[0];
+    root.innerHTML = `
+      <div class="ac-u">
+        <header class="ac-h-top">
+          <button type="button" class="ac-back-circle" data-go="account" aria-label="Back to Account">
+            ${svgIcon(ICONS.chevL, 22, 2)}
+          </button>
+          <h1 class="ac-h-title">Change avatar</h1>
+        </header>
+
+        <div class="ac-main">
+          <div class="ac-h-cap">Tap any portrait to update your profile avatar instantly.</div>
+          <div class="ac-av-grid">
+            ${AVATAR_LIST.map((src, i) => {
+              const active = src === current;
+              return `
+                <button type="button" class="ac-av-tile ${active ? 'active' : ''}" data-av-src="${src}" aria-label="Avatar ${i + 1}" aria-pressed="${active}">
+                  <img src="${src}" alt="Avatar ${i + 1}" loading="lazy">
+                  ${active ? `<span class="ac-av-check" aria-hidden="true">${svgIcon('<path d="m5 12 4.5 4.5L19 7"/>', 14, 3)}</span>` : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    TP.UI.bindTopBar(root);
+    root.querySelectorAll('[data-av-src]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const src = btn.dataset.avSrc;
+        if (TP.API.setAvatar) TP.API.setAvatar(src);
+        TP.Sound.tap();
+        TP.UI.toast('Avatar updated!', 'success');
+        renderAvatarPicker(root);
+      });
+    });
+  }
+
   function render(root, sub) {
     const raw = String(sub || '').toLowerCase();
     const parts = raw.split('/').filter(Boolean);
     const s = parts[0] || '';
+    if (s === 'avatar') return renderAvatarPicker(root);
     if (s === 'vip') return renderVip(root);
     if (s === 'deposit') return renderDeposit(root);
     if (s === 'withdraw') return renderWithdraw(root);

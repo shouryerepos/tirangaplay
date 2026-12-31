@@ -1554,6 +1554,20 @@ TP.API = (function () {
     return local.user;
   }
 
+  function getAvatar() {
+    ensureAccount();
+    return local.user.avatar || 'assets/avatars/av_01.jpg';
+  }
+
+  function setAvatar(src) {
+    ensureAccount();
+    const clean = String(src || '').trim();
+    if (!clean.startsWith('assets/avatars/')) return local.user.avatar || 'assets/avatars/av_01.jpg';
+    local.user.avatar = clean;
+    saveLocal();
+    return clean;
+  }
+
   function getLanguage() {
     ensureAccount();
     return local.settings.language || 'English';
@@ -2177,6 +2191,8 @@ TP.API = (function () {
     getNotifications,
     getCoupons,
     updateProfileName,
+    getAvatar,
+    setAvatar,
     getLanguage,
     setLanguage,
     submitFeedback,

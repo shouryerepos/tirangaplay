@@ -318,8 +318,8 @@ TP.App = (function () {
     const pk = TP_CONFIG.CLERK_PUBLISHABLE_KEY.trim();
     const domain = getClerkDomain();
     const sources = [
-      'https://cdn.jsdelivr.net/npm/@clerk/clerk-js@5/dist/clerk.browser.js',
-      domain ? `https://${domain}/npm/@clerk/clerk-js@5.128.3/dist/clerk.browser.js` : ''
+      'https://cdn.jsdelivr.net/npm/@clerk/clerk-js@6/dist/clerk.browser.js',
+      domain ? `https://${domain}/npm/@clerk/clerk-js@6.50.6/dist/clerk.browser.js` : ''
     ].filter(Boolean);
 
     clerkReadyPromise = new Promise((resolve) => {
@@ -501,7 +501,7 @@ TP.App = (function () {
 
           <label class="auth-label" for="rgPass">${LOCK_ICO}<span>Set password</span></label>
           <div class="auth-input-wrap">
-            <input type="password" id="rgPass" placeholder="Set password (min 6 chars)" autocomplete="new-password">
+            <input type="password" id="rgPass" placeholder="Set password (min 8 chars)" autocomplete="new-password">
             <button type="button" class="auth-eye-btn" data-eye="rgPass" aria-label="Show password">${EYE_ICO}</button>
           </div>
 
@@ -697,7 +697,7 @@ TP.App = (function () {
 
           <label class="auth-label" for="rsPass">${LOCK_ICO}<span>New password</span></label>
           <div class="auth-input-wrap">
-            <input type="password" id="rsPass" placeholder="New password (min 6 chars)" autocomplete="new-password">
+            <input type="password" id="rsPass" placeholder="New password (min 8 chars)" autocomplete="new-password">
             <button type="button" class="auth-eye-btn" data-eye="rsPass" aria-label="Show password">${EYE_ICO}</button>
           </div>
 
@@ -713,7 +713,7 @@ TP.App = (function () {
 
         <div class="auth-demo-strip">
           ${hasClerk()
-            ? 'Password reset OTP delivered by Clerk.<br>Virtual demo coins only — no real money.'
+            ? 'Password reset OTP delivered by TirangaPlay via Clerk.<br>Virtual demo coins only — no real money.'
             : 'Demo mode: tap Send OTP, then enter <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live reset emails.'}
         </div>
       </div>
@@ -722,14 +722,26 @@ TP.App = (function () {
     TP.UI.bindTopBar(root);
     bindEyeToggles(root);
 
+    const rsOtpWrap = root.querySelector('#rsOtp').closest('.auth-input-wrap');
+    const rsOtpStatus = document.createElement('div');
+    rsOtpStatus.id = 'rsOtpStatus';
+    rsOtpStatus.style.cssText = 'font-size:11.5px;margin:4px 2px 8px;min-height:16px;color:#a9b3c1;';
+    rsOtpWrap.insertAdjacentElement('afterend', rsOtpStatus);
+    const setRsMsg = (msg, kind) => {
+      rsOtpStatus.textContent = msg || '';
+      rsOtpStatus.style.color = kind === 'err' ? '#ff9b93' : kind === 'ok' ? '#7ee2a8' : '#a9b3c1';
+    };
+
     const sendBtn = root.querySelector('#rsSendBtn');
     sendBtn.addEventListener('click', async () => {
       const email = (root.querySelector('#rsEmail').value || '').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setRsMsg('Enter a valid email address first.', 'err');
         TP.UI.showToast('Enter a valid email first.', 'error');
         return;
       }
       sendBtn.disabled = true;
+      setRsMsg('Sending reset OTP to your email…');
       try {
         if (hasClerk()) {
           const clerk = await loadClerk();
@@ -743,10 +755,14 @@ TP.App = (function () {
         }
         otpSent = true;
         startResendCountdown(sendBtn, 60);
-        TP.UI.showToast(hasClerk() ? `Reset OTP sent to ${email}` : 'Demo reset OTP ready: 123456', 'info');
+        const msg = hasClerk() ? `Reset OTP sent to ${email}. Check Inbox & Spam.` : 'Demo reset OTP ready: 123456';
+        setRsMsg(msg, 'ok');
+        TP.UI.showToast(msg, 'info');
       } catch (err) {
         sendBtn.disabled = false;
-        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Could not send reset OTP.', 'error');
+        const msg = (err.errors && err.errors[0] && (err.errors[0].longMessage || err.errors[0].message)) || err.message || 'Could not send reset OTP.';
+        setRsMsg(msg, 'err');
+        TP.UI.showToast(msg, 'error');
       }
     });
 
