@@ -1,0 +1,488 @@
+/* =====================================================================
+   TirangaPlay · Chicken Road 2 — Slate Tunnel Crossing Game
+   Horizontal scrolling highway lanes, glowing multiplier discs, golden
+   chicken coins, fiery grate trap bursts, 4 risk levels & PLAY/CASH/GO deck.
+   ===================================================================== */
+
+.cr2-screen {
+  padding: 6px 10px calc(76px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #1b2236 0%, #141a2b 100%);
+  min-height: 100dvh;
+  color: #f3f6ff;
+}
+
+.cr2-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 0 8px;
+}
+.cr2-left, .cr2-right { display: flex; align-items: center; gap: 6px; }
+.cr2-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #27314d;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #dbe6ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cr2-icon-btn:active { transform: scale(0.92); }
+.cr2-icon-btn svg { width: 16px; height: 16px; }
+.cr2-brand {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+}
+.cr2-brand em {
+  font-style: normal;
+  color: #facc15;
+}
+.cr2-bal-chip {
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: #232c45;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Status Banner */
+.cr2-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #242d47;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  color: #b7c6ee;
+}
+.cr2-status-strip strong { color: #fff; font-variant-numeric: tabular-nums; }
+.cr2-status-pill {
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+}
+.cr2-status-pill.bust { background: rgba(239, 68, 68, 0.22); color: #f87171; }
+.cr2-status-pill.win { background: rgba(250, 204, 21, 0.22); color: #fde047; }
+
+/* Horizontal Highway / Tunnel Viewport */
+.cr2-road-viewport {
+  position: relative;
+  width: 100%;
+  height: 292px;
+  border-radius: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  background:
+    linear-gradient(180deg, #323c58 0%, #3d4868 58%, #343d59 100%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 12px 24px rgba(0, 0, 0, 0.28), 0 10px 24px rgba(0, 0, 0, 0.35);
+  margin-bottom: 10px;
+  scroll-behavior: smooth;
+}
+.cr2-road-viewport::-webkit-scrollbar { display: none; }
+
+.cr2-road-track {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  min-width: max-content;
+  position: relative;
+}
+
+/* Starting safe sidewalk zone */
+.cr2-lane-start {
+  width: 96px;
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 24px;
+  background: linear-gradient(180deg, #2d354e 0%, #3a4462 72%, #293047 100%);
+  border-right: 3px dashed rgba(255, 255, 255, 0.35);
+}
+.cr2-start-arch {
+  position: absolute;
+  left: 10px;
+  bottom: 0;
+  width: 56px;
+  height: 82px;
+  border-radius: 28px 28px 0 0;
+  background: linear-gradient(180deg, #1b2234, #101522);
+  border: 3px solid #495578;
+  border-bottom: 0;
+}
+.cr2-start-tag {
+  position: absolute;
+  top: 12px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+/* Individual Crossing Lane */
+.cr2-lane {
+  width: 96px;
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 6px 0;
+  border-right: 2.5px dashed rgba(255, 255, 255, 0.28);
+  transition: background 0.18s ease;
+}
+.cr2-lane::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 14px;
+  width: 24px;
+  height: 11px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.22);
+}
+.cr2-lane.is-active {
+  background: linear-gradient(180deg, rgba(74, 222, 128, 0.08) 0%, rgba(250, 204, 21, 0.16) 100%);
+}
+.cr2-lane.is-passed {
+  background: linear-gradient(180deg, rgba(250, 204, 21, 0.05) 0%, rgba(245, 158, 11, 0.10) 100%);
+}
+.cr2-lane.is-bust {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.18) 0%, rgba(249, 115, 22, 0.34) 100%);
+}
+.cr2-lane-finish {
+  width: 102px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(
+    -45deg,
+    #252f49,
+    #252f49 12px,
+    #facc15 12px,
+    #facc15 24px
+  );
+  position: relative;
+}
+.cr2-finish-badge {
+  background: rgba(15, 23, 42, 0.92);
+  color: #fde047;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+}
+
+/* Circular multiplier disc */
+.cr2-disc {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 13.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  position: relative;
+  z-index: 2;
+  background: radial-gradient(circle at 32% 28%, #7b88ad 0%, #525d80 58%, #3c4663 100%);
+  border: 3px solid #6b78a1;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.25);
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.cr2-lane.is-next .cr2-disc {
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.22), 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.cr2-lane.is-active .cr2-disc {
+  background: radial-gradient(circle at 32% 28%, #6ee799 0%, #22c55e 58%, #15803d 100%);
+  border-color: #86efac;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transform: scale(1.06);
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.65), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+}
+.cr2-lane.is-passed .cr2-disc {
+  background: radial-gradient(circle at 32% 28%, #fef08a 0%, #eab308 58%, #a16207 100%);
+  border-color: #fde047;
+  color: #422006;
+}
+.cr2-lane.is-bust .cr2-disc {
+  background: radial-gradient(circle at 32% 28%, #fca5a5 0%, #ef4444 60%, #991b1b 100%);
+  border-color: #fecaca;
+  color: #fff;
+}
+.cr2-coin-sub {
+  font-size: 9px;
+  font-weight: 800;
+  opacity: 0.9;
+  line-height: 1;
+}
+
+/* Iron road grate at bottom of every lane */
+.cr2-grate {
+  width: 68px;
+  height: 46px;
+  border-radius: 34px 34px 0 0;
+  background:
+    repeating-linear-gradient(90deg, #1b2234 0 5px, #475375 5px 8px);
+  border: 3px solid #59668c;
+  border-bottom: 0;
+  position: relative;
+  overflow: visible;
+  flex-shrink: 0;
+}
+.cr2-flame {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 24px;
+  height: 22px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle at 50% 80%, #fef08a 0%, #f97316 55%, rgba(239, 68, 68, 0) 75%);
+  border-radius: 50% 50% 20% 20%;
+  opacity: 0;
+  pointer-events: none;
+}
+.cr2-lane.ember .cr2-flame {
+  opacity: 0.72;
+  animation: cr2Flicker 0.8s ease-in-out infinite alternate;
+}
+.cr2-lane.is-bust .cr2-flame {
+  width: 78px;
+  height: 195px;
+  opacity: 1;
+  background: linear-gradient(0deg, #fef08a 0%, #fb923c 35%, #ef4444 72%, rgba(239, 68, 68, 0) 100%);
+  border-radius: 40px 40px 10px 10px;
+  animation: cr2Flare 0.25s ease-out;
+  z-index: 3;
+}
+@keyframes cr2Flicker {
+  from { transform: translateX(-50%) scaleY(0.85); }
+  to { transform: translateX(-50%) scaleY(1.22); }
+}
+@keyframes cr2Flare {
+  from { height: 24px; opacity: 0.4; }
+  to { height: 195px; opacity: 1; }
+}
+
+/* Chicken Sprite */
+.cr2-chicken {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  width: 78px;
+  height: auto;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.48));
+  transition: transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+  animation: cr2Hop 0.32s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+.cr2-chicken.is-bust {
+  filter: grayscale(0.4) brightness(0.65) drop-shadow(0 4px 12px rgba(239, 68, 68, 0.8));
+  transform: translateX(-50%) translateY(-18px) rotate(-22deg) scale(0.92);
+}
+@keyframes cr2Hop {
+  0% { transform: translateX(-50%) translateY(-28px) scale(1.06); }
+  65% { transform: translateX(-50%) translateY(3px) scale(0.95); }
+  100% { transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+/* Control Deck */
+.cr2-deck {
+  background: #222b44;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 14px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cr2-bet-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cr2-stake-box {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border-radius: 10px;
+  background: #171e31;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+}
+.cr2-step {
+  width: 34px;
+  height: 32px;
+  border-radius: 7px;
+  background: #2b3656;
+  color: #e2e8f0;
+  font-size: 16px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cr2-step:disabled { opacity: 0.4; }
+.cr2-stake-inp {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  text-align: center;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.cr2-chips {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+.cr2-chip {
+  height: 30px;
+  border-radius: 7px;
+  background: #2c3756;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cr2-chip:active:not(:disabled) { transform: scale(0.94); background: #3b4970; }
+
+/* Difficulty selector */
+.cr2-diff-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  margin-bottom: -4px;
+}
+.cr2-diff-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  background: #171e31;
+  padding: 4px;
+  border-radius: 10px;
+}
+.cr2-diff-btn {
+  height: 34px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.cr2-diff-btn.active {
+  background: #3d4d78;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.cr2-diff-btn:disabled { opacity: 0.5; }
+
+/* CTA Buttons */
+.cr2-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.cr2-actions.playing {
+  grid-template-columns: 1.25fr 1fr;
+}
+.cr2-btn {
+  min-height: 52px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.cr2-btn:active:not(:disabled) { transform: scale(0.96); filter: brightness(0.94); }
+.cr2-btn-play, .cr2-btn-go {
+  background: linear-gradient(180deg, #4ade80 0%, #22c55e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 16px rgba(34, 197, 94, 0.35);
+  color: #052e16;
+}
+.cr2-btn-cash {
+  background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 16px rgba(234, 179, 8, 0.35);
+  color: #422006;
+}
+.cr2-btn small {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* Recent History Strip */
+.cr2-hist-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-top: 8px;
+}
+.cr2-hist-strip::-webkit-scrollbar { display: none; }
+.cr2-hpill {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cr2-hpill.win { background: rgba(34, 197, 94, 0.22); color: #4ade80; }
+.cr2-hpill.loss { background: rgba(239, 68, 68, 0.22); color: #f87171; }

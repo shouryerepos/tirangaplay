@@ -756,7 +756,7 @@ TP.App = (function () {
     if (cat === 'popular') return HOME_GAMES;
     if (cat === 'lottery') return HOME_GAMES.filter((g) => g.family === 'lottery');
     if (cat === 'casino') return HOME_GAMES.filter((g) => g.family === 'table' || g.family === 'crash' || g.family === 'mines' || g.family === 'ladder');
-    if (cat === 'slots') return HOME_GAMES.filter((g) => g.family === 'wheel');
+    if (cat === 'slots') return HOME_GAMES.filter((g) => g.family === 'slots' || g.family === 'wheel');
     if (TP.FAMILIES && TP.FAMILIES[cat]) return HOME_GAMES.filter((g) => g.family === cat);
     return HOME_GAMES;
   }
@@ -825,9 +825,10 @@ TP.App = (function () {
     homeSkeletonTimer = setTimeout(() => {
       if (!homeMounted || !root.contains(host)) return;
       if (cat === 'popular') {
-        const fams = ['crash', 'mines', 'ladder', 'wheel', 'lottery', 'table'];
+        const fams = ['crash', 'ladder', 'slots', 'mines', 'wheel', 'lottery', 'table'];
         host.innerHTML = fams.map((fk) => {
           const fm = TP.FAMILIES[fk];
+          if (!fm) return '';
           const list = HOME_GAMES.filter((g) => g.family === fk);
           if (!list.length) return '';
           return homeSectionHTML({ key: fk, title: fm.title, accent: fm.accent, list, allTarget: fk, horizontal: true });
@@ -836,11 +837,11 @@ TP.App = (function () {
         const fm = TP.FAMILIES[cat];
         host.innerHTML = homeSectionHTML({ key: cat, title: fm.title, accent: fm.accent, list: filteredGames(cat), allTarget: 'popular', horizontal: false });
       } else {
-        const labels = { lottery: 'Lottery', casino: 'Crash & Mines', slots: 'Wheel & Dice' };
+        const labels = { lottery: 'Lottery', casino: 'Crash · Ladder · Mines', slots: 'Slots & Wheel' };
         host.innerHTML = homeSectionHTML({
           key: cat,
           title: labels[cat] || `All ${HOME_GAMES.length} Games`,
-          accent: cat === 'slots' ? '#22d3ee' : cat === 'casino' ? '#ff8a1f' : '#3d7bff',
+          accent: cat === 'slots' ? '#f59e0b' : cat === 'casino' ? '#ff8a1f' : '#3d7bff',
           list: filteredGames(cat),
           allTarget: 'popular',
           horizontal: false
@@ -884,7 +885,7 @@ TP.App = (function () {
 
   function openHomeMenuSheet() {
     const famEntries = [['popular', `All Games`, HOME_GAMES.length]];
-    ['crash', 'mines', 'ladder', 'wheel', 'lottery', 'table'].forEach((fk) => {
+    ['crash', 'ladder', 'slots', 'mines', 'wheel', 'lottery', 'table'].forEach((fk) => {
       const cnt = HOME_GAMES.filter((g) => g.family === fk).length;
       if (cnt > 0 && TP.FAMILIES[fk]) famEntries.push([fk, TP.FAMILIES[fk].title, cnt]);
     });
@@ -923,14 +924,14 @@ TP.App = (function () {
           <button type="button" role="tab" class="tab ${activeHomeTab === 'popular' ? 'active' : ''}" data-hcat="popular"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg><span>Popular</span></button>
           <button type="button" role="tab" class="tab ${activeHomeTab === 'lottery' ? 'active' : ''}" data-hcat="lottery"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M7 10v4M17 10v4"/></svg><span>Lottery</span></button>
           <button type="button" role="tab" class="tab ${activeHomeTab === 'casino' ? 'active' : ''}" data-hcat="casino"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/></svg><span>Casino</span></button>
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'slots' ? 'active' : ''}" data-hcat="slots"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/></svg><span>Wheel</span></button>
+          <button type="button" role="tab" class="tab ${activeHomeTab === 'slots' ? 'active' : ''}" data-hcat="slots"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h2v3H9zM13 9h2v3h-2zM9 15h6"/></svg><span>Slots</span></button>
         </nav>
 
         <div class="ticker">
           <span class="spk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></span>
           <div class="run">
-            <p>Aviator · Lucky Jet · Rocket Queen · Win Go</p>
-            <p>Mines · Plinko · Limbo · Virtual demo coins</p>
+            <p>Chicken Road 2 · Roll Dog Roll · Rocket Queen</p>
+            <p>Aviator · Lucky Jet · Mines · Plinko · Limbo · Win Go</p>
           </div>
           <button type="button" class="detail" id="homeDetailBtn">Detail</button>
         </div>
@@ -994,6 +995,8 @@ TP.App = (function () {
     if (route === 'aviator') return 'Aviator — TirangaPlay';
     if (route === 'luckyjet') return 'Lucky Jet — TirangaPlay';
     if (route === 'rocketqueen') return 'Rocket Queen — TirangaPlay';
+    if (route === 'chickenroad2') return 'Chicken Road 2 — TirangaPlay';
+    if (route === 'rolldogroll') return 'Roll Dog Roll — TirangaPlay';
     if (route === 'mines') return 'Mines — TirangaPlay';
     if (route === 'plinko') return 'Plinko — TirangaPlay';
     if (route === 'limbo') return 'Limbo — TirangaPlay';
@@ -1017,6 +1020,8 @@ TP.App = (function () {
     if (TP.AviatorUI) TP.AviatorUI.unmount();
     if (TP.LuckyJetUI) TP.LuckyJetUI.unmount();
     if (TP.RocketQueenUI) TP.RocketQueenUI.unmount();
+    if (TP.ChickenRoad2UI) TP.ChickenRoad2UI.unmount();
+    if (TP.RollDogRollUI) TP.RollDogRollUI.unmount();
     if (TP.MinesUI) TP.MinesUI.unmount();
     if (TP.PlinkoUI) TP.PlinkoUI.unmount();
     if (TP.LimboUI) TP.LimboUI.unmount();
@@ -1024,7 +1029,7 @@ TP.App = (function () {
 
     nav.hidden = isAuth;
     const isCrashWide = route === 'aviator' || route === 'luckyjet' || route === 'rocketqueen';
-    const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo' || route.startsWith('play/');
+    const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo' || route === 'chickenroad2' || route === 'rolldogroll' || route.startsWith('play/');
     const isWinGo = route === 'wingo' || route.startsWith('wingo/');
     const shell = document.getElementById('appShell');
     if (shell) {
@@ -1071,6 +1076,10 @@ TP.App = (function () {
       TP.LuckyJetUI.render(outlet);
     } else if (route === 'rocketqueen') {
       TP.RocketQueenUI.render(outlet);
+    } else if (route === 'chickenroad2') {
+      TP.ChickenRoad2UI.render(outlet);
+    } else if (route === 'rolldogroll') {
+      TP.RollDogRollUI.render(outlet);
     } else if (route === 'mines') {
       TP.MinesUI.render(outlet);
     } else if (route === 'plinko') {

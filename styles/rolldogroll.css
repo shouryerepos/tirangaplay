@@ -1,0 +1,389 @@
+/* =====================================================================
+   TirangaPlay · Roll Dog Roll — Wild West 6-Reel Ways Slot
+   Warm desert backdrop, 4 sheriff dogs header banner, wooden plank
+   title board + live WAYS badge, dynamic 2–4 row reels, Ante Bet toggle,
+   circular Spin button, Paytable & History sheets.
+   ===================================================================== */
+
+.rdr-screen {
+  position: relative;
+  min-height: 100dvh;
+  padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 15% 88%, #d99b43 0%, rgba(217, 155, 67, 0) 42%),
+    linear-gradient(180deg, #3ea6e8 0%, #7cc4ed 28%, #e4b56a 56%, #c68635 82%, #7d4e1f 100%);
+  color: #fff;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.rdr-topbar {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 4px;
+}
+.rdr-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(25, 18, 12, 0.62);
+  border: 1.5px solid rgba(255, 224, 150, 0.55);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  backdrop-filter: blur(4px);
+}
+.rdr-icon-btn:active { transform: scale(0.92); }
+.rdr-icon-btn svg { width: 16px; height: 16px; }
+.rdr-top-tag {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(25, 18, 12, 0.58);
+  border: 1px solid rgba(255, 224, 150, 0.45);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fde68a;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Dogs Pack Banner */
+.rdr-hero-banner {
+  position: relative;
+  width: 100%;
+  max-height: 142px;
+  overflow: hidden;
+  margin-top: -12px;
+}
+.rdr-hero-banner img {
+  width: 100%;
+  height: 142px;
+  object-fit: cover;
+  object-position: center 40%;
+  display: block;
+}
+
+/* Wooden Title Board + WAYS Badge */
+.rdr-board-head {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -18px 8px 0;
+  padding: 7px 10px;
+  border-radius: 12px 12px 4px 4px;
+  background: linear-gradient(180deg, #8b5426 0%, #5c3314 100%);
+  border: 2.5px solid #d49a4a;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 232, 173, 0.35);
+}
+.rdr-sign {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  line-height: 0.95;
+}
+.rdr-sign strong {
+  display: block;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff5b8 0%, #facc15 55%, #d97706 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 1px rgba(45, 20, 4, 0.95));
+}
+.rdr-sign small {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #fde68a;
+  text-transform: uppercase;
+}
+.rdr-ways-box {
+  flex: 0 0 auto;
+  min-width: 74px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #3b1e0a, #241205);
+  border: 1.5px solid #eab308;
+  text-align: center;
+  line-height: 1.05;
+}
+.rdr-ways-box small {
+  display: block;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fde047;
+}
+.rdr-ways-box strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 6-Reel Wooden Grid */
+.rdr-frame {
+  position: relative;
+  z-index: 3;
+  margin: 0 6px;
+  padding: 5px;
+  border-radius: 6px 6px 12px 12px;
+  background: linear-gradient(180deg, #573014 0%, #3a1f0b 100%);
+  border: 2.5px solid #c58939;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 0 14px rgba(0, 0, 0, 0.55);
+}
+.rdr-reels {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  height: 236px;
+}
+.rdr-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: rgba(31, 14, 6, 0.72);
+  border-radius: 5px;
+  padding: 2px;
+  height: 100%;
+  transition: filter 0.15s ease;
+}
+.rdr-col.spinning {
+  filter: blur(1.2px) brightness(1.12);
+  animation: rdrShake 0.12s linear infinite;
+}
+@keyframes rdrShake {
+  0% { transform: translateY(-4px); }
+  50% { transform: translateY(4px); }
+  100% { transform: translateY(-4px); }
+}
+
+.rdr-cell {
+  flex: 1 1 0;
+  min-height: 0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #3c1f10 0%, #241209 100%);
+  border: 1.5px solid rgba(196, 142, 74, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  padding: 2px;
+}
+.rdr-cell.is-win {
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.92), inset 0 0 10px rgba(250, 204, 21, 0.4);
+  animation: rdrWinPulse 0.55s ease-in-out infinite alternate;
+  z-index: 2;
+}
+@keyframes rdrWinPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
+}
+.rdr-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.rdr-sym-txt {
+  font-size: clamp(19px, 5.8vw, 27px);
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+}
+.rdr-sym-a { color: #ef4444; }
+.rdr-sym-k { color: #fbbf24; }
+.rdr-sym-q { color: #c084fc; }
+.rdr-sym-j { color: #38bdf8; }
+.rdr-sym-10 { color: #22c55e; }
+.rdr-wild-tag {
+  position: absolute;
+  bottom: 2px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fde047, #f59e0b);
+  color: #422006;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+.rdr-bonus-tag {
+  position: absolute;
+  bottom: 2px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #f43f5e, #be123c);
+  color: #fff;
+  font-size: 7.5px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+/* Status Line */
+.rdr-status {
+  text-align: center;
+  padding: 10px 10px 6px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(45, 22, 4, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+.rdr-status.win { color: #fef08a; font-size: 18px; }
+
+/* Ante / Special Bets Pill */
+.rdr-mid-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 4px 12px 10px;
+}
+.rdr-ante-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 13px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  border: 2px solid #bae6fd;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.32);
+  color: #fff;
+  text-align: left;
+  line-height: 1.05;
+}
+.rdr-ante-btn.active {
+  background: linear-gradient(180deg, #22c55e, #15803d);
+  border-color: #bbf7d0;
+}
+.rdr-ante-btn strong { display: block; font-size: 10.5px; font-weight: 900; letter-spacing: 0.04em; }
+.rdr-ante-btn small { display: block; font-size: 9px; font-weight: 700; color: #fef08a; }
+.rdr-ante-sw {
+  width: 26px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+}
+.rdr-ante-btn.active .rdr-ante-sw { background: #4ade80; color: #052e16; }
+
+/* Spin Control Row */
+.rdr-spin-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 4px 12px 14px;
+  margin-top: auto;
+}
+.rdr-pm-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(24, 16, 10, 0.65);
+  border: 2px solid rgba(255, 224, 150, 0.55);
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.rdr-pm-btn:active:not(:disabled) { transform: scale(0.92); }
+.rdr-spin-btn {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.34), rgba(20, 14, 10, 0.78));
+  border: 3px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease;
+}
+.rdr-spin-btn svg { width: 38px; height: 38px; }
+.rdr-spin-btn.spinning svg { animation: rdrSpinRot 0.55s linear infinite; }
+@keyframes rdrSpinRot { to { transform: rotate(360deg); } }
+.rdr-spin-btn:active:not(:disabled) { transform: scale(0.93); }
+
+/* Bottom Status Footer */
+.rdr-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  background: rgba(18, 12, 8, 0.78);
+  border-top: 1px solid rgba(255, 224, 150, 0.25);
+}
+.rdr-credit-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rdr-credit-line span { color: #fde047; }
+.rdr-credit-line strong { color: #fff; margin-left: 3px; }
+.rdr-hist-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #1b2a5e;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rdr-hist-item.win { border-left: 3px solid #22c55e; }
+.rdr-hist-item.loss { border-left: 3px solid #f04438; }
+.rdr-pt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+}
+.rdr-pt-sym {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.rdr-pt-sym img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; }
+
+@media (min-width: 640px) {
+  .rdr-reels { height: 278px; gap: 4px; }
+  .rdr-hero-banner, .rdr-hero-banner img { max-height: 168px; height: 168px; }
+}

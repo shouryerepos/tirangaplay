@@ -1207,6 +1207,8 @@ TP.API = (function () {
     const mn = calcStats(arcAll.filter((b) => b.game === 'mines'));
     const pk = calcStats(arcAll.filter((b) => b.game === 'plinko'));
     const lm = calcStats(arcAll.filter((b) => b.game === 'limbo'));
+    const cr2 = calcStats(arcAll.filter((b) => b.game === 'chickenroad2'));
+    const rdr = calcStats(arcAll.filter((b) => b.game === 'rolldogroll'));
     return {
       all: calcStats([...(local.bets || []), ...(local.aviatorBets || []), ...(local.luckyJetBets || []), ...(local.rocketQueenBets || []), ...arcAll]),
       wingo: wg,
@@ -1215,7 +1217,9 @@ TP.API = (function () {
       rocketqueen: rq,
       mines: mn,
       plinko: pk,
-      limbo: lm
+      limbo: lm,
+      chickenroad2: cr2,
+      rolldogroll: rdr
     };
   }
 

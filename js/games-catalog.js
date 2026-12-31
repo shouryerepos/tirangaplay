@@ -11,6 +11,7 @@ TP.FAMILIES = {
   ladder: { key: 'ladder', label: 'Ladder', title: 'Ladder & Climb', accent: '#12b76a' },
   wheel: { key: 'wheel', label: 'Wheel', title: 'Wheel & Dice', accent: '#22d3ee' },
   lottery: { key: 'lottery', label: 'Lottery', title: 'Lottery', accent: '#3d7bff' },
+  slots: { key: 'slots', label: 'Slots', title: 'Slots', accent: '#f59e0b' },
   table: { key: 'table', label: 'Table', title: 'Table Games', accent: '#ffc247' }
 };
 
@@ -23,9 +24,15 @@ TP.GAMES = [
   // ---------- FAMILY B: MINES (1) ----------
   { slug: 'mines', name: 'Mines', family: 'mines', badge: 'Mines', accent: '#8b5cf6', art: 'assets/mines-art.jpg?v=20261231e', dedicated: 'mines', href: '#mines', twist: 'Classic 5×5 grid, 3 bombs fixed', rtp: '96.28%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'bomb', gridSize: 5, fixedBombs: 3, pickableBombs: false },
 
+  // ---------- FAMILY C: LADDER (1) ----------
+  { slug: 'chickenroad2', name: 'Chicken Road 2', family: 'ladder', badge: 'Ladder', accent: '#12b76a', art: 'assets/chickenroad2-art.jpg?v=20261231g', dedicated: 'chickenroad2', href: '#chickenroad2', twist: '4 risk levels, cross lanes & cash out', rtp: '96.00%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'road2' },
+
   // ---------- FAMILY D: WHEEL & DICE (2) ----------
   { slug: 'plinko', name: 'Plinko', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: 'assets/plinko-art.jpg?v=20261231e', dedicated: 'plinko', href: '#plinko', twist: '16-row pyramid, 1000× edges', rtp: '99.00%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'plinko' },
   { slug: 'limbo', name: 'Limbo', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: 'assets/limbo-art.jpg?v=20261231e', dedicated: 'limbo', href: '#limbo', twist: 'Pick target, win chance 97/target', rtp: '97.33%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'arrow' },
+
+  // ---------- FAMILY S: SLOTS (1) ----------
+  { slug: 'rolldogroll', name: 'Roll Dog Roll', family: 'slots', badge: 'Slots', accent: '#f59e0b', art: 'assets/rolldogroll-art.jpg?v=20261231g', dedicated: 'rolldogroll', href: '#rolldogroll', twist: '6-reel dynamic ways, wilds & free spins', rtp: '96.15%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'star' },
 
   // ---------- FAMILY E1: LOTTERY (2) ----------
   { slug: 'wingo30', name: 'Win Go 30s', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-art.jpg?v=20261231e', dedicated: 'wingo/30', href: '#wingo/30', twist: '30s colour & number draw (0–9)', rtp: '97.52%', roundMs: 30000, minStake: 10, maxStake: 10000, icon: 'balls' },
