@@ -235,6 +235,10 @@ TP.AviatorUI = (function () {
   }
 
   function buildSimBets(rid) {
+    if (TP.CrashFeed && typeof TP.CrashFeed.buildRoundBetters === 'function') {
+      simBets = TP.CrashFeed.buildRoundBetters(rid, 'av', 10);
+      return;
+    }
     simBets = SIM_HANDLES.map(([name, color], i) => {
       const stakes = [8000, 6900, 5900, 3900, 3800, 950, 940, 820, 790, 500];
       const u = seededU(`av_sim:${rid}:${i}`);
@@ -341,16 +345,16 @@ TP.AviatorUI = (function () {
           `).join('') : '<div class="text-center text-muted text-sm" style="padding:20px 0">No bets in this round yet.</div>'}
         `;
       } else {
-        const cnt = 580 + (Math.abs(roundId * 7) % 90);
+        const cnt = TP.CrashFeed ? TP.CrashFeed.getTotalCount(roundId, 'av') : (580 + (Math.abs(roundId * 7) % 90));
         box.innerHTML = `
           <div class="flex items-center justify-between mb-2">
             <div><strong class="text-sm">ALL BETS</strong><div class="text-xs text-muted">${cnt} demo lobby entries</div></div>
-            <span class="badge badge-blue">Clock Demo</span>
+            <span class="badge badge-blue">Synced</span>
           </div>
           <div class="av-feed-head"><span>User</span><span>Bet</span><span>X</span><span>Cash out</span></div>
           ${simBets.map((s) => `
             <div class="av-bet-row ${s.won ? 'won' : phase === 'crashed' && !s.won ? 'lost' : ''}">
-              <span class="av-user-cell"><i class="av-av" style="background:${s.color}">${s.name.slice(-1)}</i>${s.name}</span>
+              <span class="av-user-cell">${s.avatar ? s.avatar : `<i class="av-av" style="background:${s.color}">${s.name.slice(-1)}</i>`}${TP.Fmt.esc(s.name)}</span>
               <span>${s.stake.toFixed(2)}</span>
               <span class="${s.won ? 'text-green' : 'text-muted'}">${s.won ? `${s.cashedAt.toFixed(2)}×` : ''}</span>
               <span class="${s.won ? 'text-green font-bold' : 'text-muted'}">${s.won ? s.payout.toFixed(2) : ''}</span>

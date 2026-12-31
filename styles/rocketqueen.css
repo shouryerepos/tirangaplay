@@ -530,8 +530,8 @@
 /* Sheet / History rows */
 .rq-sheet-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
   margin-bottom: 10px;
 }
 .rq-sheet-tab {
@@ -539,8 +539,9 @@
   border-radius: 9px;
   background: #1b2a5e;
   color: #b7c6ee;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .rq-sheet-tab.active {
   background: linear-gradient(180deg, #9d5cff, #6f35ff);

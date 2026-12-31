@@ -594,7 +594,7 @@ TP.RocketQueenUI = (function () {
     if (prevPhase !== phase || prevRoundId !== roundId) {
       renderPillsStrip();
       const betCnt = mountedRoot && mountedRoot.querySelector('#rqBetsCount');
-      if (betCnt) betCnt.textContent = String(14 + (roundId % 19));
+      if (betCnt) betCnt.textContent = String(TP.CrashFeed ? TP.CrashFeed.getTotalCount(roundId, 'rq') : (14 + (roundId % 19)));
       panels.forEach(refreshPanelUI);
     } else if (phase === 'flying') {
       panels.forEach((p) => { if (p.state === 'active') refreshPanelUI(p); });
@@ -613,7 +613,20 @@ TP.RocketQueenUI = (function () {
     let tab = initialTab || 'rounds';
     const renderBody = (el) => {
       const myBets = TP.API.getRocketQueenBets();
-      const content = tab === 'rounds'
+      const liveBetters = TP.CrashFeed ? TP.CrashFeed.buildRoundBetters(roundId, 'rq', 10) : [];
+      const curM = phase === 'flying' ? multNow : (phase === 'crashed' ? crashPoint : 0);
+      const content = tab === 'live'
+        ? (liveBetters.length ? liveBetters.map((s) => {
+            const cashed = curM >= s.target && phase !== 'waiting';
+            const pay = cashed ? Math.round(s.stake * s.target * 100) / 100 : 0;
+            return `
+              <div class="rq-hrow ${cashed ? 'win' : ''}" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <div style="display:flex;align-items:center;gap:8px">${s.avatar}<div><strong>${TP.Fmt.esc(s.name)}</strong><div class="text-xs text-muted">${TP.Fmt.money(s.stake)}</div></div></div>
+                <div style="text-align:right">${cashed ? `<span class="text-green">${s.target.toFixed(2)}× · +${TP.Fmt.money(pay)}</span>` : '<span class="text-muted">—</span>'}</div>
+              </div>
+            `;
+          }).join('') : '<div class="text-sm text-muted">No live entries.</div>')
+        : tab === 'rounds'
         ? `<div class="rq-hist-grid">${historyCache.map((v) => `<span class="rq-pill ${pillClass(v)}">${v.toFixed(2)}x</span>`).join('')}</div>`
         : tab === 'my'
           ? (myBets.length ? myBets.slice(0, 20).map((b) => `
@@ -629,6 +642,7 @@ TP.RocketQueenUI = (function () {
             </div>`;
       el.innerHTML = `
         <div class="rq-sheet-tabs">
+          <button type="button" class="rq-sheet-tab ${tab === 'live' ? 'active' : ''}" data-rqst="live">Live Bets</button>
           <button type="button" class="rq-sheet-tab ${tab === 'rounds' ? 'active' : ''}" data-rqst="rounds">Rounds</button>
           <button type="button" class="rq-sheet-tab ${tab === 'my' ? 'active' : ''}" data-rqst="my">My Bets</button>
           <button type="button" class="rq-sheet-tab ${tab === 'rules' ? 'active' : ''}" data-rqst="rules">Rules</button>

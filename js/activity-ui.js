@@ -141,9 +141,14 @@ TP.ActivityUI = (function () {
   // ---------- 1. Main REWARDS Hub ----------
   function renderHub(root) {
     const ov = TP.API.getRewardsOverview();
-    const wag = ov.wagering;
     const t = ov.tasks;
     const streakDots = Array.from({ length: 7 }).map((_, i) => `<i class="${i < t.dailyDeposit.streak ? 'on' : ''}"></i>`).join('');
+    const claimableNoInvite = Math.round((
+      (t.lossBack.canClaim ? t.lossBack.reward : 0) +
+      (t.dailyDeposit.canClaim ? t.dailyDeposit.reward : 0) +
+      (t.depositBonus.canClaim ? t.depositBonus.reward : 0) +
+      (t.rebate.canClaim ? t.rebate.reward : 0)
+    ) * 100) / 100;
 
     root.innerHTML = `
       <div class="screen rw-screen">
@@ -151,24 +156,14 @@ TP.ActivityUI = (function () {
 
         <section class="rw-card">
           <div class="rw-sum-label">Claimable now</div>
-          <div class="rw-sum-num" id="rwClaimable">${TP.Fmt.money(ov.claimableNow)}</div>
+          <div class="rw-sum-num" id="rwClaimable">${TP.Fmt.money(claimableNoInvite)}</div>
           <div class="rw-stat-chips">
             <div class="rw-chip"><span>Rebate earned</span><strong class="green">${TP.Fmt.money(ov.rebateEarned)}</strong></div>
-            <div class="rw-chip"><span>Bonus locked</span><strong class="gold">${TP.Fmt.money(ov.bonusLocked)}</strong></div>
-            <div class="rw-chip"><span>Wagering</span><strong>${wag.pct}%</strong></div>
+            <div class="rw-chip"><span>Bonus earned</span><strong class="gold">${TP.Fmt.money(ov.bonusLocked)}</strong></div>
           </div>
         </section>
 
-        <section class="rw-card">
-          <div class="rw-wag-head">
-            <span>${TP.Fmt.money(wag.turnover)} / ${TP.Fmt.money(wag.required)}</span>
-            <span class="rw-wag-status${wag.unlocked ? ' open' : ''}">${wag.unlocked ? 'Unlocked' : `${ICONS.lock} Locked`}</span>
-          </div>
-          <div class="rw-wag-bar"><div class="rw-wag-fill${wag.unlocked ? ' open' : ''}" style="width:${wag.pct}%"></div></div>
-          <div class="rw-wag-cap">Withdrawal unlocks at ${wag.mult}x deposit turnover</div>
-        </section>
-
-        <div class="rw-sec-label"><span>Reward Tasks</span><span>Bonus rules</span></div>
+        <div class="rw-sec-label"><span>Reward Tasks</span><span>Daily & Turnover</span></div>
         <div class="rw-tasks">
           <div class="rw-row">
             <div class="rw-ico">${ICONS.medal}</div>
@@ -221,39 +216,7 @@ TP.ActivityUI = (function () {
               <button type="button" class="rw-claim${t.rebate.canClaim ? ' ready' : ''}" id="rwClaimRB" ${t.rebate.canClaim ? '' : 'disabled'}>Claim</button>
             </div>
           </div>
-
-          <div class="rw-row">
-            <div class="rw-ico">${ICONS.users}</div>
-            <div class="rw-body">
-              <div class="rw-title">Invite wheel</div>
-              <div class="rw-sub">Invite ${t.inviteWheel.inviteTarget} friends and deposit ₹${t.inviteWheel.minDeposit} (${t.inviteWheel.inviteCount}/${t.inviteWheel.inviteTarget})</div>
-              <div class="rw-prog"><i class="${t.inviteWheel.canClaim ? 'done' : ''}" style="width:${t.inviteWheel.pct}%"></i></div>
-            </div>
-            <div class="rw-right">
-              <span class="rw-reward">${t.inviteWheel.rewardLabel}</span>
-              <button type="button" class="rw-claim${t.inviteWheel.canClaim ? ' ready' : ''}" id="rwClaimIV" ${t.inviteWheel.canClaim ? '' : 'disabled'}>Claim</button>
-            </div>
-          </div>
         </div>
-
-        <section class="rw-wheel-card">
-          <div class="rw-wheel-head">
-            <strong>Reward Wheel</strong>
-            <span class="rw-spin-badge" id="rwSpinBadge">0 spins</span>
-          </div>
-          <div class="wheelWrap">
-            <div class="wheelPointer"></div>
-            <div class="wheel" id="wheel" aria-label="Reward wheel">
-              <div class="wheelLabels" id="wheelLabels"></div>
-            </div>
-            <div class="wheelHub"><span id="spinCount">0</span><small>spins</small></div>
-          </div>
-          <div class="wheelFoot">
-            <p>Invite 20 friends and deposit ₹200 for one spin. First spin always pays out (₹460–₹480). Later milestones pay flat ₹500.</p>
-            <button type="button" class="spinBtn" id="spinBtn" disabled>Spin</button>
-          </div>
-          <div class="wheelResult" id="wheelResult" role="status"></div>
-        </section>
 
         <div class="rw-sub-links">
           <button type="button" class="rw-slink" data-go="activity/gifts">${ICONS.gift}<span>Gift Code</span></button>
@@ -268,7 +231,7 @@ TP.ActivityUI = (function () {
               <div class="rw-hist-row">
                 <div>
                   <strong>${TP.Fmt.esc(r.label)}</strong>
-                  <small>${TP.Fmt.dateTime(r.ts)}${r.locked ? ' · Bonus locked' : ''}</small>
+                  <small>${TP.Fmt.dateTime(r.ts)}</small>
                 </div>
                 <span class="rw-hist-amt${r.kind === 'rebate' ? ' main' : ''}">${r.amount > 0 ? `+${TP.Fmt.money(r.amount)}` : '₹0.00'}</span>
               </div>
@@ -287,12 +250,7 @@ TP.ActivityUI = (function () {
         try {
           const res = fn();
           TP.Sound.coin();
-          if (typeof res === 'object' && res && res.kind === 'spin') {
-            if (window.grantSpin) window.grantSpin(1);
-            TP.UI.showToast('Unlocked 1 Reward Wheel spin!', 'success');
-          } else {
-            TP.UI.showToast(`Claimed ${TP.Fmt.money(typeof res === 'object' ? res.amount : res)}!`, 'success');
-          }
+          TP.UI.showToast(`Claimed ${TP.Fmt.money(typeof res === 'object' ? res.amount : res)}!`, 'success');
           renderHub(root);
         } catch (err) {
           TP.UI.showToast(err.message || 'Not eligible yet.', 'error');
@@ -303,13 +261,6 @@ TP.ActivityUI = (function () {
     bindClaim('#rwClaimDD', () => TP.API.claimDailyDeposit());
     bindClaim('#rwClaimDB', () => TP.API.claimDepositBonus());
     bindClaim('#rwClaimRB', () => TP.API.claimRebate());
-    bindClaim('#rwClaimIV', () => TP.API.claimInviteMilestone());
-
-    mountWheel(root, () => {
-      const upd = TP.API.getRewardsOverview();
-      const bLock = root.querySelector('.rw-stat-chips .gold');
-      if (bLock) bLock.textContent = TP.Fmt.money(upd.bonusLocked);
-    });
   }
 
   // ---------- Sub-screens (clean navy theme, zero emoji) ----------

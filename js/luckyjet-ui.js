@@ -169,6 +169,10 @@ TP.LuckyJetUI = (function () {
   }
 
   function buildSimBets(rid) {
+    if (TP.CrashFeed && typeof TP.CrashFeed.buildRoundBetters === 'function') {
+      simBets = TP.CrashFeed.buildRoundBetters(rid, 'lj', 10);
+      return;
+    }
     simBets = SIM_PLAYERS.map(([name, color, baseStake], i) => {
       const u = seededU(`lj_sim:${rid}:${i}`);
       const target = Math.round((1.15 + u * 3.1) * 100) / 100;
@@ -276,17 +280,17 @@ TP.LuckyJetUI = (function () {
     const box = mountedRoot.querySelector('#ljFeedBox');
     if (!box) return;
     if (feedTab === 'all') {
-      const totalCnt = 260 + (Math.abs(roundId * 11) % 80);
+      const totalCnt = TP.CrashFeed ? TP.CrashFeed.getTotalCount(roundId, 'lj') : (260 + (Math.abs(roundId * 11) % 80));
       box.innerHTML = `
         <div class="flex items-center justify-between mb-2">
           <div><div class="text-xs" style="color:#a799cf">Total bets</div><strong style="font-size:16px">${totalCnt}</strong></div>
-          <span class="badge badge-blue" style="background:rgba(139,92,246,0.22);color:#e9d5ff">Pre-round</span>
+          <span class="badge badge-blue" style="background:rgba(139,92,246,0.22);color:#e9d5ff">${phase === 'flying' ? 'In Flight' : phase === 'crashed' ? 'Crashed' : 'Pre-round'}</span>
         </div>
         <div class="lj-feed-head"><span>Name / Bet INR</span><span>Multiplier</span><span>Win INR</span></div>
         ${simBets.map((s) => `
           <div class="lj-bet-row ${s.won ? 'won' : ''}">
             <div class="lj-user-cell">
-              <i class="lj-av" style="background:${s.color}">${s.name.slice(0, 1)}</i>
+              ${s.avatar ? s.avatar : `<i class="lj-av" style="background:${s.color}">${s.name.slice(0, 1)}</i>`}
               <div class="lj-user-meta"><small>${TP.Fmt.esc(s.name)}</small><strong>${(s.stake >= 1000 ? `${(s.stake / 1000).toFixed(2)}K` : s.stake.toFixed(2))}</strong></div>
             </div>
             <span>${s.won ? `<i class="lj-mpill ${pillClass(s.cashedAt)}">${s.cashedAt.toFixed(2)}x</i>` : '<span style="color:#a799cf">--</span>'}</span>
