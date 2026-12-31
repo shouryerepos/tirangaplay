@@ -1,43 +1,44 @@
 /* =====================================================================
-   TirangaPlay · Activity Screen (built from user activity-screen.zip)
-   Scoped cleanly under .act-u so it never collides with global styles.
+   TirangaPlay · Activity Screen — Matte Obsidian Black Edition
+   Flush sticky header, zero side gaps, 122px bottom clearance above
+   the elevated Win Go wheel, and live task action buttons.
    ===================================================================== */
 
 .act-u {
-  --au-bg: #162350;
-  --au-bar: #0a142f;
-  --au-nav: #0e1736;
-  --au-card: #141d3c;
-  --au-line: #222d55;
-  --au-chip: #222f63;
-  --au-track: #23336e;
-  --au-text: #eef2ff;
-  --au-muted: #91a0cb;
-  --au-link: #9db8ff;
-  --au-gold: #f8c258;
-  --au-green: #4fe0a0;
+  --au-bg: #0e1116;
+  --au-bar: #0e1116;
+  --au-nav: #141820;
+  --au-card: #171c24;
+  --au-line: #2a313d;
+  --au-chip: #232a36;
+  --au-track: #232a36;
+  --au-text: #f2f4f7;
+  --au-muted: #a9b3c1;
+  --au-amber: #ffb547;
+  --au-ink: #16110a;
+  --au-green: #7ee2a8;
   --au-green-bar: #12b76a;
-  max-width: 480px;
-  margin: 0 auto;
+  width: 100%;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--au-bg);
   color: var(--au-text);
   font-variant-numeric: tabular-nums;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  padding-bottom: calc(122px + env(safe-area-inset-bottom));
 }
 
-/* Sticky topbar */
+/* Flush sticky topbar */
 .act-u .au-topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 40;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  background: var(--au-bar);
+  background: #0e1116;
   border-bottom: 1px solid var(--au-line);
 }
 .act-u .au-back {
@@ -45,17 +46,19 @@
   height: 40px;
   flex: none;
   border-radius: 50%;
-  background: #1b2757;
+  background: var(--au-card);
+  border: 1px solid var(--au-line);
   color: var(--au-text);
   display: grid;
   place-items: center;
 }
 .act-u .au-topbar h1 {
   flex: 1;
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 800;
   margin: 0;
   color: var(--au-text);
+  letter-spacing: -0.02em;
 }
 .act-u .au-wallet {
   display: flex;
@@ -64,21 +67,22 @@
   padding: 3px 12px 3px 4px;
   border-radius: 999px;
   background: var(--au-card);
-  border: 1px solid #4a4f6d;
-  font-size: 14px;
+  border: 1px solid #3a4352;
+  font-size: 13.5px;
   color: var(--au-text);
+  white-space: nowrap;
 }
 .act-u .au-demo {
-  padding: 6px 9px;
+  padding: 5px 9px;
   border-radius: 999px;
-  background: #1e2c63;
-  color: var(--au-link);
-  font-size: 10.5px;
-  font-weight: 700;
+  background: #232a36;
+  color: var(--au-amber);
+  font-size: 10px;
+  font-weight: 800;
   letter-spacing: 0.06em;
 }
 
-/* Main stack */
+/* Main content */
 .act-u .au-main {
   flex: 1;
   display: flex;
@@ -87,15 +91,15 @@
   padding: 14px;
 }
 
-/* Summary card */
+/* Summary card (matte obsidian card with crisp amber edge accent) */
 .act-u .au-summary {
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 18px;
   border-radius: 20px;
-  background: linear-gradient(135deg, #2f5fe0, #6a3df0);
-  box-shadow: 0 10px 26px rgba(47, 95, 224, 0.25);
+  background: #171c24;
+  border: 1px solid #2a313d;
 }
 .act-u .au-summary-top {
   display: flex;
@@ -104,10 +108,10 @@
   gap: 12px;
 }
 .act-u .au-label {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #e6ebff;
+  color: var(--au-muted);
 }
 .act-u .au-amount {
   font-size: 36px;
@@ -117,25 +121,22 @@
   margin-top: 2px;
 }
 .act-u .au-claim-all {
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 18px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  background: rgba(10, 20, 47, 0.34);
-  color: #fff;
+  border: 1px solid var(--au-amber);
+  background: var(--au-amber);
+  color: var(--au-ink);
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
-  transition: transform 0.1s ease, background 0.15s ease;
+  transition: transform 0.1s ease, opacity 0.15s ease;
 }
 .act-u .au-claim-all:not(:disabled):active { transform: scale(0.95); }
-.act-u .au-claim-all:not(:disabled) {
-  background: #fff;
-  color: #162350;
-  border-color: #fff;
-}
 .act-u .au-claim-all:disabled {
-  opacity: 0.6;
+  background: #232a36;
+  border-color: #2a313d;
+  color: #7c8798;
   cursor: default;
 }
 .act-u .au-stats {
@@ -146,42 +147,42 @@
 .act-u .au-stat {
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(10, 20, 47, 0.5);
+  background: #0e1116;
+  border: 1px solid #232a36;
 }
 .act-u .au-stat span {
   display: block;
   font-size: 11.5px;
-  color: #dbe3ff;
+  color: var(--au-muted);
 }
 .act-u .au-stat b {
   font-size: 17px;
   font-weight: 800;
 }
-.act-u .au-stat .green { color: #6ff0b4; }
-.act-u .au-stat .gold { color: #ffd37a; }
+.act-u .au-stat .green { color: var(--au-green); }
+.act-u .au-stat .gold { color: var(--au-amber); }
 
 /* Segmented Tabs */
 .act-u .au-tabs {
   display: flex;
   gap: 4px;
-  margin-top: 2px;
   padding: 4px;
   border-radius: 14px;
-  background: var(--au-nav);
+  background: #141820;
   border: 1px solid var(--au-line);
 }
 .act-u .au-tabs button {
   flex: 1;
   min-height: 42px;
-  border-radius: 11px;
+  border-radius: 10px;
   font-size: 13.5px;
   font-weight: 700;
   color: var(--au-muted);
   transition: background 0.15s ease, color 0.15s ease;
 }
 .act-u .au-tabs button[aria-pressed="true"] {
-  background: #2c3f8f;
-  color: #fff;
+  background: var(--au-amber);
+  color: var(--au-ink);
 }
 
 /* Panels & Section Headers */
@@ -195,7 +196,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 36px;
+  min-height: 32px;
 }
 .act-u h2 {
   font-size: 11.5px;
@@ -206,10 +207,10 @@
 }
 .act-u h2.sub { margin-top: 8px; }
 .act-u .au-link {
-  min-height: 36px;
-  color: var(--au-link);
+  min-height: 34px;
+  color: var(--au-amber);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* Task Cards */
@@ -221,20 +222,20 @@
   background: var(--au-card);
   border: 1px solid var(--au-line);
 }
-.act-u .au-task.done { border-color: #1d5a4f; }
+.act-u .au-task.done { border-color: #21463a; }
 .act-u .au-ico {
   width: 44px;
   height: 44px;
   flex: none;
   border-radius: 12px;
   background: var(--au-chip);
-  color: var(--au-link);
+  color: var(--au-text);
   display: grid;
   place-items: center;
 }
-.act-u .au-ico svg { width: 22px; height: 22px; }
+.act-u .au-ico svg { width: 21px; height: 21px; }
 .act-u .au-task.done .au-ico {
-  background: #123d42;
+  background: #143328;
   color: var(--au-green);
 }
 .act-u .au-tbody {
@@ -259,7 +260,7 @@
 .act-u .au-reward {
   font-size: 14.5px;
   font-weight: 800;
-  color: var(--au-gold);
+  color: var(--au-amber);
   white-space: nowrap;
 }
 .act-u .au-task p {
@@ -273,6 +274,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
 .act-u .au-chip {
   display: inline-flex;
@@ -280,21 +282,34 @@
   padding: 5px 10px;
   border-radius: 999px;
   background: var(--au-chip);
-  color: #c4d2ff;
+  border: 1px solid #323a48;
+  color: #cbd5e1;
   font-size: 11.5px;
   font-weight: 600;
 }
 .act-u .au-claim-btn {
-  min-height: 32px;
+  min-height: 34px;
+  padding: 0 15px;
+  border-radius: 10px;
+  background: var(--au-amber);
+  color: var(--au-ink);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.act-u .au-go-btn {
+  min-height: 34px;
   padding: 0 14px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #2f5fe0, #6a3df0);
-  color: #fff;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid #3a4352;
+  color: var(--au-text);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
-.act-u .au-claim-btn:active { transform: scale(0.95); }
+.act-u .au-claim-btn:active,
+.act-u .au-go-btn:active { transform: scale(0.95); }
 .act-u .au-bar {
   height: 6px;
   border-radius: 99px;
@@ -307,6 +322,7 @@
   height: 100%;
   background: var(--au-green-bar);
   border-radius: 99px;
+  transition: width 0.25s ease;
 }
 .act-u .au-days {
   display: grid;
@@ -318,14 +334,14 @@
   border-radius: 99px;
   background: var(--au-track);
 }
-.act-u .au-days i.on { background: var(--au-gold); }
+.act-u .au-days i.on { background: var(--au-amber); }
 .act-u .au-status {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--au-green);
 }
 
-/* Quick links row (Gift Code, Check-In, Missions) */
+/* Quick links row */
 .act-u .au-slinks {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -336,28 +352,45 @@
   background: var(--au-card);
   border: 1px solid var(--au-line);
   border-radius: 14px;
-  padding: 11px 6px;
+  padding: 12px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  color: #c4d2ff;
-  font-size: 11.5px;
+  color: var(--au-text);
+  font-size: 12px;
   font-weight: 600;
 }
+.act-u .au-slink:active { transform: scale(0.96); }
 .act-u .au-slink svg {
-  width: 19px;
-  height: 19px;
-  stroke: var(--au-link);
+  width: 20px;
+  height: 20px;
+  stroke: var(--au-amber);
   fill: none;
   stroke-width: 1.8;
 }
 
-/* History List */
-.act-u .au-total {
-  font-size: 12.5px;
-  color: var(--au-text);
+/* History Filter Chips & List */
+.act-u .au-hchips {
+  display: flex;
+  gap: 6px;
 }
+.act-u .au-hchip {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #3a4352;
+  background: transparent;
+  color: var(--au-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.act-u .au-hchip.active {
+  background: var(--au-amber);
+  border-color: var(--au-amber);
+  color: var(--au-ink);
+}
+.act-u .au-total { font-size: 12.5px; color: var(--au-text); }
 .act-u .au-history {
   list-style: none;
   margin: 0;
@@ -370,7 +403,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 0;
+  padding: 13px 0;
   border-bottom: 1px solid var(--au-line);
 }
 .act-u .au-history li:last-child { border-bottom: 0; }
@@ -390,26 +423,26 @@
 .act-u .au-history b {
   font-size: 14.5px;
   white-space: nowrap;
-  color: var(--au-gold);
+  color: var(--au-amber);
 }
 .act-u .au-history b.rebate { color: var(--au-green); }
 
-/* Sub-screens (Missions / Gift Codes / Check-In) */
+/* Sub-screens (Missions / Gift Codes / Check-In) — obsidian black */
 .rw-sub-screen {
-  background: #162350;
+  background: #0e1116;
   min-height: 100dvh;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  padding-bottom: calc(122px + env(safe-area-inset-bottom));
 }
 .rw-card {
-  background: #141d3c;
-  border: 1px solid #222d55;
+  background: #171c24;
+  border: 1px solid #2a313d;
   border-radius: 16px;
   padding: 14px;
 }
 .rw-tasks { display: flex; flex-direction: column; gap: 8px; }
 .rw-row {
-  background: #141d3c;
-  border: 1px solid #222d55;
+  background: #171c24;
+  border: 1px solid #2a313d;
   border-radius: 14px;
   padding: 11px;
   display: grid;
@@ -421,48 +454,48 @@
   width: 40px;
   height: 40px;
   border-radius: 11px;
-  background: #222f63;
-  color: #9db8ff;
+  background: #232a36;
+  color: #ffb547;
   display: grid;
   place-items: center;
 }
 .rw-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .rw-body { min-width: 0; }
-.rw-title { font-size: 14px; font-weight: 700; color: #eef2ff; }
-.rw-sub { font-size: 12px; color: #91a0cb; margin-top: 2px; }
-.rw-prog { height: 5px; border-radius: 99px; background: #23336e; overflow: hidden; margin-top: 6px; }
-.rw-prog > i { display: block; height: 100%; background: #3d7bff; }
+.rw-title { font-size: 14px; font-weight: 700; color: #f2f4f7; }
+.rw-sub { font-size: 12px; color: #a9b3c1; margin-top: 2px; }
+.rw-prog { height: 5px; border-radius: 99px; background: #232a36; overflow: hidden; margin-top: 6px; }
+.rw-prog > i { display: block; height: 100%; background: #ffb547; }
 .rw-prog > i.done { background: #12b76a; }
 .rw-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
-.rw-reward { font-size: 13.5px; font-weight: 700; color: #f8c258; }
+.rw-reward { font-size: 13.5px; font-weight: 700; color: #ffb547; }
 .rw-claim {
   height: 32px;
   min-width: 66px;
   padding: 0 11px;
   border-radius: 9px;
-  border: 1px solid #3d7bff;
-  color: #9db8ff;
+  border: 1px solid #3a4352;
+  color: #a9b3c1;
   font-size: 12px;
   font-weight: 700;
 }
-.rw-claim:disabled { border-color: rgba(255,255,255,.12); color: #6d7ba6; }
-.rw-claim.ready { background: #2f5fe0; color: #fff; border-color: #2f5fe0; }
-.rw-sec-label { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: #91a0cb; text-transform: uppercase; letter-spacing: .06em; padding: 10px 2px 4px; }
+.rw-claim:disabled { border-color: #2a313d; color: #6d7786; }
+.rw-claim.ready { background: #ffb547; color: #16110a; border-color: #ffb547; }
+.rw-sec-label { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: #a9b3c1; text-transform: uppercase; letter-spacing: .06em; padding: 10px 2px 4px; }
 .rw-hist-list { display: flex; flex-direction: column; gap: 6px; }
-.rw-hist-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border-radius: 10px; background: rgba(255,255,255,.03); }
-.rw-hist-row strong { display: block; font-size: 13px; color: #eef2ff; }
-.rw-hist-row small { display: block; font-size: 11px; color: #91a0cb; }
-.rw-hist-amt.main { color: #4fe0a0; font-weight: 700; }
-.rw-sum-label { font-size: 11px; font-weight: 700; color: #91a0cb; text-transform: uppercase; letter-spacing: .06em; }
-.rw-sum-num { font-size: 24px; font-weight: 800; color: #fff; }
-.act-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; padding: 4px; border-radius: 12px; background: #0e1736; border: 1px solid #222d55; }
-.act-seg button { height: 36px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #91a0cb; }
-.act-seg button.active { background: #2c3f8f; color: #fff; }
-.gift-code-input { width: 100%; height: 44px; border-radius: 10px; border: 1px solid #33427a; background: #0e1736; color: #fff; padding: 0 12px; font-size: 13.5px; font-weight: 700; }
+.rw-hist-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border-radius: 10px; background: #0e1116; border: 1px solid #232a36; }
+.rw-hist-row strong { display: block; font-size: 13px; color: #f2f4f7; }
+.rw-hist-row small { display: block; font-size: 11px; color: #a9b3c1; }
+.rw-hist-amt.main { color: #7ee2a8; font-weight: 700; }
+.rw-sum-label { font-size: 11px; font-weight: 700; color: #a9b3c1; text-transform: uppercase; letter-spacing: .06em; }
+.rw-sum-num { font-size: 26px; font-weight: 800; color: #fff; }
+.act-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; padding: 4px; border-radius: 12px; background: #141820; border: 1px solid #2a313d; }
+.act-seg button { height: 36px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #a9b3c1; }
+.act-seg button.active { background: #ffb547; color: #16110a; }
+.gift-code-input { width: 100%; height: 44px; border-radius: 10px; border: 1px solid #3a4352; background: #0e1116; color: #fff; padding: 0 12px; font-size: 13.5px; font-weight: 700; }
 .att-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.att-card { border-radius: 12px; padding: 10px 6px; text-align: center; background: #141d3c; border: 1px solid #222d55; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.att-card.active { border-color: #3d7bff; background: rgba(61,123,255,.12); }
-.att-card.done { border-color: #1d5a4f; }
+.att-card { border-radius: 12px; padding: 10px 6px; text-align: center; background: #171c24; border: 1px solid #2a313d; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.att-card.active { border-color: #ffb547; background: rgba(255,181,71,.12); }
+.att-card.done { border-color: #21463a; }
 .att-card.wide { grid-column: span 2; }
-.att-amt { font-size: 14px; font-weight: 800; color: #f8c258; }
-.att-day { font-size: 11px; color: #91a0cb; font-weight: 600; }
+.att-amt { font-size: 14px; font-weight: 800; color: #ffb547; }
+.att-day { font-size: 11px; color: #a9b3c1; font-weight: 600; }

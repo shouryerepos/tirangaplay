@@ -1,8 +1,7 @@
 /* =====================================================================
-   TirangaPlay · Activity Screen (built from user activity-screen.zip)
-   Live-wired to TP.API with gradient summary card, Claim all,
-   Reward tasks / History tabs, OPEN vs DONE TODAY grouping, and
-   Bonus rules bottom sheet. Zero emoji, zero wheel, zero 5x lock card.
+   TirangaPlay · Activity Screen — Live Working Edition (Obsidian Black)
+   All cards have real actions: Claim, Deposit, Play, Claim All,
+   filterable History (All / Rebate / Bonus), and Bonus rules sheet.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -19,6 +18,7 @@ TP.ActivityUI = (function () {
   };
 
   let activeTab = 'tasks'; // 'tasks' | 'history'
+  let histFilter = 'all';  // 'all' | 'rebate' | 'bonus'
   let missionTab = 'daily';
 
   function formatTodayHeading() {
@@ -39,13 +39,12 @@ TP.ActivityUI = (function () {
           <p><strong>Betting Rebate:</strong> ${ov.cfg.rebatePct}% of valid play turnover, credited directly to your main demo balance.</p>
           <p><strong>Loss Back:</strong> Get ₹${ov.cfg.lossBackAmount} once per day when daily net loss reaches ₹${ov.cfg.lossBackThreshold.toLocaleString('en-IN')} with ₹${ov.cfg.lossBackTurnoverReq.toLocaleString('en-IN')} turnover.</p>
           <p><strong>Daily Deposit:</strong> Deposit ₹${ov.cfg.dailyDepositTarget} today to claim ₹${ov.cfg.dailyDepositReward} daily streak reward.</p>
-          <p style="color:#91a0cb;font-size:12px">All balances, bonuses, and rebates are virtual non-redeemable demo coins only.</p>
+          <p style="color:#a9b3c1;font-size:12px">All balances, bonuses, and rebates are virtual non-redeemable demo coins only.</p>
         </div>
       `
     });
   }
 
-  // ---------- 1. Main Activity Hub ----------
   function renderHub(root) {
     const ov = TP.API.getRewardsOverview();
     const u = TP.API.getUser();
@@ -56,46 +55,57 @@ TP.ActivityUI = (function () {
       {
         id: 'db',
         title: 'Deposit bonus',
-        desc: `${t.depositBonus.pctRate}% extra on every deposit`,
+        desc: `${t.depositBonus.pctRate}% extra on every deposit (max ₹${t.depositBonus.cap})`,
         reward: t.depositBonus.reward > 0 ? TP.Fmt.money(t.depositBonus.reward) : `Max ₹${t.depositBonus.cap}`,
         icon: ICONS.coins,
         done: false,
         canClaim: t.depositBonus.canClaim,
-        chip: t.depositBonus.canClaim ? 'Ready to claim' : 'On your next deposit',
+        chip: t.depositBonus.canClaim ? 'Ready to claim' : 'Add coins to unlock',
+        goLabel: 'Add Coins',
+        goHash: 'account/deposit',
         claimFn: () => TP.API.claimDepositBonus()
       },
       {
         id: 'rb',
         title: 'Betting rebate',
-        desc: `${ov.cfg.rebatePct}% of turnover, added to main balance`,
+        desc: `${ov.cfg.rebatePct}% of turnover (${TP.Fmt.money(t.rebate.pendingTurnover)} pending), added to main balance`,
         reward: TP.Fmt.money(t.rebate.reward),
         icon: ICONS.percent,
         done: false,
         canClaim: t.rebate.canClaim,
-        chip: t.rebate.canClaim ? 'Ready to claim' : 'Auto-credit',
+        barPct: t.rebate.pct,
+        chip: t.rebate.canClaim ? 'Ready to claim' : 'Play to earn more',
+        goLabel: 'Play Games',
+        goHash: 'home',
         claimFn: () => TP.API.claimRebate()
       },
       {
         id: 'lb',
         title: 'Loss back',
-        desc: `₹${t.lossBack.reward} back on ₹${t.lossBack.threshold.toLocaleString('en-IN')} net loss (needs ₹${t.lossBack.turnoverReq.toLocaleString('en-IN')} turnover)`,
+        desc: `₹${t.lossBack.reward} back on ₹${t.lossBack.threshold.toLocaleString('en-IN')} net loss (${TP.Fmt.money(t.lossBack.netLoss)} today)`,
         reward: `₹${t.lossBack.reward}`,
         icon: t.lossBack.claimed ? ICONS.check : ICONS.shield,
         done: t.lossBack.claimed,
         canClaim: t.lossBack.canClaim,
         barPct: t.lossBack.pct,
+        chip: t.lossBack.canClaim ? 'Eligible now' : 'Daily safety net',
+        goLabel: t.lossBack.canClaim ? '' : 'Play',
+        goHash: 'home',
         status: t.lossBack.claimed ? 'Claimed today' : '',
         claimFn: () => TP.API.claimLossBack()
       },
       {
         id: 'dd',
         title: 'Daily deposit',
-        desc: `Deposit ₹${t.dailyDeposit.target}, get ₹${t.dailyDeposit.reward} daily`,
+        desc: `Deposit ₹${t.dailyDeposit.target} today (${TP.Fmt.money(t.dailyDeposit.todayDep)} / ₹${t.dailyDeposit.target})`,
         reward: `₹${t.dailyDeposit.reward}`,
         icon: t.dailyDeposit.claimed ? ICONS.check : ICONS.calendar,
         done: t.dailyDeposit.claimed,
         canClaim: t.dailyDeposit.canClaim,
         streak: t.dailyDeposit.streak,
+        chip: t.dailyDeposit.canClaim ? 'Streak ready' : `Day ${Math.min(7, t.dailyDeposit.streak + 1)} of 7`,
+        goLabel: 'Add Coins',
+        goHash: 'account/deposit',
         status: t.dailyDeposit.claimed ? `Day ${Math.max(1, t.dailyDeposit.streak)} of 7 claimed` : '',
         claimFn: () => TP.API.claimDailyDeposit()
       }
@@ -109,7 +119,13 @@ TP.ActivityUI = (function () {
       (t.lossBack.canClaim ? t.lossBack.reward : 0) +
       (t.dailyDeposit.canClaim ? t.dailyDeposit.reward : 0)
     ) * 100) / 100;
-    const histTotal = Math.round(hist.reduce((s, r) => s + (Number(r.amount) || 0), 0) * 100) / 100;
+
+    const filteredHist = hist.filter((c) => {
+      if (histFilter === 'rebate') return c.kind === 'rebate';
+      if (histFilter === 'bonus') return c.kind !== 'rebate';
+      return true;
+    });
+    const histTotal = Math.round(filteredHist.reduce((s, r) => s + (Number(r.amount) || 0), 0) * 100) / 100;
     const totalBonus = Math.round(hist.filter((r) => r.kind !== 'rebate').reduce((s, r) => s + (Number(r.amount) || 0), 0) * 100) / 100;
 
     const renderTaskCard = (x) => {
@@ -122,8 +138,8 @@ TP.ActivityUI = (function () {
       const footHtml = x.done
         ? `<div class="au-status">${TP.Fmt.esc(x.status || 'Claimed today')}</div>`
         : (x.canClaim
-          ? `<div class="au-foot"><span class="au-chip">${TP.Fmt.esc(x.chip || 'Eligible now')}</span><button type="button" class="au-claim-btn" data-claim-id="${x.id}">Claim</button></div>`
-          : (x.chip ? `<div class="au-foot"><span class="au-chip">${TP.Fmt.esc(x.chip)}</span></div>` : ''));
+          ? `<div class="au-foot"><span class="au-chip">${TP.Fmt.esc(x.chip)}</span><button type="button" class="au-claim-btn" data-claim-id="${x.id}">Claim</button></div>`
+          : `<div class="au-foot"><span class="au-chip">${TP.Fmt.esc(x.chip)}</span>${x.goLabel ? `<button type="button" class="au-go-btn" data-go="${x.goHash}">${TP.Fmt.esc(x.goLabel)}</button>` : ''}</div>`);
 
       return `
         <article class="au-task${x.done ? ' done' : ''}">
@@ -187,31 +203,34 @@ TP.ActivityUI = (function () {
           </section>
 
           <section class="au-panel" id="auHistoryPanel" ${activeTab === 'history' ? '' : 'hidden'}>
+            <div class="au-hchips">
+              ${[['all', 'All'], ['rebate', 'Rebate'], ['bonus', 'Bonus']].map(([k, lbl]) => `
+                <button type="button" class="au-hchip${histFilter === k ? ' active' : ''}" data-au-hf="${k}">${lbl}</button>
+              `).join('')}
+            </div>
             <div class="au-sec-head">
               <h2>${formatTodayHeading()}</h2>
               <b class="au-total">Total <span>${TP.Fmt.money(histTotal)}</span></b>
             </div>
-            ${hist.length ? `
+            ${filteredHist.length ? `
               <ul class="au-history">
-                ${hist.slice(0, 30).map((c) => `
+                ${filteredHist.slice(0, 35).map((c) => `
                   <li>
                     <div class="what">
                       <strong>${TP.Fmt.esc(c.label)}</strong>
-                      <small>${formatClock(c.ts)}${c.kind === 'rebate' ? ' · Main balance' : ''}</small>
+                      <small>${formatClock(c.ts)}${c.kind === 'rebate' ? ' · Main balance' : ' · Demo reward'}</small>
                     </div>
                     <b class="${c.kind === 'rebate' ? 'rebate' : ''}">${c.amount > 0 ? `+${TP.Fmt.money(c.amount)}` : '₹0.00'}</b>
                   </li>
                 `).join('')}
               </ul>
-            ` : '<div class="rw-card text-center text-xs text-muted">No claims recorded yet. Complete a task above to earn demo rewards.</div>'}
+            ` : '<div class="rw-card text-center text-xs text-muted">No matching claims yet. Complete a task above to earn demo rewards.</div>'}
           </section>
         </main>
       </div>
     `;
 
-    root.querySelector('#auBackBtn').addEventListener('click', () => {
-      location.hash = '#home';
-    });
+    root.querySelector('#auBackBtn').addEventListener('click', () => { location.hash = '#home'; });
     root.querySelector('#auRulesBtn').addEventListener('click', () => openRulesSheet(ov));
 
     root.querySelectorAll('[data-au-panel]').forEach((btn) => {
@@ -222,6 +241,13 @@ TP.ActivityUI = (function () {
         });
         root.querySelector('#auTasksPanel').hidden = activeTab !== 'tasks';
         root.querySelector('#auHistoryPanel').hidden = activeTab !== 'history';
+      });
+    });
+
+    root.querySelectorAll('[data-au-hf]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        histFilter = btn.dataset.auHf;
+        renderHub(root);
       });
     });
 
@@ -249,10 +275,9 @@ TP.ActivityUI = (function () {
           if (!item.canClaim) continue;
           try {
             const res = item.claimFn();
-            const val = Number(typeof res === 'object' ? res.amount : res) || 0;
-            totalClaimed += val;
+            totalClaimed += Number(typeof res === 'object' ? res.amount : res) || 0;
             count++;
-          } catch { /* ignore individual failure */ }
+          } catch { /* */ }
         }
         if (count > 0) {
           TP.Sound.coin();
@@ -263,6 +288,8 @@ TP.ActivityUI = (function () {
         }
       });
     }
+
+    TP.UI.bindTopBar(root);
   }
 
   // ---------- Sub-screens (Missions / Gift Codes / Check-In) ----------

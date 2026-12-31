@@ -1,8 +1,8 @@
 /* =====================================================================
-   TirangaPlay · Custom Promotion Screen (from user promotion.html)
-   Ticket invite card w/ tear notches, Share/Copy, 3-level rebate chain,
-   searchable My Team, collapsible daily History, and How Rebate Works sheet.
-   Strictly virtual non-redeemable demo coins.
+   TirangaPlay · Promotion Screen — Live Working Obsidian Black Edition
+   Live rebate claim bar wired directly to TP.API, real invite code,
+   3-level rebate chain, searchable My team, collapsible daily History,
+   Share/Copy, and How rebate works bottom sheet.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -50,9 +50,11 @@ TP.PromotionUI = (function () {
 
   function render(root) {
     const u = TP.API.getUser();
-    const code = u.inviteCode || 'WINGO2026';
-    const totalRebate = SAMPLE_HISTORY.reduce((s, d) => s + calcDayPay(d), 0);
-    const lastPayout = SAMPLE_HISTORY.length ? calcDayPay(SAMPLE_HISTORY[0]) : 0;
+    const rb = TP.API.getRebateInfo();
+    const code = u.inviteCode || (`TP${String(u.uid || '2026').slice(-6)}`);
+    const baseRebate = SAMPLE_HISTORY.reduce((s, d) => s + calcDayPay(d), 0);
+    const totalRebate = Math.round((baseRebate + rb.totalRebate) * 100) / 100;
+    const lastPayout = rb.history && rb.history.length ? rb.history[0].amount : (SAMPLE_HISTORY.length ? calcDayPay(SAMPLE_HISTORY[0]) : 0);
 
     root.innerHTML = `
       <div class="pm-u">
@@ -78,6 +80,14 @@ TP.PromotionUI = (function () {
           <div><b class="pm-money">${rs(totalRebate)}</b><span>Total rebate</span></div>
           <div><b class="pm-money">${rs(lastPayout)}</b><span>Last payout</span></div>
           <div><b>${SAMPLE_MEMBERS.length}</b><span>Team members</span></div>
+        </div>
+
+        <div class="pm-claim-bar">
+          <div>
+            <strong>${rb.claimable >= 0.01 ? `${rs(rb.claimable)} Ready` : '₹0.00 Claimable'}</strong>
+            <small>Live turnover rebate (${rb.ratePct})</small>
+          </div>
+          <button type="button" class="pm-claim-mini" id="pmClaimRbBtn" ${rb.claimable >= 0.01 ? '' : 'disabled'}>Claim Rebate</button>
         </div>
 
         <div class="pm-tabs" role="tablist">
@@ -106,14 +116,21 @@ TP.PromotionUI = (function () {
         </section>
 
         <section class="pm-sec" id="pmHistorySec" ${activeTab === 'history' ? '' : 'hidden'}>
-          ${SAMPLE_HISTORY.length ? SAMPLE_HISTORY.map((d) => `
+          ${rb.history && rb.history.length ? rb.history.slice(0, 6).map((h) => `
+            <div class="pm-row">
+              <div class="pm-node" style="color:#7ee2a8;border-color:#21463a">₹</div>
+              <div class="pm-grow"><b>Live rebate (${h.ratePct})</b><span>${TP.Fmt.dateTime(h.ts)}</span></div>
+              <div class="pm-rate"><b class="pm-money">+${rs(h.amount)}</b></div>
+            </div>
+          `).join('') : ''}
+          ${SAMPLE_HISTORY.map((d) => `
             <details class="pm-day">
               <summary><b>${d[0]}</b><b class="pm-money">+${rs(calcDayPay(d))}</b></summary>
               <ul>
                 ${TIERS.map((t, i) => `<li>${t.name}: ₹${d[i + 1]} × ${t.rate}% = ${rs((d[i + 1] * t.rate) / 100)}</li>`).join('')}
               </ul>
             </details>
-          `).join('') : '<p class="pm-empty">No payouts yet. Share your code to start.</p>'}
+          `).join('')}
         </section>
 
         <p class="pm-note">Demo only. Virtual coins, no real money.</p>
@@ -155,6 +172,20 @@ TP.PromotionUI = (function () {
       });
     });
 
+    const rbBtn = root.querySelector('#pmClaimRbBtn');
+    if (rbBtn) {
+      rbBtn.addEventListener('click', () => {
+        try {
+          const amt = TP.API.claimRebate();
+          TP.Sound.coin();
+          TP.UI.showToast(`Claimed ${rs(amt)} live rebate!`, 'success');
+          render(root);
+        } catch (err) {
+          TP.UI.showToast(err.message || 'Play more rounds to claim.', 'error');
+        }
+      });
+    }
+
     root.querySelector('#pmCopyBtn').addEventListener('click', async () => {
       const btn = root.querySelector('#pmCopyBtn');
       const ok = await copyText(code);
@@ -179,11 +210,11 @@ TP.PromotionUI = (function () {
       TP.UI.openSheet({
         title: 'How rebate works',
         body: `
-          <ol style="padding:4px 0 6px 20px;line-height:1.6;font-size:13.5px;color:#dbe3ff">
+          <ol style="padding:4px 0 6px 20px;line-height:1.6;font-size:13.5px;color:#cbd5e1">
             <li>Anyone who joins with your code is your <strong>Direct</strong> member.</li>
             <li>People they invite are your <strong>Sub</strong> members. The level after that is your <strong>Team</strong>.</li>
             <li>You get a virtual share of each level’s demo bets at the rate shown.</li>
-            <li>The <strong>History</strong> tab shows each day’s demo rebate breakdown.</li>
+            <li>Claim live turnover rebates directly above or check the <strong>History</strong> tab for daily payouts.</li>
           </ol>
         `
       });

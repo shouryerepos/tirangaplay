@@ -1,43 +1,45 @@
 /* =====================================================================
-   Tiranga Play · Win Go — Design Tokens
-   Fresh dark-navy palette with glass surfaces and vibrant game accents.
+   TirangaPlay — Design Tokens (Matte Obsidian Black & Amber Accent)
+   Outer UI shell uses #0E1116 / #171C24 / #2A313D / #FFB547.
+   Inside-game routes (e.g. Win Go) preserve their own game palettes.
    ===================================================================== */
 :root {
-  --bg-page: #16224f;
-  --bg-shell: #16224f;
-  --bg-card: #1b2a5e;
-  --bg-card-2: #243466;
-  --bg-deep: #0b1330;
-  --bg-nav: #101c44;
-  --line: rgba(154, 174, 224, 0.16);
-  --line-strong: rgba(154, 174, 224, 0.30);
+  --bg-page: #0e1116;
+  --bg-shell: #0e1116;
+  --bg-card: #171c24;
+  --bg-card-2: #232a36;
+  --bg-deep: #090b0f;
+  --bg-nav: #141820;
+  --line: #2a313d;
+  --line-strong: #3a4352;
 
-  --text: #eaf0ff;
-  --muted: #93a2cd;
-  --nav-inactive: #8b93b8;
+  --text: #f2f4f7;
+  --muted: #a9b3c1;
+  --nav-inactive: #8e99aa;
 
-  --blue: #3d7bff;
-  --blue-bright: #4a7dff;
-  --violet: #8b5cf6;
-  --violet-deep: #6b38e6;
+  --blue: #ffb547;
+  --blue-bright: #ffc566;
+  --violet: #232a36;
+  --violet-deep: #171c24;
   --green: #12b76a;
   --green-deep: #0a9456;
   --red: #f04438;
   --red-deep: #c92d22;
-  --orange: #ff8a1f;
-  --orange-deep: #e26700;
-  --gold: #ffc54d;
+  --orange: #ffb547;
+  --orange-deep: #e0911f;
+  --gold: #ffb547;
+  --ink-on-accent: #16110a;
 
-  --accent-grad: linear-gradient(135deg, #3d7bff 0%, #7b4dff 100%);
+  --accent-grad: linear-gradient(135deg, #ffb547 0%, #f59e0b 100%);
   --header-h: 52px;
   --nav-h: 68px;
-  --shell-w: 410px;
+  --shell-w: 440px;
 
-  --radius: 12px;
-  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-sm: 10px;
   --radius-pill: 999px;
-  --shadow-sm: 0 4px 14px rgba(3, 8, 26, 0.35);
-  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.58);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.72);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -56,7 +58,7 @@ html, body {
 body {
   display: flex;
   justify-content: center;
-  padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
 }
 
 button, input, select {
@@ -70,7 +72,7 @@ a, button {
 }
 
 :focus-visible {
-  outline: 2px solid #3d7bff;
+  outline: 2px solid #ffb547;
   outline-offset: 2px;
 }
 
@@ -83,7 +85,7 @@ button {
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 a {
@@ -103,11 +105,11 @@ img { max-width: 100%; display: block; }
 
 .tabular { font-variant-numeric: tabular-nums; }
 .text-muted { color: var(--muted); }
-.text-green { color: #47e89b; }
-.text-red { color: #ff847b; }
-.text-violet { color: #c7abff; }
+.text-green { color: #7ee2a8; }
+.text-red { color: #ff9b93; }
+.text-violet { color: #d1d5db; }
 .text-gold { color: var(--gold); }
-.text-orange { color: #ffab52; }
+.text-orange { color: #ffb547; }
 .text-xs { font-size: 11px; }
 .text-sm { font-size: 12.5px; }
 .font-bold { font-weight: 700; }

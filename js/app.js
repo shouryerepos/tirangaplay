@@ -1100,7 +1100,7 @@ TP.App = (function () {
       if (TP.PromotionUI) TP.PromotionUI.render(outlet);
       else renderPromotion(outlet);
     } else if (route === 'account' || route.startsWith('account/')) {
-      TP.AccountUI.render(outlet, route.split('/')[1] || '');
+      TP.AccountUI.render(outlet, route.split('/').slice(1).join('/') || '');
     } else renderHome(outlet);
 
     const restoreY = scrollPosByRoute[route] || 0;

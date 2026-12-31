@@ -1,22 +1,21 @@
 /* =====================================================================
-   TirangaPlay · Custom Promotion Screen (from user promotion.html)
-   Scoped cleanly under .pm-u so zero collision with global app styles.
+   TirangaPlay · Promotion Screen — Matte Obsidian Black Edition
+   Flush header, ticket card w/ tear notches, matte #FFB547 amber CTA,
+   and 122px clearance above elevated bottom nav wheel.
    ===================================================================== */
 
 .pm-u {
-  --pm-bg: #0c1230;
-  --pm-panel: #161f48;
-  --pm-line: #2a356b;
-  --pm-text: #eef1ff;
-  --pm-muted: #9ea9d8;
-  --pm-amber: #ffb02e;
-  --pm-mint: #45e0a2;
-  --pm-ink: #231400;
-  max-width: 480px;
+  --pm-bg: #0e1116;
+  --pm-panel: #171c24;
+  --pm-line: #2a313d;
+  --pm-text: #f2f4f7;
+  --pm-muted: #a9b3c1;
+  --pm-amber: #ffb547;
+  --pm-mint: #7ee2a8;
+  --pm-ink: #16110a;
   width: 100%;
-  margin: 0 auto;
   min-height: 100dvh;
-  padding: 0 14px calc(108px + env(safe-area-inset-bottom));
+  padding: 0 14px calc(122px + env(safe-area-inset-bottom));
   background: var(--pm-bg);
   color: var(--pm-text);
   font-variant-numeric: tabular-nums;
@@ -25,18 +24,21 @@
 .pm-u .pm-head {
   position: sticky;
   top: 0;
-  z-index: 10;
-  background: var(--pm-bg);
+  z-index: 30;
+  background: #0e1116;
+  border-bottom: 1px solid #1f2530;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 0;
+  margin: 0 -14px 10px;
+  padding: 12px 14px;
 }
 .pm-u .pm-back {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--pm-panel);
+  border: 1px solid var(--pm-line);
   color: var(--pm-text);
   font-size: 22px;
   display: grid;
@@ -51,63 +53,64 @@
 }
 .pm-u .pm-bal {
   background: var(--pm-panel);
-  border: 1px solid var(--pm-line);
+  border: 1px solid #3a4352;
   border-radius: 99px;
-  padding: 7px 13px;
-  font-size: 13.5px;
+  padding: 6px 12px;
+  font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
 }
 .pm-u .pm-bal small {
-  color: var(--pm-muted);
+  color: var(--pm-amber);
   margin-right: 6px;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 800;
   text-transform: uppercase;
 }
 
-/* Ticket card with tear notches */
+/* Ticket card — matte obsidian with dashed tear line */
 .pm-u .pm-ticket {
   margin-top: 6px;
-  border-radius: 22px;
-  background: linear-gradient(135deg, #3a3fd0, #7a35d6);
+  border-radius: 20px;
+  background: #171c24;
+  border: 1px solid #2a313d;
   overflow: hidden;
   text-align: center;
-  box-shadow: 0 10px 28px rgba(58, 63, 208, 0.28);
 }
-.pm-u .pm-top {
-  padding: 20px 16px 16px;
-}
+.pm-u .pm-top { padding: 20px 16px 16px; }
 .pm-u .pm-top p {
-  color: #dcdcff;
-  font-size: 12.5px;
-  font-weight: 600;
+  color: var(--pm-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   margin: 0;
 }
 .pm-u .pm-code {
   font-size: 34px;
   font-weight: 800;
-  color: #ffd35a;
-  letter-spacing: 0.05em;
+  color: var(--pm-amber);
+  letter-spacing: 0.06em;
   user-select: all;
   margin-top: 4px;
 }
 .pm-u .pm-tear {
   position: relative;
-  border-top: 2px dashed rgba(255, 255, 255, 0.34);
+  border-top: 1.5px dashed #3a4352;
 }
 .pm-u .pm-tear::before,
 .pm-u .pm-tear::after {
   content: '';
   position: absolute;
-  top: -11px;
+  top: -10px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
   background: var(--pm-bg);
+  border: 1px solid #2a313d;
 }
-.pm-u .pm-tear::before { left: -10px; }
-.pm-u .pm-tear::after { right: -10px; }
+.pm-u .pm-tear::before { left: -11px; }
+.pm-u .pm-tear::after { right: -11px; }
 .pm-u .pm-actions {
   display: flex;
   gap: 10px;
@@ -124,20 +127,9 @@
 }
 .pm-u .pm-primary:active,
 .pm-u .pm-secondary:active { transform: scale(0.96); }
-.pm-u .pm-primary {
-  flex: 1.4;
-  background: var(--pm-amber);
-  color: var(--pm-ink);
-}
-.pm-u .pm-secondary {
-  flex: 1;
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--pm-text);
-}
-.pm-u .pm-wide {
-  width: 100%;
-  margin-top: 10px;
-}
+.pm-u .pm-primary { flex: 1.4; background: var(--pm-amber); color: var(--pm-ink); }
+.pm-u .pm-secondary { flex: 1; background: #232a36; border: 1px solid #3a4352; color: var(--pm-text); }
+.pm-u .pm-wide { width: 100%; margin-top: 10px; }
 
 /* 3-col Stats */
 .pm-u .pm-stats {
@@ -146,19 +138,36 @@
   padding: 16px 0;
   text-align: center;
 }
-.pm-u .pm-stats > div + div {
-  border-left: 1px solid var(--pm-line);
-}
-.pm-u .pm-stats b {
-  display: block;
-  font-size: 18px;
-  font-weight: 800;
-}
-.pm-u .pm-stats span {
-  font-size: 11.5px;
-  color: var(--pm-muted);
-}
+.pm-u .pm-stats > div + div { border-left: 1px solid var(--pm-line); }
+.pm-u .pm-stats b { display: block; font-size: 18px; font-weight: 800; }
+.pm-u .pm-stats span { font-size: 11.5px; color: var(--pm-muted); }
 .pm-u .pm-money { color: var(--pm-mint); }
+
+/* Live rebate claim bar */
+.pm-u .pm-claim-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #171c24;
+  border: 1px solid #2a313d;
+  margin-bottom: 12px;
+}
+.pm-u .pm-claim-bar strong { display: block; font-size: 14px; color: var(--pm-mint); }
+.pm-u .pm-claim-bar small { display: block; font-size: 11.5px; color: var(--pm-muted); }
+.pm-u .pm-claim-mini {
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 10px;
+  background: var(--pm-amber);
+  color: var(--pm-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pm-u .pm-claim-mini:disabled { background: #232a36; color: #6d7786; }
 
 /* Sticky Segmented Tabs */
 .pm-u .pm-tabs {
@@ -168,7 +177,7 @@
   display: flex;
   gap: 4px;
   padding: 4px;
-  background: var(--pm-panel);
+  background: #141820;
   border-radius: 14px;
   border: 1px solid var(--pm-line);
 }
@@ -181,19 +190,15 @@
   font-weight: 700;
 }
 .pm-u .pm-tabs button[aria-selected="true"] {
-  background: var(--pm-text);
-  color: var(--pm-bg);
+  background: var(--pm-amber);
+  color: var(--pm-ink);
 }
 
 .pm-u .pm-sec { padding-top: 12px; }
 .pm-u .pm-sec[hidden] { display: none !important; }
 
 /* Rebate tier chain */
-.pm-u ol.pm-chain {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
+.pm-u ol.pm-chain { list-style: none; margin: 0; padding: 0; }
 .pm-u .pm-chain li,
 .pm-u .pm-row {
   display: flex;
@@ -217,21 +222,17 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  border: 2px solid var(--pm-line);
-  background: var(--pm-panel);
+  border: 1.5px solid #3a4352;
+  background: #171c24;
   font-weight: 800;
   font-size: 14px;
   flex: none;
-  color: var(--pm-text);
+  color: var(--pm-amber);
 }
 .pm-u .pm-grow { flex: 1; min-width: 0; }
 .pm-u .pm-grow b { display: block; font-size: 14.5px; }
 .pm-u .pm-grow span,
-.pm-u .pm-rate span {
-  display: block;
-  color: var(--pm-muted);
-  font-size: 12px;
-}
+.pm-u .pm-rate span { display: block; color: var(--pm-muted); font-size: 12px; }
 .pm-u .pm-rate { text-align: right; }
 .pm-u .pm-rate b { font-size: 18px; }
 
@@ -246,16 +247,11 @@
   color: var(--pm-text);
   font-size: 14px;
 }
-.pm-u .pm-chips {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-  flex-wrap: wrap;
-}
+.pm-u .pm-chips { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .pm-u .pm-chips button {
   min-height: 36px;
   padding: 0 15px;
-  border: 1px solid var(--pm-line);
+  border: 1px solid #3a4352;
   border-radius: 99px;
   font-size: 12.5px;
   font-weight: 600;
@@ -300,9 +296,5 @@
   gap: 4px;
 }
 .pm-u .pm-empty,
-.pm-u .pm-note {
-  text-align: center;
-  color: var(--pm-muted);
-  padding: 20px 8px;
-}
+.pm-u .pm-note { text-align: center; color: var(--pm-muted); padding: 20px 8px; }
 .pm-u .pm-note { font-size: 11.5px; }
