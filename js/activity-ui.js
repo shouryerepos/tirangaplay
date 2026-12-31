@@ -1,254 +1,236 @@
 /* =====================================================================
-   TirangaPlay · Rewards (Activity) Screen — Clean Navy Row Layout
-   Zero emoji, zero cartoon art, zero poster tiles.
-   Line SVG icons (20px, 1.6px stroke) + Neutral Rows + 5x Wagering Bar
-   + Self-contained conic-gradient Wheel (X500 weight 0 decorative slice).
+   TirangaPlay · Activity Screen (built from user activity-screen.zip)
+   Live-wired to TP.API with gradient summary card, Claim all,
+   Reward tasks / History tabs, OPEN vs DONE TODAY grouping, and
+   Bonus rules bottom sheet. Zero emoji, zero wheel, zero 5x lock card.
    ===================================================================== */
 window.TP = window.TP || {};
 
 TP.ActivityUI = (function () {
   const ICONS = {
-    medal: '<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M9 9L6 3h12l-3 6"/><path d="M12 11v6M9.5 14h5"/></svg>',
-    coins: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M14.5 9.5a5 5 0 1 1-5 5"/></svg>',
-    calendar: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
-    percent: '<svg viewBox="0 0 24 24"><path d="M19 5L5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>',
-    users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><path d="M16 7a3 3 0 1 1 0 6M22 20a5.5 5.5 0 0 0-4-5.2"/></svg>',
-    wheel: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>',
-    gift: '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13"/><path d="M12 8C10 5 7 5 7 7s3 1 5 1zm0 0c2-3 5-3 5-1s-3 1-5 1z"/></svg>',
-    lock: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+    back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+    coins: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="6"/><circle cx="15" cy="15" r="6"/></svg>',
+    percent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z"/></svg>',
+    calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>',
+    gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13"/></svg>',
+    medal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="14" r="6"/><path d="M9 9L6 3h12l-3 6"/></svg>'
   };
 
+  let activeTab = 'tasks'; // 'tasks' | 'history'
   let missionTab = 'daily';
 
-  // ---------- Self-Contained Wheel Controller (exact user spec) ----------
-  function mountWheel(root, onAfterSpin) {
-    const cfg = TP.API.getRewardConfig();
-    const w = cfg.spinWeights || {};
-    const SEGMENTS = [
-      { label: 'X0', weight: Number(w.X0 ?? 25) },
-      { label: 'X1', weight: Number(w.X1 ?? 30) },
-      { label: 'X2', weight: Number(w.X2 ?? 20) },
-      { label: 'X3', weight: Number(w.X3 ?? 12) },
-      { label: 'X5', weight: Number(w.X5 ?? 7) },
-      { label: 'X500', weight: 0 }, // decorative slice, never lands
-      { label: 'X10', weight: Number(w.X10 ?? 4) },
-      { label: 'X20', weight: Number(w.X20 ?? 1.5) },
-      { label: 'X50', weight: Number(w.X50 ?? 0.4) }
-    ];
-    const BASE = Number(cfg.spinBase || 470);
-    const N = SEGMENTS.length;
-    const STEP = 360 / N;
+  function formatTodayHeading() {
+    return new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+  }
 
-    const wheel = root.querySelector('#wheel');
-    const labels = root.querySelector('#wheelLabels');
-    const btn = root.querySelector('#spinBtn');
-    const countEl = root.querySelector('#spinCount');
-    const badgeEl = root.querySelector('#rwSpinBadge');
-    const out = root.querySelector('#wheelResult');
-    if (!wheel || !labels || !btn) return;
+  function formatClock(ts) {
+    const d = new Date(ts || Date.now());
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
 
-    const stops = SEGMENTS.map((s, i) => {
-      const fill = s.label === 'X500' ? '#3a2a10' : (i % 2 ? '#26326b' : '#1f2a52');
-      return `${fill} ${i * STEP}deg ${(i + 1) * STEP}deg`;
-    }).join(',');
-    wheel.style.background = `conic-gradient(${stops})`;
-    labels.innerHTML = '';
-
-    SEGMENTS.forEach((s, i) => {
-      const a = i * STEP + STEP / 2;
-      const b = document.createElement('b');
-      b.textContent = s.label;
-      b.style.transform = `rotate(${a}deg) translateY(-102px) rotate(${-a}deg) translate(-50%,-50%)`;
-      labels.appendChild(b);
-    });
-
-    const loadState = () => {
-      try {
-        return JSON.parse(localStorage.getItem('wheelState') || '{"spins":0,"firstDone":false}');
-      } catch {
-        return { spins: 0, firstDone: false };
-      }
-    };
-    const state = loadState();
-    let rotation = Number(localStorage.getItem('wheelRotation') || 0);
-    wheel.style.transform = `rotate(${rotation}deg)`;
-
-    const save = () => {
-      try { localStorage.setItem('wheelState', JSON.stringify(state)); } catch { /* */ }
-    };
-    const renderCount = () => {
-      if (countEl) countEl.textContent = String(state.spins);
-      if (badgeEl) badgeEl.textContent = `${state.spins} spin${state.spins === 1 ? '' : 's'}`;
-      btn.disabled = state.spins < 1;
-    };
-    renderCount();
-
-    // Default server-sync hook: credits bonus balance (locked until 5x wagering)
-    window.onSpinResult = (amount, mult) => {
-      TP.API.recordWheelSpin(amount, mult);
-      if (onAfterSpin) onAfterSpin(amount, mult);
-    };
-    window.grantSpin = (n = 1) => { state.spins += Number(n) || 1; save(); renderCount(); };
-    window.setSpins = (n) => { state.spins = Math.max(0, Number(n) || 0); save(); renderCount(); };
-
-    function pick() {
-      if (!state.firstDone) return 1; // forced X1 on first ever spin
-      const pool = SEGMENTS.filter((s) => s.weight > 0);
-      const total = pool.reduce((a, s) => a + s.weight, 0);
-      let r = Math.random() * total;
-      for (const s of pool) {
-        r -= s.weight;
-        if (r <= 0) return SEGMENTS.indexOf(s);
-      }
-      return 1;
-    }
-
-    btn.addEventListener('click', () => {
-      if (state.spins < 1 || btn.disabled) return;
-      state.spins -= 1;
-      save();
-      renderCount();
-      btn.disabled = true;
-      if (out) out.textContent = '';
-
-      const idx = pick();
-      const centre = idx * STEP + STEP / 2;
-      const jitter = (Math.random() * 2 - 1) * (STEP * 0.28);
-      const curMod = ((rotation % 360) + 360) % 360;
-      const want = ((360 - centre) - curMod + 360) % 360;
-      rotation += 360 * 5 + want + jitter;
-      wheel.style.transform = `rotate(${rotation}deg)`;
-      TP.Sound.tap();
-
-      setTimeout(() => {
-        const seg = SEGMENTS[idx];
-        const mult = Number(seg.label.slice(1));
-        const amount = mult === 0 ? 0 : Math.round(mult * BASE + (Math.random() * 20 - 10));
-        if (out) {
-          out.className = 'wheelResult' + (amount ? '' : ' zero');
-          out.textContent = amount ? `You won ₹${amount} (bonus locked)` : 'No luck this time';
-        }
-        state.firstDone = true;
-        save();
-        try { localStorage.setItem('wheelRotation', String(rotation)); } catch { /* */ }
-        if (amount > 0) TP.Sound.cashout();
-        if (window.onSpinResult) window.onSpinResult(amount, mult);
-        btn.disabled = state.spins < 1;
-      }, 4100);
+  function openRulesSheet(ov) {
+    TP.UI.openSheet({
+      title: 'Bonus Rules',
+      body: `
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.5;color:#cbd5e1">
+          <p><strong>Deposit Bonus:</strong> ${ov.cfg.depositBonusPct}% extra demo coins on every deposit, capped at ₹${ov.cfg.depositBonusCap} per deposit.</p>
+          <p><strong>Betting Rebate:</strong> ${ov.cfg.rebatePct}% of valid play turnover, credited directly to your main demo balance.</p>
+          <p><strong>Loss Back:</strong> Get ₹${ov.cfg.lossBackAmount} once per day when daily net loss reaches ₹${ov.cfg.lossBackThreshold.toLocaleString('en-IN')} with ₹${ov.cfg.lossBackTurnoverReq.toLocaleString('en-IN')} turnover.</p>
+          <p><strong>Daily Deposit:</strong> Deposit ₹${ov.cfg.dailyDepositTarget} today to claim ₹${ov.cfg.dailyDepositReward} daily streak reward.</p>
+          <p style="color:#91a0cb;font-size:12px">All balances, bonuses, and rebates are virtual non-redeemable demo coins only.</p>
+        </div>
+      `
     });
   }
 
-  // ---------- 1. Main REWARDS Hub ----------
+  // ---------- 1. Main Activity Hub ----------
   function renderHub(root) {
     const ov = TP.API.getRewardsOverview();
+    const u = TP.API.getUser();
     const t = ov.tasks;
-    const streakDots = Array.from({ length: 7 }).map((_, i) => `<i class="${i < t.dailyDeposit.streak ? 'on' : ''}"></i>`).join('');
-    const claimableNoInvite = Math.round((
-      (t.lossBack.canClaim ? t.lossBack.reward : 0) +
-      (t.dailyDeposit.canClaim ? t.dailyDeposit.reward : 0) +
+    const hist = ov.history || [];
+
+    const tasksList = [
+      {
+        id: 'db',
+        title: 'Deposit bonus',
+        desc: `${t.depositBonus.pctRate}% extra on every deposit`,
+        reward: t.depositBonus.reward > 0 ? TP.Fmt.money(t.depositBonus.reward) : `Max ₹${t.depositBonus.cap}`,
+        icon: ICONS.coins,
+        done: false,
+        canClaim: t.depositBonus.canClaim,
+        chip: t.depositBonus.canClaim ? 'Ready to claim' : 'On your next deposit',
+        claimFn: () => TP.API.claimDepositBonus()
+      },
+      {
+        id: 'rb',
+        title: 'Betting rebate',
+        desc: `${ov.cfg.rebatePct}% of turnover, added to main balance`,
+        reward: TP.Fmt.money(t.rebate.reward),
+        icon: ICONS.percent,
+        done: false,
+        canClaim: t.rebate.canClaim,
+        chip: t.rebate.canClaim ? 'Ready to claim' : 'Auto-credit',
+        claimFn: () => TP.API.claimRebate()
+      },
+      {
+        id: 'lb',
+        title: 'Loss back',
+        desc: `₹${t.lossBack.reward} back on ₹${t.lossBack.threshold.toLocaleString('en-IN')} net loss (needs ₹${t.lossBack.turnoverReq.toLocaleString('en-IN')} turnover)`,
+        reward: `₹${t.lossBack.reward}`,
+        icon: t.lossBack.claimed ? ICONS.check : ICONS.shield,
+        done: t.lossBack.claimed,
+        canClaim: t.lossBack.canClaim,
+        barPct: t.lossBack.pct,
+        status: t.lossBack.claimed ? 'Claimed today' : '',
+        claimFn: () => TP.API.claimLossBack()
+      },
+      {
+        id: 'dd',
+        title: 'Daily deposit',
+        desc: `Deposit ₹${t.dailyDeposit.target}, get ₹${t.dailyDeposit.reward} daily`,
+        reward: `₹${t.dailyDeposit.reward}`,
+        icon: t.dailyDeposit.claimed ? ICONS.check : ICONS.calendar,
+        done: t.dailyDeposit.claimed,
+        canClaim: t.dailyDeposit.canClaim,
+        streak: t.dailyDeposit.streak,
+        status: t.dailyDeposit.claimed ? `Day ${Math.max(1, t.dailyDeposit.streak)} of 7 claimed` : '',
+        claimFn: () => TP.API.claimDailyDeposit()
+      }
+    ];
+
+    const openTasks = tasksList.filter((x) => !x.done);
+    const doneTasks = tasksList.filter((x) => x.done);
+    const claimableAmt = Math.round((
       (t.depositBonus.canClaim ? t.depositBonus.reward : 0) +
-      (t.rebate.canClaim ? t.rebate.reward : 0)
+      (t.rebate.canClaim ? t.rebate.reward : 0) +
+      (t.lossBack.canClaim ? t.lossBack.reward : 0) +
+      (t.dailyDeposit.canClaim ? t.dailyDeposit.reward : 0)
     ) * 100) / 100;
+    const histTotal = Math.round(hist.reduce((s, r) => s + (Number(r.amount) || 0), 0) * 100) / 100;
+    const totalBonus = Math.round(hist.filter((r) => r.kind !== 'rebate').reduce((s, r) => s + (Number(r.amount) || 0), 0) * 100) / 100;
+
+    const renderTaskCard = (x) => {
+      const daysHtml = typeof x.streak === 'number'
+        ? `<div class="au-days" aria-label="Day ${x.streak} of 7">${Array.from({ length: 7 }).map((_, i) => `<i class="${i < x.streak ? 'on' : ''}"></i>`).join('')}</div>`
+        : '';
+      const barHtml = typeof x.barPct === 'number'
+        ? `<div class="au-bar" style="--done:${x.barPct}%"><i></i></div>`
+        : '';
+      const footHtml = x.done
+        ? `<div class="au-status">${TP.Fmt.esc(x.status || 'Claimed today')}</div>`
+        : (x.canClaim
+          ? `<div class="au-foot"><span class="au-chip">${TP.Fmt.esc(x.chip || 'Eligible now')}</span><button type="button" class="au-claim-btn" data-claim-id="${x.id}">Claim</button></div>`
+          : (x.chip ? `<div class="au-foot"><span class="au-chip">${TP.Fmt.esc(x.chip)}</span></div>` : ''));
+
+      return `
+        <article class="au-task${x.done ? ' done' : ''}">
+          <div class="au-ico">${x.icon}</div>
+          <div class="au-tbody">
+            <div class="au-thead">
+              <h3>${TP.Fmt.esc(x.title)}</h3>
+              <strong class="au-reward">${x.reward}</strong>
+            </div>
+            <p>${TP.Fmt.esc(x.desc)}</p>
+            ${daysHtml}
+            ${barHtml}
+            ${footHtml}
+          </div>
+        </article>
+      `;
+    };
 
     root.innerHTML = `
-      <div class="screen rw-screen">
-        ${TP.UI.topBar({ title: 'Rewards', back: 'home', rightBadge: true })}
+      <div class="act-u">
+        <header class="au-topbar">
+          <button type="button" class="au-back" id="auBackBtn" aria-label="Back">${ICONS.back}</button>
+          <h1>Activity</h1>
+          <div class="au-wallet"><span class="au-demo">DEMO</span><b data-bal>${TP.Fmt.money(u.balance)}</b></div>
+        </header>
 
-        <section class="rw-card">
-          <div class="rw-sum-label">Claimable now</div>
-          <div class="rw-sum-num" id="rwClaimable">${TP.Fmt.money(claimableNoInvite)}</div>
-          <div class="rw-stat-chips">
-            <div class="rw-chip"><span>Rebate earned</span><strong class="green">${TP.Fmt.money(ov.rebateEarned)}</strong></div>
-            <div class="rw-chip"><span>Bonus earned</span><strong class="gold">${TP.Fmt.money(ov.bonusLocked)}</strong></div>
-          </div>
-        </section>
-
-        <div class="rw-sec-label"><span>Reward Tasks</span><span>Daily & Turnover</span></div>
-        <div class="rw-tasks">
-          <div class="rw-row">
-            <div class="rw-ico">${ICONS.medal}</div>
-            <div class="rw-body">
-              <div class="rw-title">Loss back</div>
-              <div class="rw-sub">₹${t.lossBack.reward} back on ₹${t.lossBack.threshold.toLocaleString('en-IN')} net loss · daily, needs ₹${t.lossBack.turnoverReq.toLocaleString('en-IN')} turnover</div>
-              <div class="rw-prog"><i class="${t.lossBack.canClaim || t.lossBack.claimed ? 'done' : ''}" style="width:${t.lossBack.pct}%"></i></div>
-            </div>
-            <div class="rw-right">
-              <span class="rw-reward">₹${t.lossBack.reward}</span>
-              <button type="button" class="rw-claim${t.lossBack.canClaim ? ' ready' : ''}" id="rwClaimLB" ${t.lossBack.canClaim ? '' : 'disabled'}>${t.lossBack.claimed ? 'Done' : 'Claim'}</button>
-            </div>
-          </div>
-
-          <div class="rw-row">
-            <div class="rw-ico">${ICONS.calendar}</div>
-            <div class="rw-body">
-              <div class="rw-title">Daily deposit</div>
-              <div class="rw-sub">Deposit ₹${t.dailyDeposit.target}, get ₹${t.dailyDeposit.reward} daily</div>
-              <div class="rw-streak" aria-label="${t.dailyDeposit.streak} of 7 days">${streakDots}</div>
-            </div>
-            <div class="rw-right">
-              <span class="rw-reward">₹${t.dailyDeposit.reward}</span>
-              <button type="button" class="rw-claim${t.dailyDeposit.canClaim ? ' ready' : ''}" id="rwClaimDD" ${t.dailyDeposit.canClaim ? '' : 'disabled'}>${t.dailyDeposit.claimed ? 'Done' : 'Claim'}</button>
-            </div>
-          </div>
-
-          <div class="rw-row">
-            <div class="rw-ico">${ICONS.coins}</div>
-            <div class="rw-body">
-              <div class="rw-title">Deposit bonus</div>
-              <div class="rw-sub">${t.depositBonus.pctRate}% extra on every deposit, max ₹${t.depositBonus.cap}</div>
-              <div class="rw-prog"><i class="${t.depositBonus.canClaim ? 'done' : ''}" style="width:${t.depositBonus.pct}%"></i></div>
-            </div>
-            <div class="rw-right">
-              <span class="rw-reward">${t.depositBonus.reward > 0 ? TP.Fmt.money(t.depositBonus.reward) : `Max ₹${t.depositBonus.cap}`}</span>
-              <button type="button" class="rw-claim${t.depositBonus.canClaim ? ' ready' : ''}" id="rwClaimDB" ${t.depositBonus.canClaim ? '' : 'disabled'}>Claim</button>
-            </div>
-          </div>
-
-          <div class="rw-row">
-            <div class="rw-ico">${ICONS.percent}</div>
-            <div class="rw-body">
-              <div class="rw-title">Betting rebate</div>
-              <div class="rw-sub">${ov.cfg.rebatePct}% of turnover, auto-credited to main balance</div>
-              <div class="rw-prog"><i class="${t.rebate.canClaim ? 'done' : ''}" style="width:${t.rebate.pct}%"></i></div>
-            </div>
-            <div class="rw-right">
-              <span class="rw-reward">${TP.Fmt.money(t.rebate.reward)}</span>
-              <button type="button" class="rw-claim${t.rebate.canClaim ? ' ready' : ''}" id="rwClaimRB" ${t.rebate.canClaim ? '' : 'disabled'}>Claim</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="rw-sub-links">
-          <button type="button" class="rw-slink" data-go="activity/gifts">${ICONS.gift}<span>Gift Code</span></button>
-          <button type="button" class="rw-slink" data-go="activity/attendance">${ICONS.calendar}<span>Check-In</span></button>
-          <button type="button" class="rw-slink" data-go="activity/award">${ICONS.medal}<span>Missions</span></button>
-        </div>
-
-        <div class="rw-sec-label"><span>Claims History</span><span>${ov.history.length}</span></div>
-        <section class="rw-card">
-          <div class="rw-hist-list">
-            ${ov.history.length ? ov.history.slice(0, 15).map((r) => `
-              <div class="rw-hist-row">
-                <div>
-                  <strong>${TP.Fmt.esc(r.label)}</strong>
-                  <small>${TP.Fmt.dateTime(r.ts)}</small>
-                </div>
-                <span class="rw-hist-amt${r.kind === 'rebate' ? ' main' : ''}">${r.amount > 0 ? `+${TP.Fmt.money(r.amount)}` : '₹0.00'}</span>
+        <main class="au-main">
+          <section class="au-summary" aria-label="Rewards summary">
+            <div class="au-summary-top">
+              <div>
+                <div class="au-label">CLAIMABLE NOW</div>
+                <div class="au-amount" id="auClaimAmt">${TP.Fmt.money(claimableAmt)}</div>
               </div>
-            `).join('') : '<div class="text-xs text-muted text-center" style="padding:14px 0">No claims recorded yet. Complete a task above to earn demo rewards.</div>'}
+              <button type="button" class="au-claim-all" id="auClaimAll" ${claimableAmt >= 0.01 ? '' : 'disabled'}>Claim all</button>
+            </div>
+            <div class="au-stats">
+              <div class="au-stat"><span>Rebate earned</span><b class="green">${TP.Fmt.money(ov.rebateEarned)}</b></div>
+              <div class="au-stat"><span>Bonus earned</span><b class="gold">${TP.Fmt.money(totalBonus)}</b></div>
+            </div>
+          </section>
+
+          <div class="au-tabs" role="tablist">
+            <button type="button" data-au-panel="tasks" aria-pressed="${activeTab === 'tasks'}">Reward tasks</button>
+            <button type="button" data-au-panel="history" aria-pressed="${activeTab === 'history'}">History (<span>${hist.length}</span>)</button>
           </div>
-        </section>
+
+          <section class="au-panel" id="auTasksPanel" ${activeTab === 'tasks' ? '' : 'hidden'}>
+            <div class="au-sec-head">
+              <h2>OPEN</h2>
+              <button type="button" class="au-link" id="auRulesBtn">Bonus rules</button>
+            </div>
+            ${openTasks.length ? openTasks.map(renderTaskCard).join('') : '<div class="rw-card text-center text-xs text-muted">All daily tasks completed!</div>'}
+
+            ${doneTasks.length ? `<h2 class="sub">DONE TODAY</h2>${doneTasks.map(renderTaskCard).join('')}` : ''}
+
+            <div class="au-slinks">
+              <button type="button" class="au-slink" data-go="activity/gifts">${ICONS.gift}<span>Gift Code</span></button>
+              <button type="button" class="au-slink" data-go="activity/attendance">${ICONS.calendar}<span>Check-In</span></button>
+              <button type="button" class="au-slink" data-go="activity/award">${ICONS.medal}<span>Missions</span></button>
+            </div>
+          </section>
+
+          <section class="au-panel" id="auHistoryPanel" ${activeTab === 'history' ? '' : 'hidden'}>
+            <div class="au-sec-head">
+              <h2>${formatTodayHeading()}</h2>
+              <b class="au-total">Total <span>${TP.Fmt.money(histTotal)}</span></b>
+            </div>
+            ${hist.length ? `
+              <ul class="au-history">
+                ${hist.slice(0, 30).map((c) => `
+                  <li>
+                    <div class="what">
+                      <strong>${TP.Fmt.esc(c.label)}</strong>
+                      <small>${formatClock(c.ts)}${c.kind === 'rebate' ? ' · Main balance' : ''}</small>
+                    </div>
+                    <b class="${c.kind === 'rebate' ? 'rebate' : ''}">${c.amount > 0 ? `+${TP.Fmt.money(c.amount)}` : '₹0.00'}</b>
+                  </li>
+                `).join('')}
+              </ul>
+            ` : '<div class="rw-card text-center text-xs text-muted">No claims recorded yet. Complete a task above to earn demo rewards.</div>'}
+          </section>
+        </main>
       </div>
     `;
 
-    TP.UI.bindTopBar(root);
+    root.querySelector('#auBackBtn').addEventListener('click', () => {
+      location.hash = '#home';
+    });
+    root.querySelector('#auRulesBtn').addEventListener('click', () => openRulesSheet(ov));
 
-    const bindClaim = (id, fn) => {
-      const el = root.querySelector(id);
-      if (!el) return;
-      el.addEventListener('click', () => {
+    root.querySelectorAll('[data-au-panel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.auPanel;
+        root.querySelectorAll('[data-au-panel]').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.auPanel === activeTab));
+        });
+        root.querySelector('#auTasksPanel').hidden = activeTab !== 'tasks';
+        root.querySelector('#auHistoryPanel').hidden = activeTab !== 'history';
+      });
+    });
+
+    root.querySelectorAll('[data-claim-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = tasksList.find((x) => x.id === btn.dataset.claimId);
+        if (!item) return;
         try {
-          const res = fn();
+          const res = item.claimFn();
           TP.Sound.coin();
           TP.UI.showToast(`Claimed ${TP.Fmt.money(typeof res === 'object' ? res.amount : res)}!`, 'success');
           renderHub(root);
@@ -256,14 +238,34 @@ TP.ActivityUI = (function () {
           TP.UI.showToast(err.message || 'Not eligible yet.', 'error');
         }
       });
-    };
-    bindClaim('#rwClaimLB', () => TP.API.claimLossBack());
-    bindClaim('#rwClaimDD', () => TP.API.claimDailyDeposit());
-    bindClaim('#rwClaimDB', () => TP.API.claimDepositBonus());
-    bindClaim('#rwClaimRB', () => TP.API.claimRebate());
+    });
+
+    const claimAllBtn = root.querySelector('#auClaimAll');
+    if (claimAllBtn) {
+      claimAllBtn.addEventListener('click', () => {
+        let totalClaimed = 0;
+        let count = 0;
+        for (const item of tasksList) {
+          if (!item.canClaim) continue;
+          try {
+            const res = item.claimFn();
+            const val = Number(typeof res === 'object' ? res.amount : res) || 0;
+            totalClaimed += val;
+            count++;
+          } catch { /* ignore individual failure */ }
+        }
+        if (count > 0) {
+          TP.Sound.coin();
+          TP.UI.showToast(`Claimed ${count} reward${count === 1 ? '' : 's'} (${TP.Fmt.money(totalClaimed)})!`, 'success');
+          renderHub(root);
+        } else {
+          TP.UI.showToast('No rewards ready to claim.', 'info');
+        }
+      });
+    }
   }
 
-  // ---------- Sub-screens (clean navy theme, zero emoji) ----------
+  // ---------- Sub-screens (Missions / Gift Codes / Check-In) ----------
   function renderAward(root) {
     const data = TP.API.getActivityMissions();
     const list = missionTab === 'daily' ? data.daily : data.weekly;

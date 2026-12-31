@@ -240,15 +240,15 @@ TP.TradeUI = (function () {
 
     const a = ASSETS[assetIdx];
     const f = getFeed(a);
-    const visTicks = f.ticks.slice(-68);
+    const visTicks = f.ticks.slice(-56);
     if (visTicks.length < 2) return;
 
     const padL = 22;
-    const padR = 64;
-    const padT = 22;
-    const padB = 26;
+    const padR = 66;
+    const padT = 20;
+    const padB = 24;
     const plotW = w - padL - padR;
-    const plotH = h - padT - padB;
+    const plotH = Math.max(80, h - padT - padB);
 
     let minP = Infinity;
     let maxP = -Infinity;
@@ -263,11 +263,11 @@ TP.TradeUI = (function () {
         if (tr.openPrice > maxP) maxP = tr.openPrice;
       }
     }
-    const span = Math.max(a.vol * 3, maxP - minP);
-    minP -= span * 0.14;
-    maxP += span * 0.14;
+    const span = Math.max(a.vol * 2.5, maxP - minP);
+    minP -= span * 0.16;
+    maxP += span * 0.16;
 
-    const toY = (p) => padT + (1 - (p - minP) / (maxP - minP)) * plotH;
+    const toY = (p) => Math.max(padT, Math.min(h - padB, padT + (1 - (p - minP) / (maxP - minP)) * plotH));
     // Live price lands at 72% width so future space mirrors broker chart
     const nowX = padL + plotW * 0.72;
     const toX = (idx) => padL + (idx / (visTicks.length - 1)) * (nowX - padL);
@@ -938,19 +938,25 @@ TP.TradeUI = (function () {
           </div>
           <button type="button" class="tr-tab-btn" id="trTabBtn"><span>Trades</span></button>
         </header>
-        <div id="trMainBody" style="display:flex;flex-direction:column;flex:1"></div>
+        <div id="trMainBody" style="display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden"></div>
         <div id="trOverlays"></div>
       </div>
     `;
 
+    const mainBody = root.querySelector('#trMainBody');
     root.querySelector('#trBackBtn').addEventListener('click', () => {
       location.hash = '#home';
     });
     root.querySelector('#trTabBtn').addEventListener('click', () => {
       viewTab = viewTab === 'chart' ? 'trades' : 'chart';
       updateTradesBadge();
-      if (viewTab === 'chart') renderChartBody();
-      else renderTradesList();
+      if (viewTab === 'chart') {
+        if (mainBody) mainBody.style.overflow = 'hidden';
+        renderChartBody();
+      } else {
+        if (mainBody) mainBody.style.overflowY = 'auto';
+        renderTradesList();
+      }
     });
 
     updateTradesBadge();

@@ -5,15 +5,23 @@
    ===================================================================== */
 
 .tr-screen {
-  padding: 0 0 calc(78px + env(safe-area-inset-bottom));
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: calc(106px + env(safe-area-inset-bottom));
+  max-width: 480px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  overflow: hidden;
   background: #0d1629;
   color: #eaf0ff;
+  z-index: 15;
 }
 
 .tr-topbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -85,10 +93,11 @@
 
 /* Asset + Chart Type Bar */
 .tr-asset-bar {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 8px;
-  padding: 8px 10px 6px;
+  padding: 8px 10px 4px;
 }
 .tr-asset-pick {
   position: relative;
@@ -187,6 +196,7 @@
 
 /* Profit info strip */
 .tr-info-row {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -220,12 +230,11 @@
   50% { opacity: 0.35; }
 }
 
-/* Main Chart Stage */
+/* Main Chart Stage — fixed flex-basis 0 + absolute canvas stops resize loop */
 .tr-stage {
   position: relative;
-  flex: 1;
-  min-height: 295px;
-  height: 340px;
+  flex: 1 1 0;
+  min-height: 180px;
   margin: 0 6px;
   border-radius: 12px;
   overflow: hidden;
@@ -235,6 +244,8 @@
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 .tr-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -242,8 +253,8 @@
 .tr-sent {
   position: absolute;
   left: 6px;
-  top: 24px;
-  bottom: 24px;
+  top: 22px;
+  bottom: 22px;
   width: 4px;
   display: flex;
   flex-direction: column;
@@ -266,7 +277,8 @@
 
 /* Control Deck */
 .tr-deck {
-  padding: 8px 10px 6px;
+  flex-shrink: 0;
+  padding: 8px 10px 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
