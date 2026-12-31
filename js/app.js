@@ -454,7 +454,21 @@ TP.App = (function () {
           if (!clerk || !clerk.client) {
             throw new Error('Could not load Clerk login. Please check your connection and try again.');
           }
-          const res = await clerk.client.signIn.create({ identifier: email, password });
+          if (clerk.session) {
+            try { await clerk.signOut(); } catch { /* ignore */ }
+          }
+          let res;
+          try {
+            res = await clerk.client.signIn.create({ identifier: email, password });
+          } catch (firstErr) {
+            const code = firstErr && firstErr.errors && firstErr.errors[0] && firstErr.errors[0].code;
+            if (code === 'session_exists') {
+              await clerk.signOut().catch(() => {});
+              res = await clerk.client.signIn.create({ identifier: email, password });
+            } else {
+              throw firstErr;
+            }
+          }
           if (res.status !== 'complete') throw new Error('Additional verification required in Clerk.');
           await clerk.setActive({ session: res.createdSessionId });
           clerkJwt = await clerk.session.getToken();
@@ -747,6 +761,9 @@ TP.App = (function () {
           const clerk = await loadClerk();
           if (!clerk || !clerk.client) {
             throw new Error('Could not load Clerk OTP service. Please check your connection.');
+          }
+          if (clerk.session) {
+            try { await clerk.signOut(); } catch { /* ignore */ }
           }
           clerkResetAttempt = await clerk.client.signIn.create({
             strategy: 'reset_password_email_code',

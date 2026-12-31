@@ -388,6 +388,11 @@ TP.API = (function () {
     if (isLive) {
       http('/api/auth/logout', { method: 'POST' }).catch(() => {});
     }
+    try {
+      if (window.Clerk && window.Clerk.loaded && window.Clerk.session) {
+        window.Clerk.signOut().catch(() => {});
+      }
+    } catch { /* ignore */ }
     local.session = { loggedIn: false, token: '', mode: '' };
     saveLocal();
   }
