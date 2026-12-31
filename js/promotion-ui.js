@@ -12,24 +12,10 @@ TP.PromotionUI = (function () {
     { name: 'Sub', who: 'People they invite', rate: 0.45 },
     { name: 'Team', who: 'One level further', rate: 0.25 }
   ];
-  const SAMPLE_MEMBERS = [
-    ['10482', 1, '30 Dec'],
-    ['10735', 1, '30 Dec'],
-    ['11194', 2, '30 Dec'],
-    ['11602', 2, '29 Dec'],
-    ['11947', 3, '29 Dec']
-  ];
-  const SAMPLE_HISTORY = [
-    ['30 Dec', 300, 200, 100],
-    ['29 Dec', 400, 200, 100],
-    ['28 Dec', 200, 100, 0]
-  ];
-
   let activeTab = 'rebate';
   let teamLevel = 0;
 
   const rs = (n) => `₹${Number(n).toFixed(2)}`;
-  const calcDayPay = (d) => TIERS.reduce((sum, t, i) => sum + (d[i + 1] * t.rate) / 100, 0);
 
   async function copyText(text) {
     try {
@@ -52,9 +38,10 @@ TP.PromotionUI = (function () {
     const u = TP.API.getUser();
     const rb = TP.API.getRebateInfo();
     const code = u.inviteCode || (`TP${String(u.uid || '2026').slice(-6)}`);
-    const baseRebate = SAMPLE_HISTORY.reduce((s, d) => s + calcDayPay(d), 0);
-    const totalRebate = Math.round((baseRebate + rb.totalRebate) * 100) / 100;
-    const lastPayout = rb.history && rb.history.length ? rb.history[0].amount : (SAMPLE_HISTORY.length ? calcDayPay(SAMPLE_HISTORY[0]) : 0);
+    const members = Array.isArray(u.referrals) ? u.referrals : [];
+    const rebateHist = Array.isArray(rb.history) ? rb.history : [];
+    const totalRebate = Math.round((Number(rb.totalRebate) || 0) * 100) / 100;
+    const lastPayout = rebateHist.length ? Number(rebateHist[0].amount) || 0 : 0;
 
     root.innerHTML = `
       <div class="pm-u">
@@ -79,7 +66,7 @@ TP.PromotionUI = (function () {
         <div class="pm-stats">
           <div><b class="pm-money">${rs(totalRebate)}</b><span>Total rebate</span></div>
           <div><b class="pm-money">${rs(lastPayout)}</b><span>Last payout</span></div>
-          <div><b>${SAMPLE_MEMBERS.length}</b><span>Team members</span></div>
+          <div><b>${members.length}</b><span>Team members</span></div>
         </div>
 
         <div class="pm-claim-bar">
@@ -116,21 +103,13 @@ TP.PromotionUI = (function () {
         </section>
 
         <section class="pm-sec" id="pmHistorySec" ${activeTab === 'history' ? '' : 'hidden'}>
-          ${rb.history && rb.history.length ? rb.history.slice(0, 6).map((h) => `
+          ${rebateHist.length ? rebateHist.slice(0, 20).map((h) => `
             <div class="pm-row">
               <div class="pm-node" style="color:#7ee2a8;border-color:#21463a">₹</div>
-              <div class="pm-grow"><b>Live rebate (${h.ratePct})</b><span>${TP.Fmt.dateTime(h.ts)}</span></div>
+              <div class="pm-grow"><b>Live rebate (${TP.Fmt.esc(h.ratePct || rb.ratePct)})</b><span>${TP.Fmt.dateTime(h.ts)}</span></div>
               <div class="pm-rate"><b class="pm-money">+${rs(h.amount)}</b></div>
             </div>
-          `).join('') : ''}
-          ${SAMPLE_HISTORY.map((d) => `
-            <details class="pm-day">
-              <summary><b>${d[0]}</b><b class="pm-money">+${rs(calcDayPay(d))}</b></summary>
-              <ul>
-                ${TIERS.map((t, i) => `<li>${t.name}: ₹${d[i + 1]} × ${t.rate}% = ${rs((d[i + 1] * t.rate) / 100)}</li>`).join('')}
-              </ul>
-            </details>
-          `).join('')}
+          `).join('') : '<p class="pm-empty">No rebate payouts yet. Play games or invite friends once backend sync is connected.</p>'}
         </section>
 
         <p class="pm-note">Demo only. Virtual coins, no real money.</p>
@@ -141,15 +120,17 @@ TP.PromotionUI = (function () {
       const q = (root.querySelector('#pmSearch').value || '').trim();
       root.querySelector('#pmChips').innerHTML = ['All', ...TIERS.map((t) => t.name)]
         .map((name, i) => `<button type="button" data-pm-lvl="${i}" aria-pressed="${i === teamLevel}">${name}</button>`).join('');
-      const filtered = SAMPLE_MEMBERS.filter((m) => (!teamLevel || m[1] === teamLevel) && m[0].includes(q));
+      const filtered = members.filter((m) => (!teamLevel || Number(m.level) === teamLevel) && String(m.id || '').includes(q));
       root.querySelector('#pmMembers').innerHTML = filtered.length
         ? filtered.map((m) => `
             <div class="pm-row">
-              <div class="pm-node">${m[1]}</div>
-              <div class="pm-grow"><b>ID ${m[0]}</b><span>${TIERS[m[1] - 1].name}, joined ${m[2]}</span></div>
+              <div class="pm-node">${Number(m.level) || 1}</div>
+              <div class="pm-grow"><b>ID ${TP.Fmt.esc(String(m.id || ''))}</b><span>${TIERS[(Number(m.level) || 1) - 1]?.name || 'Direct'}, joined ${TP.Fmt.esc(String(m.joined || ''))}</span></div>
             </div>
           `).join('')
-        : '<p class="pm-empty">No member found. Clear the search or choose All.</p>';
+        : (members.length
+            ? '<p class="pm-empty">No member found. Clear the search or choose All.</p>'
+            : '<p class="pm-empty">No team members yet. Share your invite code once backend sync is live.</p>');
     };
     drawTeam();
 
