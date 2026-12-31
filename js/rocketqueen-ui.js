@@ -31,12 +31,16 @@ TP.RocketQueenUI = (function () {
     { idx: 1, stake: 10, autoPlay: false, autoCashOn: false, autoCashAt: 2.00, state: 'idle', betId: null, betRoundId: 0, activeStake: 0, queuedStake: 0 }
   ];
 
-  // Preload stylized space-pilot queen rocket sprite (guarded for headless Node tests)
+  // Preload user-attached Rocket Queen cutout sprite (guarded for headless Node tests)
   let heroImg = null;
   if (typeof Image !== 'undefined') {
     heroImg = new Image();
-    heroImg.src = 'assets/rocket-queen-hero.png?v=20261231e';
+    heroImg.src = 'assets/rocket-queen-hero.png?v=20261231h';
   }
+
+  // Spring-damper flight physics state (bob, pitch, squash/stretch & exhaust trail)
+  const phys = { y: 0, vy: 0, rot: 0, vrot: 0, sx: 1, sy: 1, lastFrameMs: 0, gustTimer: 0, gustForce: 0 };
+  let particles = [];
 
   function multAtElapsed(elapsedMs) {
     const sec = Math.max(0, Number(elapsedMs) || 0) / 1000;
@@ -312,29 +316,112 @@ TP.RocketQueenUI = (function () {
     ctx.restore();
   }
 
-  function drawHero(ctx, x, y, rot, scale, nowT) {
+  function stepFlightPhysics(nowMs, isFlying, speedFactor) {
+    const dt = phys.lastFrameMs ? Math.min(0.05, Math.max(0.001, (nowMs - phys.lastFrameMs) / 1000)) : 0.016;
+    phys.lastFrameMs = nowMs;
+    const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!isFlying || reduced) {
+      phys.y *= 0.85;
+      phys.vy = 0;
+      phys.rot *= 0.85;
+      phys.vrot = 0;
+      phys.sx = 1;
+      phys.sy = 1;
+      if (!isFlying) particles.length = 0;
+      return;
+    }
+
+    // Periodic air-pocket gust impulse reacting to multiplier speed
+    phys.gustTimer -= dt;
+    if (phys.gustTimer <= 0) {
+      phys.gustTimer = 0.35 + Math.random() * 0.45;
+      phys.gustForce = (Math.random() - 0.48) * 165 * speedFactor;
+    }
+    const waveForce = Math.sin(nowMs / 165) * 85 * speedFactor + Math.cos(nowMs / 290) * 42;
+    const stiffness = 34;
+    const damping = 5.4;
+    const accY = -stiffness * phys.y - damping * phys.vy + waveForce + phys.gustForce;
+    phys.gustForce *= 0.88;
+    phys.vy += accY * dt;
+    phys.y += phys.vy * dt;
+    phys.y = Math.max(-16, Math.min(16, phys.y));
+
+    // Pitch banking spring coupled directly to vertical velocity
+    const targetRot = Math.max(-0.26, Math.min(0.18, -0.06 - (phys.vy / 260)));
+    const accRot = 26 * (targetRot - phys.rot) - 6.2 * phys.vrot;
+    phys.vrot += accRot * dt;
+    phys.rot += phys.vrot * dt;
+
+    // Subtle elastic squash-and-stretch driven by vertical acceleration
+    const stretch = Math.max(-0.065, Math.min(0.065, -accY / 2600));
+    phys.sx = 1 - stretch * 0.65;
+    phys.sy = 1 + stretch;
+  }
+
+  function emitAndDrawParticles(ctx, emitX, emitY, isFlying, scale, dt) {
+    if (isFlying) {
+      const count = 2;
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: emitX + (Math.random() - 0.5) * 10 * scale,
+          y: emitY + (Math.random() - 0.5) * 10 * scale,
+          vx: -(65 + Math.random() * 95) * scale,
+          vy: (32 + Math.random() * 56) * scale,
+          life: 0.42 + Math.random() * 0.34,
+          age: 0,
+          r: (3 + Math.random() * 4.5) * scale,
+          kind: Math.random() < 0.45 ? 'spark' : 'puff'
+        });
+      }
+      if (particles.length > 56) particles.splice(0, particles.length - 56);
+    }
+    ctx.save();
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.age += dt;
+      if (pt.age >= pt.life) { particles.splice(i, 1); continue; }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      const a = 1 - pt.age / pt.life;
+      if (pt.kind === 'spark') {
+        ctx.fillStyle = `rgba(254, 240, 138, ${(a * 0.85).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * 0.55 * a, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(255, 226, 178, ${(a * 0.28).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * (1.2 + pt.age * 1.4), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawHero(ctx, x, y, rot, sx, sy, scale, nowT) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
+    ctx.scale(sx, sy);
     if (heroImg && heroImg.complete && heroImg.naturalWidth > 0) {
-      const targetH = 128 * scale;
+      const targetH = 134 * scale;
       const aspect = heroImg.naturalWidth / heroImg.naturalHeight;
       const drawH = targetH;
       const drawW = drawH * aspect;
-      // Soft exhaust shimmer
-      const flick = 0.85 + Math.sin(nowT * 28) * 0.15;
+      // Soft exhaust shimmer behind nozzle
+      const flick = 0.82 + Math.sin(nowT * 30) * 0.18;
       ctx.save();
       ctx.globalAlpha = 0.45 * flick;
-      const glow = ctx.createRadialGradient(-drawW * 0.34, drawH * 0.28, 2, -drawW * 0.34, drawH * 0.28, 28 * scale);
+      const glow = ctx.createRadialGradient(-drawW * 0.36, drawH * 0.30, 2, -drawW * 0.36, drawH * 0.30, 30 * scale);
       glow.addColorStop(0, '#fef08a');
       glow.addColorStop(0.5, '#fb923c');
       glow.addColorStop(1, 'rgba(251,146,60,0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(-drawW * 0.34, drawH * 0.28, 28 * scale, 0, Math.PI * 2);
+      ctx.arc(-drawW * 0.36, drawH * 0.30, 30 * scale, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      ctx.drawImage(heroImg, -drawW * 0.48, -drawH * 0.56, drawW, drawH);
+      ctx.drawImage(heroImg, -drawW * 0.50, -drawH * 0.56, drawW, drawH);
     } else {
       ctx.fillStyle = '#a855f7';
       ctx.beginPath();
@@ -355,7 +442,7 @@ TP.RocketQueenUI = (function () {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(240, rect.width);
-    const h = Math.max(220, rect.height);
+    const h = Math.max(200, rect.height);
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
@@ -373,6 +460,7 @@ TP.RocketQueenUI = (function () {
     const fillEl = mountedRoot.querySelector('#rqWaitFill');
 
     if (phase === 'waiting') {
+      stepFlightPhysics(nowMs, false, 1);
       if (waitEl) waitEl.hidden = false;
       if (multEl) multEl.hidden = true;
       const remain = Math.max(0, 1 - (nowMs - phaseStartMs) / WAIT_MS);
@@ -420,14 +508,21 @@ TP.RocketQueenUI = (function () {
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    const scale = Math.min(1.05, Math.max(0.76, w / 360));
+    const scale = Math.min(1.02, Math.max(0.74, w / 365));
+    const dt = 0.016;
     if (phase === 'flying') {
-      const bob = Math.sin(nowMs / 170) * 4;
-      drawHero(ctx, endX + 4 * scale, endY - 12 * scale + bob, -0.05 - prog * 0.08, scale, nowMs / 1000);
+      const speedFactor = 1 + Math.min(1.6, (curMult - 1) * 0.22);
+      stepFlightPhysics(nowMs, true, speedFactor);
+      const hx = endX + 4 * scale;
+      const hy = endY - 12 * scale + phys.y;
+      emitAndDrawParticles(ctx, hx - 42 * scale, hy + 26 * scale, true, scale, dt);
+      drawHero(ctx, hx, hy, phys.rot - prog * 0.06, phys.sx, phys.sy, scale, nowMs / 1000);
     } else {
-      const sinceCrash = Math.max(0, (nowMs - phaseStartMs) / 700);
-      if (sinceCrash < 1.2) {
-        drawHero(ctx, endX + sinceCrash * 180, endY - sinceCrash * 130, -0.35, scale, nowMs / 1000);
+      const sinceCrash = Math.max(0, (nowMs - phaseStartMs) / 680);
+      emitAndDrawParticles(ctx, endX - 30 * scale, endY + 20 * scale, false, scale, dt);
+      if (sinceCrash < 1.25) {
+        const stretch = 1 + Math.min(0.14, sinceCrash * 0.14);
+        drawHero(ctx, endX + sinceCrash * 200, endY - sinceCrash * 150, -0.34, 1 / stretch, stretch, scale, nowMs / 1000);
       }
     }
   }
@@ -600,7 +695,6 @@ TP.RocketQueenUI = (function () {
           <div class="rq-brand">
             <span class="rq-brand-top">Rocket</span>
             <span class="rq-brand-sub">QUEEN</span>
-            <span class="rq-demo-tag">DEMO</span>
           </div>
 
           <div class="rq-right-grp">
@@ -610,6 +704,14 @@ TP.RocketQueenUI = (function () {
             </button>
           </div>
         </header>
+
+        <div class="rq-bottom-bar">
+          <div class="rq-bets-count"><small>Bets</small><strong id="rqBetsCount">19</strong></div>
+          <div class="rq-pills-scroll" id="rqPills"></div>
+          <button type="button" class="rq-hist-btn" id="rqHistBtn" aria-label="Round history">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          </button>
+        </div>
 
         <div class="rq-stage">
           <canvas class="rq-canvas" id="rqCanvas"></canvas>
@@ -627,14 +729,6 @@ TP.RocketQueenUI = (function () {
         </div>
 
         <div class="rq-panels">${panels.map(panelHTML).join('')}</div>
-
-        <div class="rq-bottom-bar">
-          <div class="rq-bets-count"><small>Bets</small><strong id="rqBetsCount">19</strong></div>
-          <div class="rq-pills-scroll" id="rqPills"></div>
-          <button type="button" class="rq-hist-btn" id="rqHistBtn" aria-label="Round history">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          </button>
-        </div>
       </div>
     `;
 

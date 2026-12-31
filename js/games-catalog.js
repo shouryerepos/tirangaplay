@@ -19,7 +19,7 @@ TP.GAMES = [
   // ---------- FAMILY A: CRASH (3) ----------
   { slug: 'aviator', name: 'Aviator', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/aviator-art.jpg?v=20261231e', dedicated: 'aviator', href: '#aviator', twist: 'Plane flight with twin bet panels', rtp: '96.85%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'plane', variant: 'plane' },
   { slug: 'luckyjet', name: 'Lucky Jet', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/luckyjet-art.jpg?v=20261231e', dedicated: 'luckyjet', href: '#luckyjet', twist: 'Jetpack pilot with auto-cashout target', rtp: '97.00%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'jetpack', variant: 'jetpack' },
-  { slug: 'rocketqueen', name: 'Rocket Queen', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/rocketqueen-art.jpg?v=20261231e', dedicated: 'rocketqueen', href: '#rocketqueen', twist: 'Sunset rocket flight with twin bet panels', rtp: '97.12%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'rocket', variant: 'rocket' },
+  { slug: 'rocketqueen', name: 'Rocket Queen', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/rocketqueen-art.jpg?v=20261231h', dedicated: 'rocketqueen', href: '#rocketqueen', twist: 'Sunset rocket flight with twin bet panels', rtp: '97.12%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'rocket', variant: 'rocket' },
 
   // ---------- FAMILY B: MINES (1) ----------
   { slug: 'mines', name: 'Mines', family: 'mines', badge: 'Mines', accent: '#8b5cf6', art: 'assets/mines-art.jpg?v=20261231e', dedicated: 'mines', href: '#mines', twist: 'Classic 5×5 grid, 3 bombs fixed', rtp: '96.28%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'bomb', gridSize: 5, fixedBombs: 3, pickableBombs: false },
