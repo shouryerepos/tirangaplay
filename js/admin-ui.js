@@ -9,20 +9,10 @@ TP.AdminUI = (function () {
   let activeTab = 'rounds';
 
   function req(path, opts) {
-    if (TP.Http && typeof TP.Http.api === 'function') {
-      return TP.Http.api(path, opts);
+    if (!TP.Http || typeof TP.Http.api !== 'function') {
+      return Promise.reject(new Error('HTTP client not initialized.'));
     }
-    const base = String((window.TP_CONFIG && window.TP_CONFIG.API_BASE) || '').replace(/\/+$/, '');
-    if (!base) return Promise.reject(new Error('Backend API URL is not configured yet.'));
-    return fetch(`${base}${path}`, {
-      credentials: 'include',
-      ...opts,
-      headers: { 'Content-Type': 'application/json', ...(opts && opts.headers) }
-    }).then(async (res) => {
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      return data;
-    });
+    return TP.Http.api(path, opts);
   }
 
   function esc(v) {

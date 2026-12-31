@@ -72,12 +72,9 @@ TP.API = (function () {
   }
 
   async function http(path, opts) {
-    const headers = { 'Content-Type': 'application/json', ...(opts && opts.headers) };
-    if (local.session.token) headers.Authorization = `Bearer ${local.session.token}`;
-    const res = await fetch(`${BASE}${path}`, { credentials: 'include', ...opts, headers });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    return data;
+    const reqOpts = { ...opts };
+    if (local.session.token) reqOpts.token = local.session.token;
+    return TP.Http.api(path, reqOpts);
   }
 
   // ---------- Continuous Wall-Clock Local Engine ----------
