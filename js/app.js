@@ -1292,6 +1292,9 @@ TP.App = (function () {
     } else if (route === 'promotion') {
       if (TP.PromotionUI) TP.PromotionUI.render(outlet);
       else renderPromotion(outlet);
+    } else if (route === 'admin') {
+      if (TP.AdminUI) TP.AdminUI.render(outlet);
+      else renderHome(outlet);
     } else if (route === 'account' || route.startsWith('account/')) {
       TP.AccountUI.render(outlet, route.split('/').slice(1).join('/') || '');
     } else renderHome(outlet);
