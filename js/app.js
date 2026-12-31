@@ -998,6 +998,7 @@ TP.App = (function () {
     if (route === 'chickenroad2') return 'Chicken Road 2 — TirangaPlay';
     if (route === 'rolldogroll') return 'Roll Dog Roll — TirangaPlay';
     if (route === 'dice') return 'Dice — TirangaPlay';
+    if (route === 'trade') return 'Trade Chart — TirangaPlay';
     if (route === 'mines') return 'Mines — TirangaPlay';
     if (route === 'plinko') return 'Plinko — TirangaPlay';
     if (route === 'limbo') return 'Limbo — TirangaPlay';
@@ -1024,6 +1025,7 @@ TP.App = (function () {
     if (TP.ChickenRoad2UI) TP.ChickenRoad2UI.unmount();
     if (TP.RollDogRollUI) TP.RollDogRollUI.unmount();
     if (TP.DiceUI) TP.DiceUI.unmount();
+    if (TP.TradeUI) TP.TradeUI.unmount();
     if (TP.MinesUI) TP.MinesUI.unmount();
     if (TP.PlinkoUI) TP.PlinkoUI.unmount();
     if (TP.LimboUI) TP.LimboUI.unmount();
@@ -1031,7 +1033,7 @@ TP.App = (function () {
 
     nav.hidden = isAuth;
     const isCrashWide = route === 'aviator' || route === 'luckyjet' || route === 'rocketqueen';
-    const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo' || route === 'dice' || route === 'chickenroad2' || route === 'rolldogroll' || route.startsWith('play/');
+    const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo' || route === 'dice' || route === 'trade' || route === 'chickenroad2' || route === 'rolldogroll' || route.startsWith('play/');
     const isWinGo = route === 'wingo' || route.startsWith('wingo/');
     const shell = document.getElementById('appShell');
     if (shell) {
@@ -1084,6 +1086,8 @@ TP.App = (function () {
       TP.RollDogRollUI.render(outlet);
     } else if (route === 'dice') {
       TP.DiceUI.render(outlet);
+    } else if (route === 'trade') {
+      TP.TradeUI.render(outlet);
     } else if (route === 'mines') {
       TP.MinesUI.render(outlet);
     } else if (route === 'plinko') {

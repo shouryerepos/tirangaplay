@@ -1497,6 +1497,7 @@ TP.API = (function () {
     const pk = calcStats(arcAll.filter((b) => b.game === 'plinko'));
     const lm = calcStats(arcAll.filter((b) => b.game === 'limbo'));
     const dc = calcStats(arcAll.filter((b) => b.game === 'dice'));
+    const tr = calcStats(arcAll.filter((b) => b.game === 'trade'));
     const cr2 = calcStats(arcAll.filter((b) => b.game === 'chickenroad2'));
     const rdr = calcStats(arcAll.filter((b) => b.game === 'rolldogroll'));
     return {
@@ -1509,6 +1510,7 @@ TP.API = (function () {
       plinko: pk,
       limbo: lm,
       dice: dc,
+      trade: tr,
       chickenroad2: cr2,
       rolldogroll: rdr
     };
