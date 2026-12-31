@@ -15,47 +15,21 @@ TP.FAMILIES = {
 };
 
 TP.GAMES = [
-  // ---------- FAMILY A: CRASH (7) ----------
-  { slug: 'aviator', name: 'Aviator', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/aviator-art.jpg?v=20261231d', dedicated: 'aviator', href: '#aviator', twist: 'Plane flight with twin bet panels', rtp: '96.85%', roundMs: 12000, minStake: 10, maxStake: 10000, icon: 'plane', variant: 'plane' },
-  { slug: 'luckyjet', name: 'Lucky Jet', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/luckyjet-art.jpg?v=20261231d', dedicated: 'luckyjet', href: '#luckyjet', twist: 'Jetpack pilot with auto-cashout target', rtp: '97.00%', roundMs: 12000, minStake: 10, maxStake: 10000, icon: 'jetpack', variant: 'jetpack' },
-  { slug: 'jetx', name: 'JetX', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: '', href: '#play/jetx', twist: 'Dual curve — cash out either slot early', rtp: '96.72%', roundMs: 11000, minStake: 10, maxStake: 10000, icon: 'dual', variant: 'dual' },
-  { slug: 'spacexy', name: 'Space XY', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: '', href: '#play/spacexy', twist: 'Live rocket trajectory with live grid', rtp: '97.14%', roundMs: 12000, minStake: 10, maxStake: 10000, icon: 'rocket', variant: 'rocket' },
-  { slug: 'jetrush', name: 'Jet Rush', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: '', href: '#play/jetrush', twist: '5-second turbo crash rounds only', rtp: '96.48%', roundMs: 5000, minStake: 10, maxStake: 10000, icon: 'bolt', variant: 'turbo' },
-  { slug: 'balloon', name: 'Balloon Burst', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: '', href: '#play/balloon', twist: 'Hold/watch balloon inflate before pop', rtp: '96.36%', roundMs: 10000, minStake: 10, maxStake: 10000, icon: 'balloon', variant: 'balloon' },
-  { slug: 'rocketx', name: 'Rocket X', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: '', href: '#play/rocketx', twist: '3-stage fuel bar — cash out per stage', rtp: '96.95%', roundMs: 12000, minStake: 10, maxStake: 10000, icon: 'stages', variant: 'stages' },
+  // ---------- FAMILY A: CRASH (3) ----------
+  { slug: 'aviator', name: 'Aviator', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/aviator-art.jpg?v=20261231e', dedicated: 'aviator', href: '#aviator', twist: 'Plane flight with twin bet panels', rtp: '96.85%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'plane', variant: 'plane' },
+  { slug: 'luckyjet', name: 'Lucky Jet', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/luckyjet-art.jpg?v=20261231e', dedicated: 'luckyjet', href: '#luckyjet', twist: 'Jetpack pilot with auto-cashout target', rtp: '97.00%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'jetpack', variant: 'jetpack' },
+  { slug: 'rocketqueen', name: 'Rocket Queen', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/rocketqueen-art.jpg?v=20261231e', dedicated: 'rocketqueen', href: '#rocketqueen', twist: 'Sunset rocket flight with twin bet panels', rtp: '97.12%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'rocket', variant: 'rocket' },
 
-  // ---------- FAMILY B: MINES (6) ----------
-  { slug: 'mines', name: 'Mines', family: 'mines', badge: 'Mines', accent: '#8b5cf6', art: 'assets/mines-art.jpg?v=20261231d', dedicated: 'mines', href: '#mines', twist: 'Classic 5×5 grid, 3 bombs fixed', rtp: '96.28%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'bomb', gridSize: 5, fixedBombs: 3, pickableBombs: false },
-  { slug: 'minespro', name: 'Mines Pro', family: 'mines', badge: 'Mines', accent: '#8b5cf6', art: '', href: '#play/minespro', twist: '5×5 grid, pick 1–24 bombs', rtp: '97.02%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'star', gridSize: 5, fixedBombs: 5, pickableBombs: true },
-  { slug: 'turbomines', name: 'Turbo Mines', family: 'mines', badge: 'Mines', accent: '#8b5cf6', art: '', href: '#play/turbomines', twist: '8s decision timer per tile reveal', rtp: '96.61%', roundMs: 8000, minStake: 10, maxStake: 10000, icon: 'timer', gridSize: 5, fixedBombs: 3, pickableBombs: true, turnTimerSec: 8 },
-  { slug: 'diamondrush', name: 'Diamond Rush', family: 'mines', badge: 'Mines', accent: '#8b5cf6', art: '', href: '#play/diamondrush', twist: '2-layer gems — layer 2 pays 1.35× extra', rtp: '97.20%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'gem', gridSize: 5, fixedBombs: 4, pickableBombs: false, layers: 2 },
-  { slug: 'bombsquad', name: 'Bomb Squad', family: 'mines', badge: 'Mines', accent: '#8b5cf6', art: '', href: '#play/bombsquad', twist: '6×6 grid, 5 bombs, sequential rows only', rtp: '96.54%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'shield', gridSize: 6, fixedBombs: 5, pickableBombs: false, sequential: true },
-  { slug: 'treasuretiles', name: 'Treasure Tiles', family: 'mines', badge: 'Mines', accent: '#8b5cf6', art: '', href: '#play/treasuretiles', twist: '4×4 compact grid, 2 bombs, faster curve', rtp: '97.41%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'chest', gridSize: 4, fixedBombs: 2, pickableBombs: false },
+  // ---------- FAMILY B: MINES (1) ----------
+  { slug: 'mines', name: 'Mines', family: 'mines', badge: 'Mines', accent: '#8b5cf6', art: 'assets/mines-art.jpg?v=20261231e', dedicated: 'mines', href: '#mines', twist: 'Classic 5×5 grid, 3 bombs fixed', rtp: '96.28%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'bomb', gridSize: 5, fixedBombs: 3, pickableBombs: false },
 
-  // ---------- FAMILY C: LADDER (5) ----------
-  { slug: 'tower', name: 'Tower', family: 'ladder', badge: 'Ladder', accent: '#12b76a', art: '', href: '#play/tower', twist: '9 levels, 3 tiles, 1 bomb per level', rtp: '96.88%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'tower', levels: 9, tilesPerLevel: 3, bombsPerLevel: 1 },
-  { slug: 'chickenroad', name: 'Chicken Road', family: 'ladder', badge: 'Ladder', accent: '#12b76a', art: '', href: '#play/chickenroad', twist: '20 lanes, easy risk stepping curve', rtp: '97.10%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'road', levels: 20, tilesPerLevel: 3, bombsPerLevel: 1, easyStep: true },
-  { slug: 'chickenroad2', name: 'Chicken Road 2', family: 'ladder', badge: 'Ladder', accent: '#12b76a', art: '', href: '#play/chickenroad2', twist: '25 lanes, hardcore higher multiplier curve', rtp: '96.42%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'road2', levels: 25, tilesPerLevel: 3, bombsPerLevel: 2 },
-  { slug: 'ladderclimb', name: 'Ladder Climb', family: 'ladder', badge: 'Ladder', accent: '#12b76a', art: '', href: '#play/ladderclimb', twist: '12 rungs, 2 safe of 3 per rung', rtp: '96.91%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'ladder', levels: 12, tilesPerLevel: 3, bombsPerLevel: 1 },
-  { slug: 'cliffjump', name: 'Cliff Jump', family: 'ladder', badge: 'Ladder', accent: '#12b76a', art: '', href: '#play/cliffjump', twist: 'Timed jump, 1.18× per ledge, no pause', rtp: '96.15%', roundMs: 4000, minStake: 10, maxStake: 10000, icon: 'jump', levels: 15, tilesPerLevel: 2, bombsPerLevel: 1, ledgeMult: 1.18, turnTimerSec: 4 },
+  // ---------- FAMILY D: WHEEL & DICE (2) ----------
+  { slug: 'plinko', name: 'Plinko', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: 'assets/plinko-art.jpg?v=20261231e', dedicated: 'plinko', href: '#plinko', twist: '16-row pyramid, 1000× edges', rtp: '99.00%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'plinko' },
+  { slug: 'limbo', name: 'Limbo', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: 'assets/limbo-art.jpg?v=20261231e', dedicated: 'limbo', href: '#limbo', twist: 'Pick target, win chance 97/target', rtp: '97.33%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'arrow' },
 
-  // ---------- FAMILY D: WHEEL & DICE (5) ----------
-  { slug: 'wheel', name: 'Wheel', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: '', href: '#play/wheel', twist: '54-segment fortune wheel spin', rtp: '96.76%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'wheel', wheelKind: 'spin54' },
-  { slug: 'plinko', name: 'Plinko', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: 'assets/plinko-art.jpg?v=20261231d', dedicated: 'plinko', href: '#plinko', twist: '16-row pyramid, 1000× edges', rtp: '99.00%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'plinko' },
-  { slug: 'dice', name: 'Dice', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: '', href: '#play/dice', twist: 'Roll 0–100 with over/under slider', rtp: '97.06%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'dice', wheelKind: 'dice100' },
-  { slug: 'limbo', name: 'Limbo', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: 'assets/limbo-art.jpg?v=20261231d', dedicated: 'limbo', href: '#limbo', twist: 'Pick target, win chance 97/target', rtp: '97.33%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'arrow' },
-  { slug: 'colorgame', name: 'Color Game', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: '', href: '#play/colorgame', twist: '6-colour wheel, 3× hit payout', rtp: '96.55%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'palette', wheelKind: 'color6' },
-
-  // ---------- FAMILY E1: LOTTERY (5) ----------
-  { slug: 'wingo30', name: 'Win Go 30s', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-art.jpg?v=20261231d', dedicated: 'wingo/30', href: '#wingo/30', twist: '30s colour & number draw (0–9)', rtp: '97.52%', roundMs: 30000, minStake: 10, maxStake: 10000, icon: 'balls' },
-  { slug: 'wingo180', name: 'Win Go 3m', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-art.jpg?v=20261231d', dedicated: 'wingo/180', href: '#wingo/180', twist: '3-minute colour prediction draw', rtp: '97.28%', roundMs: 180000, minStake: 10, maxStake: 10000, icon: 'balls' },
-  { slug: 'trxwingo', name: 'TRX Win Go', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: '', dedicated: 'wingo/180', href: '#wingo/180', twist: '3m hash-last-digit style draw', rtp: '97.18%', roundMs: 180000, minStake: 10, maxStake: 10000, icon: 'hash' },
-  { slug: 'k3', name: 'K3 Dice', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: '', href: '#play/k3', twist: '3 dice totals, big/small & 207× triple', rtp: '96.32%', roundMs: 30000, minStake: 10, maxStake: 10000, icon: 'k3', lotteryKind: 'k3' },
-  { slug: 'd5', name: '5D Draw', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: '', href: '#play/d5', twist: 'Positions A–E, digit 9× & sum 2×', rtp: '96.65%', roundMs: 30000, minStake: 10, maxStake: 10000, icon: 'd5', lotteryKind: 'd5' },
-
-  // ---------- FAMILY E2: TABLE (2) ----------
-  { slug: 'dragontiger', name: 'Dragon Tiger', family: 'table', badge: 'Table', accent: '#ffc247', art: '', href: '#play/dragontiger', twist: '1-card high showdown, Tie pays 8×', rtp: '96.27%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'cards', tableKind: 'dt' },
-  { slug: 'andarbahar', name: 'Andar Bahar', family: 'table', badge: 'Table', accent: '#ffc247', art: '', href: '#play/andarbahar', twist: 'Match the Joker rank — Andar or Bahar', rtp: '96.81%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'spade', tableKind: 'ab' }
+  // ---------- FAMILY E1: LOTTERY (2) ----------
+  { slug: 'wingo30', name: 'Win Go 30s', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-art.jpg?v=20261231e', dedicated: 'wingo/30', href: '#wingo/30', twist: '30s colour & number draw (0–9)', rtp: '97.52%', roundMs: 30000, minStake: 10, maxStake: 10000, icon: 'balls' },
+  { slug: 'wingo180', name: 'Win Go 3m', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-art.jpg?v=20261231e', dedicated: 'wingo/180', href: '#wingo/180', twist: '3-minute colour prediction draw', rtp: '97.28%', roundMs: 180000, minStake: 10, maxStake: 10000, icon: 'balls' }
 ];
 
 TP.getGameBySlug = function (slug) {

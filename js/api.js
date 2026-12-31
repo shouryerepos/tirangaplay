@@ -1145,6 +1145,18 @@ TP.API = (function () {
       resultText: b.crashAt ? `Flew @ ${Number(b.crashAt).toFixed(2)}×` : 'In flight',
       ts: b.createdAt
     }));
+    const rq = (local.rocketQueenBets || []).map((b) => ({
+      id: b.id,
+      game: 'rocketqueen',
+      title: `Rocket Queen #${b.roundId}`,
+      period: `RQ${b.roundId}`,
+      detail: `Panel ${b.panel}${b.cashedAt ? ` · Out ${Number(b.cashedAt).toFixed(2)}×` : ''}`,
+      stake: Number(b.stake) || 0,
+      payout: Number(b.payout) || 0,
+      status: b.status,
+      resultText: b.crashAt ? `Flew @ ${Number(b.crashAt).toFixed(2)}×` : 'In flight',
+      ts: b.createdAt
+    }));
     const arc = (local.arcadeBets || []).map((b) => ({
       id: b.id,
       game: b.game || 'arcade',
@@ -1157,7 +1169,7 @@ TP.API = (function () {
       resultText: b.resultText || (b.status === 'win' ? 'Win' : b.status === 'loss' ? 'Loss' : 'In progress'),
       ts: b.createdAt
     }));
-    return [...wg, ...av, ...lj, ...arc].sort((a, b) => b.ts - a.ts).slice(0, 120);
+    return [...wg, ...av, ...lj, ...rq, ...arc].sort((a, b) => b.ts - a.ts).slice(0, 120);
   }
 
   function calcStats(list) {
@@ -1190,15 +1202,17 @@ TP.API = (function () {
     const wg = calcStats(local.bets || []);
     const av = calcStats(local.aviatorBets || []);
     const lj = calcStats(local.luckyJetBets || []);
+    const rq = calcStats(local.rocketQueenBets || []);
     const arcAll = local.arcadeBets || [];
     const mn = calcStats(arcAll.filter((b) => b.game === 'mines'));
     const pk = calcStats(arcAll.filter((b) => b.game === 'plinko'));
     const lm = calcStats(arcAll.filter((b) => b.game === 'limbo'));
     return {
-      all: calcStats([...(local.bets || []), ...(local.aviatorBets || []), ...(local.luckyJetBets || []), ...arcAll]),
+      all: calcStats([...(local.bets || []), ...(local.aviatorBets || []), ...(local.luckyJetBets || []), ...(local.rocketQueenBets || []), ...arcAll]),
       wingo: wg,
       aviator: av,
       luckyjet: lj,
+      rocketqueen: rq,
       mines: mn,
       plinko: pk,
       limbo: lm
@@ -1487,6 +1501,101 @@ TP.API = (function () {
     return true;
   }
 
+  // ---------- Rocket Queen Virtual Persistence (independent crash table) ----------
+  function ensureRocketQueen() {
+    if (!Array.isArray(local.rocketQueenBets)) local.rocketQueenBets = [];
+    if (!Array.isArray(local.rocketQueenHistory)) local.rocketQueenHistory = [];
+  }
+  function getRocketQueenHistory() {
+    ensureRocketQueen();
+    return local.rocketQueenHistory;
+  }
+  function setRocketQueenHistory(arr) {
+    ensureRocketQueen();
+    local.rocketQueenHistory = Array.isArray(arr) ? arr.slice(0, 60) : [];
+    saveLocal();
+  }
+  function getRocketQueenBets() {
+    ensureRocketQueen();
+    return local.rocketQueenBets;
+  }
+  function createRocketQueenBet({ roundId, stake, panel }) {
+    ensureRocketQueen();
+    const s = Math.round(Number(stake) * 100) / 100;
+    if (!Number.isFinite(s) || s < 1 || s > TP_CONFIG.MAX_BET) return { ok: false, msg: `Bet must be ₹1 – ₹${TP_CONFIG.MAX_BET.toLocaleString('en-IN')}.` };
+    if (local.user.balance < s) return { ok: false, msg: 'Insufficient virtual balance.' };
+    local.user.balance = Math.round((local.user.balance - s) * 100) / 100;
+    const bet = {
+      id: TP.Fmt.uid('rq'),
+      roundId,
+      panel,
+      stake: s,
+      payout: 0,
+      cashedAt: 0,
+      crashAt: 0,
+      status: 'pending',
+      createdAt: Date.now()
+    };
+    local.rocketQueenBets.unshift(bet);
+    if (local.rocketQueenBets.length > 200) local.rocketQueenBets.length = 200;
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'bet',
+      label: `Rocket Queen #${roundId} (Bet ${panel})`,
+      amount: -s,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    if (local.transactions.length > 300) local.transactions.length = 300;
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return { ok: true, bet };
+  }
+  function refundRocketQueenBet(betId) {
+    ensureRocketQueen();
+    const idx = local.rocketQueenBets.findIndex((b) => b.id === betId && b.status === 'pending');
+    if (idx === -1) return false;
+    const b = local.rocketQueenBets[idx];
+    local.user.balance = Math.round((local.user.balance + b.stake) * 100) / 100;
+    local.rocketQueenBets.splice(idx, 1);
+    local.transactions.unshift({
+      id: TP.Fmt.uid('tx'),
+      type: 'refund',
+      label: `Rocket Queen Cancelled (#${b.roundId})`,
+      amount: b.stake,
+      balanceAfter: local.user.balance,
+      ts: Date.now()
+    });
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return true;
+  }
+  function settleRocketQueenBet(betId, payout, crashAt, cashedAt) {
+    ensureRocketQueen();
+    const b = local.rocketQueenBets.find((x) => x.id === betId);
+    if (!b || b.status !== 'pending') return false;
+    const pay = Math.round((Number(payout) || 0) * 100) / 100;
+    b.payout = pay;
+    if (crashAt) b.crashAt = Number(crashAt);
+    if (cashedAt) b.cashedAt = Number(cashedAt);
+    b.status = pay > 0 ? 'win' : 'loss';
+    if (pay > 0) {
+      local.user.balance = Math.round((local.user.balance + pay) * 100) / 100;
+      local.transactions.unshift({
+        id: TP.Fmt.uid('tx'),
+        type: 'win',
+        label: `Rocket Queen Cash Out (${Number(cashedAt).toFixed(2)}×)`,
+        amount: pay,
+        balanceAfter: local.user.balance,
+        ts: Date.now()
+      });
+      if (local.transactions.length > 300) local.transactions.length = 300;
+    }
+    saveLocal();
+    emit('wallet', local.user.balance);
+    return true;
+  }
+
   // ---------- Arcade Games (Mines, Plinko, Limbo) Atomic Persistence ----------
   function ensureArcade() {
     if (!Array.isArray(local.arcadeBets)) local.arcadeBets = [];
@@ -1726,6 +1835,12 @@ TP.API = (function () {
     createLuckyJetBet,
     refundLuckyJetBet,
     settleLuckyJetBet,
+    getRocketQueenHistory,
+    setRocketQueenHistory,
+    getRocketQueenBets,
+    createRocketQueenBet,
+    refundRocketQueenBet,
+    settleRocketQueenBet,
     getArcadeHistory,
     debitArcadeBet,
     settleArcadeBet,
