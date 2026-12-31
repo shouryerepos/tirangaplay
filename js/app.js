@@ -760,15 +760,23 @@ TP.App = (function () {
     `).join('');
   }
 
-  function homeSectionHTML({ key, title, list, jumpTab }) {
+  function homeSectionHTML({ key, title, list, jumpTab, horizontal }) {
     const actionAttr = jumpTab ? `data-jump-tab="${jumpTab}"` : `data-open-filter="1"`;
+    const showArrows = horizontal && list.length > 3;
+    const gridCls = horizontal ? 'grid-row' : 'grid';
     return `
       <div class="home-sec-wrap" data-sec="${key}">
         <section class="sec">
           <h2><span class="bar"></span>${TP.Fmt.esc(title)}</h2>
-          <button type="button" class="all" ${actionAttr}>All ${list.length} ›</button>
+          <div class="sec-actions">
+            <button type="button" class="all" ${actionAttr}>All ${list.length} ›</button>
+            ${showArrows ? `
+              <button type="button" class="sec-arr" data-slide-prev="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} left">‹</button>
+              <button type="button" class="sec-arr" data-slide-next="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} right">›</button>
+            ` : ''}
+          </div>
         </section>
-        <div class="grid">${gameCardsHTML(list)}</div>
+        <div class="${gridCls}" id="secRow_${key}">${gameCardsHTML(list)}</div>
       </div>
     `;
   }
@@ -782,7 +790,7 @@ TP.App = (function () {
       <section class="sec">
         <h2><span class="bar"></span>${cat === 'popular' ? 'Popular' : cat === 'casino' ? 'Originals & Crash' : (cat.charAt(0).toUpperCase() + cat.slice(1))}</h2>
       </section>
-      <div class="grid">${skeletonCardsHTML()}</div>
+      <div class="grid-row">${skeletonCardsHTML()}</div>
     `;
 
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -790,10 +798,10 @@ TP.App = (function () {
       if (!homeMounted || !root.contains(host)) return;
       if (cat === 'popular') {
         host.innerHTML = [
-          homeSectionHTML({ key: 'popular', title: 'Popular', list: HOME_GAMES, jumpTab: '' }),
-          homeSectionHTML({ key: 'lottery', title: 'Lottery', list: filteredGames('lottery'), jumpTab: 'lottery' }),
-          homeSectionHTML({ key: 'crash', title: 'Crash Games', list: HOME_GAMES.filter((g) => g.cat === 'crash'), jumpTab: 'casino' }),
-          homeSectionHTML({ key: 'originals', title: 'Originals', list: HOME_GAMES.filter((g) => g.cat === 'originals'), jumpTab: 'casino' })
+          homeSectionHTML({ key: 'popular', title: 'Popular', list: HOME_GAMES, jumpTab: '', horizontal: true }),
+          homeSectionHTML({ key: 'lottery', title: 'Lottery', list: filteredGames('lottery'), jumpTab: 'lottery', horizontal: true }),
+          homeSectionHTML({ key: 'crash', title: 'Crash Games', list: HOME_GAMES.filter((g) => g.cat === 'crash'), jumpTab: 'casino', horizontal: true }),
+          homeSectionHTML({ key: 'originals', title: 'Originals', list: HOME_GAMES.filter((g) => g.cat === 'originals'), jumpTab: 'casino', horizontal: true })
         ].join('');
       } else {
         const labels = { lottery: 'Lottery', casino: 'Originals & Crash', slots: 'Slots' };
@@ -801,7 +809,8 @@ TP.App = (function () {
           key: cat,
           title: labels[cat] || 'Popular',
           list: filteredGames(cat),
-          jumpTab: ''
+          jumpTab: '',
+          horizontal: false
         });
       }
 
@@ -825,6 +834,18 @@ TP.App = (function () {
           TP.UI.haptic();
           openHomeFilterSheet();
         });
+      });
+      const slideBy = (key, dir) => {
+        const row = host.querySelector(`#secRow_${key}`);
+        if (!row) return;
+        const step = Math.max(240, row.clientWidth);
+        row.scrollBy({ left: dir * step, behavior: reduced ? 'auto' : 'smooth' });
+      };
+      host.querySelectorAll('[data-slide-prev]').forEach((btn) => {
+        btn.addEventListener('click', () => { TP.UI.haptic(); slideBy(btn.dataset.slidePrev, -1); });
+      });
+      host.querySelectorAll('[data-slide-next]').forEach((btn) => {
+        btn.addEventListener('click', () => { TP.UI.haptic(); slideBy(btn.dataset.slideNext, 1); });
       });
       const backPop = host.querySelector('#homeBackPopular');
       if (backPop) {

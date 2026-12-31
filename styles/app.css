@@ -1103,22 +1103,61 @@ body.route-auth .app-shell { max-width: 440px; }
   border-radius: 2px;
   flex-shrink: 0;
 }
-.all {
+.sec-actions {
   margin-left: auto;
-  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sec-arr {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #1b2a5e;
+  border: 1px solid #2c3a6e;
+  color: #eaf0ff;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, background 0.15s;
+}
+.sec-arr:active:not(:disabled) { transform: scale(0.92); background: #2c4799; }
+.sec-arr:disabled { opacity: 0.35; }
+.all {
+  min-height: 30px;
   border: 1px solid #2c3a6e;
   background: none;
   color: #93a2cd;
   border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
-  padding: 4px 12px;
+  padding: 4px 11px;
+  white-space: nowrap;
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
+}
+.grid-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 20px) / 3);
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.grid-row::-webkit-scrollbar { display: none; }
+.grid-row .gcard-wrap {
+  scroll-snap-align: start;
 }
 .gcard-wrap {
   display: flex;
