@@ -5,6 +5,12 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 
+const FIXED_NOW = Date.UTC(2026, 11, 30, 0, 1, 10);
+class FixedDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [FIXED_NOW])); }
+  static now() { return FIXED_NOW; }
+}
+
 const store = {};
 const sandbox = {
   window: {},
@@ -16,7 +22,7 @@ const sandbox = {
   crypto: {
     getRandomValues: (arr) => crypto.randomFillSync(arr)
   },
-  console, Math, Date, Set, Object, Array, Number, String, JSON, Error, Boolean, Uint32Array,
+  console, Math, Date: FixedDate, Set, Object, Array, Number, String, JSON, Error, Boolean, Uint32Array,
   setInterval: () => 1, clearInterval: () => {}, setTimeout: () => 1
 };
 sandbox.window = sandbox;
@@ -30,6 +36,8 @@ const TP = sandbox.TP;
 const CFG = sandbox.TP_CONFIG;
 
 (async () => {
+  assert.strictEqual(CFG.START_BALANCE, 0);
+  assert.strictEqual(CFG.GATEWAY_LIVE, false);
   assert.strictEqual(CFG.MODES.length, 4);
   assert.strictEqual(CFG.LOCK_SECONDS, 5);
   assert.strictEqual(CFG.COMMIT_SECONDS, 3);
@@ -55,10 +63,14 @@ const CFG = sandbox.TP_CONFIG;
 
   // Verify wallet flow & login
   await TP.API.login('9876543210', '123456');
-  assert.strictEqual(TP.API.getUser().balance, 500);
-  await TP.API.addDemoCoins(100, 'QA');
+  assert.strictEqual(TP.API.getUser().balance, 0);
+  await assert.rejects(TP.API.addBalance(100, 'QA'), /Deposits open soon/);
+  // Enable the simulated deposit path only for wallet mechanics in this test.
+  CFG.GATEWAY_LIVE = true;
+  TP.API.getUser().balance = 500;
+  await TP.API.addBalance(100, 'QA');
   assert.strictEqual(TP.API.getUser().balance, 600);
-  await TP.API.moveDemoVault(50, 'Vault');
+  await TP.API.moveSafe(50, 'Vault');
   assert.strictEqual(TP.API.getUser().balance, 550);
 
   // Verify bet math & payout formula
@@ -76,7 +88,7 @@ const CFG = sandbox.TP_CONFIG;
   assert.strictEqual(TP.API.getUser().balance, 605);
   assert.strictEqual(TP.API.getGiftHistory().length, 1);
 
-  // First gift unlocked by addDemoCoins(100) earlier -> 30% = ₹30
+  // First gift unlocked by the initial deposit -> 30% = ₹30
   assert.strictEqual(TP.API.getFirstGiftInfo().canClaim, true);
   assert.strictEqual(TP.API.claimFirstGift(), 30);
 
@@ -118,7 +130,7 @@ const CFG = sandbox.TP_CONFIG;
   assert.ok(TP.API.getVaultHistory()[0].orderNo.startsWith('VL'));
 
   const balBeforeTop = TP.API.getUser().balance;
-  const dpRes = await TP.API.addDemoCoins(500, 'Instant', { method: 'Instant', bonusPct: 3 });
+  const dpRes = await TP.API.addBalance(500, 'Instant', { method: 'Instant', bonusPct: 3 });
   assert.strictEqual(dpRes.bonus, 15);
   assert.strictEqual(TP.API.getUser().balance, balBeforeTop + 515);
   assert.strictEqual(TP.API.getDepositHistory()[0].orderNo.startsWith('TP'), true);
@@ -170,7 +182,7 @@ const CFG = sandbox.TP_CONFIG;
     window: {},
     localStorage: { _m: {}, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); }, removeItem(k) { delete this._m[k]; } },
     crypto: { getRandomValues: (arr) => crypto.randomFillSync(arr) },
-    console, Math, Date, Set, Object, Array, Number, String, JSON, Error, Boolean, Uint32Array,
+    console, Math, Date: FixedDate, Set, Object, Array, Number, String, JSON, Error, Boolean, Uint32Array,
     setInterval: () => 1, clearInterval: () => {}, setTimeout: () => 1,
     document: { querySelectorAll: () => [] },
     requestAnimationFrame: () => 1, cancelAnimationFrame: () => {}

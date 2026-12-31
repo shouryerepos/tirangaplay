@@ -138,7 +138,7 @@ TP.WinGoUI = (function () {
           qty: sheetState.qty,
           mult: sheetState.mult
         });
-        TP.Sound.coin();
+        TP.Sound.balance();
         sheet.close();
         TP.UI.toast(`Placed ${TP.Fmt.money(res.bet.stake)} on ${sheetState.selection.toUpperCase()}!`, 'success');
         if (mountedRoot) {
@@ -315,7 +315,7 @@ TP.WinGoUI = (function () {
         const data = await TP.API.getMyHistory(activeMode, page, 10);
         pageByTab.my = data.page;
         if (!data.items.length) {
-          panel.innerHTML = `<div class="wg-panel" style="padding:26px 14px;text-align:center"><div class="text-muted text-sm">No entries in ${TP.Fmt.modeInfo(activeMode).label} yet.</div><div class="text-xs text-muted mt-1">Tap Green, Violet, Red, a number ball, or Big/Small above to place a virtual bet.</div></div>`;
+          panel.innerHTML = `<div class="wg-panel" style="padding:26px 14px;text-align:center"><div class="text-muted text-sm">No entries in ${TP.Fmt.modeInfo(activeMode).label} yet.</div><div class="text-xs text-muted mt-1">Tap Green, Violet, Red, a number ball, or Big/Small above to place a local bet.</div></div>`;
         } else {
           panel.innerHTML = `
             <div class="wg-panel">
@@ -408,7 +408,7 @@ TP.WinGoUI = (function () {
           <div class="wg-wallet-label">Wallet Balance</div>
           <div class="wg-wallet-actions">
             <button type="button" class="btn btn-red" id="wgVaultBtn">Vault</button>
-            <button type="button" class="btn btn-green" id="wgAddCoinsBtn">Add Coins</button>
+            <button type="button" class="btn btn-green" id="wgDepositBtn">Deposit</button>
           </div>
         </section>
 
@@ -496,7 +496,7 @@ TP.WinGoUI = (function () {
     TP.UI.bindTopBar(root);
     root.querySelector('#wgHowToBtn').addEventListener('click', openRulesModal);
     root.querySelector('#wgNoticeDetail').addEventListener('click', TP.UI.openInfoDialog);
-    root.querySelector('#wgAddCoinsBtn').addEventListener('click', TP.UI.openAddCoinsDialog);
+    root.querySelector('#wgDepositBtn').addEventListener('click', TP.UI.openDepositScreen);
     root.querySelector('#wgVaultBtn').addEventListener('click', TP.UI.openVaultDialog);
     root.querySelector('#wgRefreshBal').addEventListener('click', async (e) => {
       const btn = e.currentTarget;

@@ -1,6 +1,6 @@
 /* =====================================================================
    Tiranga Play · Win Go — Express + Neon PostgreSQL API & SSE Server
-   Virtual balances only — no real-money payment gateways.
+   local balances only — no real-money payment gateways.
    ===================================================================== */
 require('dotenv').config();
 const fs = require('fs');
@@ -212,8 +212,8 @@ app.get('/api/me', requireAuth, (req, res) => {
   res.json({ user: publicUser(req.user) });
 });
 
-// ---------- Virtual Wallet ----------
-app.post('/api/wallet/demo-topup', requireAuth, async (req, res) => {
+// ---------- local Wallet ----------
+app.post('/api/wallet/preview-topup', requireAuth, async (req, res) => {
   const amt = Math.round(Number(req.body.amount) * 100) / 100;
   const note = String(req.body.note || '').trim().slice(0, 60);
   if (!Number.isFinite(amt) || amt < 10 || amt > 50000) {
@@ -238,7 +238,7 @@ app.post('/api/wallet/demo-topup', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/wallet/demo-vault', requireAuth, async (req, res) => {
+app.post('/api/wallet/preview-vault', requireAuth, async (req, res) => {
   const amt = Math.round(Number(req.body.amount) * 100) / 100;
   const label = String(req.body.label || 'Vault').trim().slice(0, 60);
   if (!Number.isFinite(amt) || amt < 10) return res.status(400).json({ error: 'Minimum amount is ₹10.' });
@@ -251,7 +251,7 @@ app.post('/api/wallet/demo-vault', requireAuth, async (req, res) => {
     );
     if (!u.rows[0]) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Insufficient virtual balance.' });
+      return res.status(400).json({ error: 'Insufficient balance.' });
     }
     const txId = `tx_${crypto.randomBytes(6).toString('hex')}`;
     await client.query(

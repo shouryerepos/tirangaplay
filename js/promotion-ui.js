@@ -132,7 +132,7 @@ TP.PromotionUI = (function () {
           `).join('') : '<p class="pm-empty">No rebate payouts yet. Share your invite link or play to earn turnover rebate.</p>'}
         </section>
 
-        <p class="pm-note">Virtual coins only — no real-money payments.</p>
+        <p class="pm-note">Payment gateway coming soon.</p>
       </div>
     `;
 
@@ -201,7 +201,7 @@ TP.PromotionUI = (function () {
         applyBtn.disabled = true;
         try {
           await TP.API.applyReferralCode(val);
-          TP.Sound.coin();
+          TP.Sound.balance();
           TP.UI.showToast(`Invite code ${val} linked!`, 'success');
           render(root);
         } catch (err) {
@@ -216,7 +216,7 @@ TP.PromotionUI = (function () {
       rbBtn.addEventListener('click', () => {
         try {
           const amt = TP.API.claimRebate();
-          TP.Sound.coin();
+          TP.Sound.balance();
           TP.UI.showToast(`Claimed ${rs(amt)} live rebate!`, 'success');
           render(root);
         } catch (err) {

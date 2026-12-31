@@ -552,10 +552,10 @@ TP.TradeUI = (function () {
       stake
     });
     if (!res || !res.ok) {
-      TP.UI.showToast((res && res.msg) || 'Insufficient virtual balance.', 'error');
+      TP.UI.showToast((res && res.msg) || 'Insufficient balance.', 'error');
       return;
     }
-    TP.Sound.coin();
+    TP.Sound.balance();
     activeTrades.unshift({
       betId: res.bet.id,
       tradeId: String(4101798700000000 + Math.floor(secureRand() * 99999999)),

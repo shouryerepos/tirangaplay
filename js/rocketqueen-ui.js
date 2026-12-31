@@ -114,7 +114,7 @@ TP.RocketQueenUI = (function () {
           phaseStartMs: phStart,
           flyingAtMs: flyStart,
           crashPoint: cp,
-          commitHash: TP.RNG.fakeHash(`rq_demo:${rid}:${cp.toFixed(2)}`)
+          commitHash: TP.RNG.fakeHash(`rq_preview:${rid}:${cp.toFixed(2)}`)
         };
         if (ph === 'crashed') histCur.unshift(cp);
         break;
@@ -636,7 +636,7 @@ TP.RocketQueenUI = (function () {
               </div>
             `).join('') : '<div class="text-sm text-muted">No Rocket Queen bets yet.</div>')
           : `<div class="text-sm" style="line-height:1.55;color:#cbd5e1">
-              <p><strong>Rocket Queen</strong> is a clock-synced virtual-coin crash game using a fair curve formula: <code>P(crash ≥ m) = 0.97 / m</code> (3% instant bust at 1.00×).</p>
+              <p><strong>Rocket Queen</strong> is a clock-synced local-balance crash game using a fair curve formula: <code>P(crash ≥ m) = 0.97 / m</code> (3% instant bust at 1.00×).</p>
               <p style="margin-top:8px">Tap <strong>BET</strong> before takeoff or while flying to queue for the next round. Tap <strong>WITHDRAW</strong> before the rocket flies away to lock in your multiplier.</p>
               <p style="margin-top:8px;color:#93a2cd">Real money gaming · 18+ only.</p>
             </div>`;

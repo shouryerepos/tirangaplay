@@ -1,5 +1,5 @@
 -- Tiranga Play · Win Go — Neon PostgreSQL Schema
--- Entertainment / virtual balances only (no real-money payment tables).
+-- Entertainment / local balances only (no real-money payment tables).
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,

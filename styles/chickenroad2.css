@@ -1,7 +1,7 @@
 /* =====================================================================
    TirangaPlay · Chicken Road 2 — Slate Tunnel Crossing Game
    Horizontal scrolling highway lanes, glowing multiplier discs, golden
-   chicken coins, fiery grate trap bursts, 4 risk levels & PLAY/CASH/GO deck.
+   chicken rewards, fiery grate trap bursts, 4 risk levels & PLAY/CASH/GO deck.
    ===================================================================== */
 
 .cr2-screen {
@@ -250,7 +250,7 @@
   border-color: #fecaca;
   color: #fff;
 }
-.cr2-coin-sub {
+.cr2-balance-sub {
   font-size: 9px;
   font-weight: 800;
   opacity: 0.9;

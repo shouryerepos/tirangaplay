@@ -365,7 +365,7 @@ function createAviatorScheduler(pool, { onState, onCrash, onBets }) {
       );
       if (!u.rows[0]) {
         await client.query('ROLLBACK');
-        throw new Error('Insufficient virtual balance.');
+        throw new Error('Insufficient balance.');
       }
       const betId = `av_${crypto.randomBytes(6).toString('hex')}`;
       await client.query(

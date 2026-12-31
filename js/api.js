@@ -34,7 +34,7 @@ TP.API = (function () {
     return {
       session: { loggedIn: false, token: '' },
       user: {
-        id: 'u_demo',
+        id: 'u_preview',
         uid: '5841920',
         phone: '',
         name: 'PLAYER01',
@@ -197,7 +197,7 @@ TP.API = (function () {
       commitHash: committedHidden[key] ? committedHidden[key].hash : null,
       last5: hist.slice(0, 5),
       serverTime: nowMs(),
-      source: 'demo'
+      source: 'preview'
     };
   }
 
@@ -298,7 +298,7 @@ TP.API = (function () {
     if (isLive && opts && opts.clerkJwt) {
       return exchangeClerkSession(opts.clerkJwt);
     }
-    local.session = { loggedIn: true, token: '', mode: 'demo' };
+    local.session = { loggedIn: true, token: '', mode: 'preview' };
     local.user.email = cleanEmail;
     if (!local.user.name || local.user.name === 'PLAYER01') {
       local.user.name = cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 14).toUpperCase() || 'PLAYER01';
@@ -322,7 +322,7 @@ TP.API = (function () {
     const newUid = String(Math.floor(1000000 + Math.random() * 8999999));
     const myCode = `TP${newUid.slice(-6)}`;
     const cleanRef = String(inviteCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
-    local.session = { loggedIn: true, token: '', mode: 'demo' };
+    local.session = { loggedIn: true, token: '', mode: 'preview' };
     local.user = {
       ...local.user,
       email: cleanEmail,
@@ -470,7 +470,7 @@ TP.API = (function () {
 
     const snap = localSnapshot(mode);
     if (snap.locked) throw new Error('Betting is locked for the last 5 seconds.');
-    if (local.user.balance < stake) throw new Error('Insufficient virtual balance.');
+    if (local.user.balance < stake) throw new Error('Insufficient balance.');
 
     local.user.balance = Math.round((local.user.balance - stake) * 100) / 100;
     const bet = {
@@ -515,16 +515,16 @@ TP.API = (function () {
     return `${prefix}${stamp}${tail}`;
   }
 
-  async function addDemoCoins(amount, note, opts) {
-    if (TP_CONFIG.DEPOSITS_ENABLED === false) {
-      throw new Error('Deposits are currently paused. Please try again later.');
+  async function addBalance(amount, note, opts) {
+    if (!TP_CONFIG.GATEWAY_LIVE) {
+      throw new Error('Deposits open soon.');
     }
     const val = Math.round(Number(amount) * 100) / 100;
     if (!Number.isFinite(val) || val < 10 || val > 50000) throw new Error('Enter an amount from ₹10 – ₹50,000.');
     const method = (opts && opts.method) || (note ? String(note) : 'Quick Top-up');
     const bonusPct = opts && Number(opts.bonusPct) > 0 ? Number(opts.bonusPct) : 0;
     if (isLive) {
-      const data = await http('/api/wallet/demo-topup', { method: 'POST', body: JSON.stringify({ amount: val, note: note || method }) });
+      const data = await http('/api/wallet/preview-topup', { method: 'POST', body: JSON.stringify({ amount: val, note: note || method }) });
       local.user.balance = data.balance;
       saveLocal();
       emit('wallet', local.user.balance);
@@ -558,18 +558,18 @@ TP.API = (function () {
     return { balance: local.user.balance, bonus, orderNo };
   }
 
-  async function moveDemoVault(amount, label) {
+  async function moveSafe(amount, label) {
     const val = Math.round(Number(amount) * 100) / 100;
     if (!Number.isFinite(val) || val < 10) throw new Error('Minimum amount is ₹10.');
     const dest = String(label || 'Vault').trim() || 'Vault';
     if (isLive) {
-      const data = await http('/api/wallet/demo-vault', { method: 'POST', body: JSON.stringify({ amount: val, label: dest }) });
+      const data = await http('/api/wallet/preview-vault', { method: 'POST', body: JSON.stringify({ amount: val, label: dest }) });
       local.user.balance = data.balance;
       saveLocal();
       emit('wallet', local.user.balance);
       return data;
     }
-    if (val > local.user.balance) throw new Error('Insufficient virtual balance.');
+    if (val > local.user.balance) throw new Error('Insufficient balance.');
     ensureAccount();
     local.user.balance = Math.round((local.user.balance - val) * 100) / 100;
     const ts = Date.now();
@@ -1190,10 +1190,10 @@ TP.API = (function () {
     saveLocal();
   }
 
-  // Wrap addDemoCoins to record first virtual top-up for First Gift bonus unlock
-  const origAddDemoCoins = addDemoCoins;
-  async function addDemoCoinsTracked(amount, note, opts) {
-    const res = await origAddDemoCoins(amount, note, opts);
+  // Record the first deposit for the First Gift bonus.
+  const origAddBalance = addBalance;
+  async function addBalanceTracked(amount, note, opts) {
+    const res = await origAddBalance(amount, note, opts);
     const a = ensureActivity();
     if (a.firstTopupAmount === 0) {
       a.firstTopupAmount = Number(amount) || 0;
@@ -1353,7 +1353,7 @@ TP.API = (function () {
     accrueSafePending();
     const val = Math.round(Number(amount) * 100) / 100;
     if (!Number.isFinite(val) || val < 10) throw new Error('Minimum Safe transfer is ₹10.');
-    if (val > local.user.balance) throw new Error('Insufficient main virtual balance.');
+    if (val > local.user.balance) throw new Error('Insufficient main balance.');
     local.user.balance = Math.round((local.user.balance - val) * 100) / 100;
     local.safeBalance = Math.round((local.safeBalance + val) * 100) / 100;
     local.transactions.unshift({
@@ -1396,7 +1396,7 @@ TP.API = (function () {
     const claim = Math.floor(local.safePendingInterest * 100) / 100;
     local.safePendingInterest = Math.max(0, local.safePendingInterest - claim);
     local.safeTotalEarned = Math.round((local.safeTotalEarned + claim) * 100) / 100;
-    if (claim < 0.01) throw new Error('Keep coins in Safe longer to accrue at least ₹0.01 interest.');
+    if (claim < 0.01) throw new Error('Keep funds in Safe longer to accrue at least ₹0.01 interest.');
     return recordBonus('safe_interest', 'Safe Daily Interest', claim);
   }
 
@@ -1542,7 +1542,7 @@ TP.API = (function () {
   function getCoupons() {
     const a = ensureActivity();
     const codes = [
-      { code: 'WELCOME500', amount: 500, desc: 'Welcome virtual coin pack' },
+      { code: 'WELCOME500', amount: 500, desc: 'Welcome pack' },
       { code: 'WINGO100', amount: 100, desc: 'Win Go starter bonus' },
       { code: 'TIRANGA50', amount: 50, desc: 'Daily community gift' },
       { code: 'BONUS25', amount: 25, desc: 'Quick balance booster' }
@@ -1596,7 +1596,7 @@ TP.API = (function () {
     return local.feedback[0];
   }
 
-  function resetDemoAccount() {
+  function resetAccount() {
     const keepSession = local.session;
     const keepHistory = local.history;
     const keepAvHistory = local.aviatorHistory;
@@ -1633,7 +1633,7 @@ TP.API = (function () {
     return local.user;
   }
 
-  // ---------- Aviator Virtual Persistence ----------
+  // ---------- Aviator local Persistence ----------
   function ensureAviator() {
     if (!Array.isArray(local.aviatorBets)) local.aviatorBets = [];
     if (!Array.isArray(local.aviatorHistory)) local.aviatorHistory = [];
@@ -1655,7 +1655,7 @@ TP.API = (function () {
     ensureAviator();
     const s = Math.round(Number(stake) * 100) / 100;
     if (!Number.isFinite(s) || s < 1 || s > TP_CONFIG.MAX_BET) return { ok: false, msg: `Bet must be ₹1 – ₹${TP_CONFIG.MAX_BET.toLocaleString('en-IN')}.` };
-    if (local.user.balance < s) return { ok: false, msg: 'Insufficient virtual balance.' };
+    if (local.user.balance < s) return { ok: false, msg: 'Insufficient balance.' };
     local.user.balance = Math.round((local.user.balance - s) * 100) / 100;
     const bet = {
       id: TP.Fmt.uid('av'),
@@ -1728,7 +1728,7 @@ TP.API = (function () {
     return true;
   }
 
-  // ---------- Lucky Jet Virtual Persistence (independent crash table) ----------
+  // ---------- Lucky Jet local Persistence (independent crash table) ----------
   function ensureLuckyJet() {
     if (!Array.isArray(local.luckyJetBets)) local.luckyJetBets = [];
     if (!Array.isArray(local.luckyJetHistory)) local.luckyJetHistory = [];
@@ -1750,7 +1750,7 @@ TP.API = (function () {
     ensureLuckyJet();
     const s = Math.round(Number(stake) * 100) / 100;
     if (!Number.isFinite(s) || s < 1 || s > TP_CONFIG.MAX_BET) return { ok: false, msg: `Bet must be ₹1 – ₹${TP_CONFIG.MAX_BET.toLocaleString('en-IN')}.` };
-    if (local.user.balance < s) return { ok: false, msg: 'Insufficient virtual balance.' };
+    if (local.user.balance < s) return { ok: false, msg: 'Insufficient balance.' };
     local.user.balance = Math.round((local.user.balance - s) * 100) / 100;
     const bet = {
       id: TP.Fmt.uid('lj'),
@@ -1823,7 +1823,7 @@ TP.API = (function () {
     return true;
   }
 
-  // ---------- Rocket Queen Virtual Persistence (independent crash table) ----------
+  // ---------- Rocket Queen local Persistence (independent crash table) ----------
   function ensureRocketQueen() {
     if (!Array.isArray(local.rocketQueenBets)) local.rocketQueenBets = [];
     if (!Array.isArray(local.rocketQueenHistory)) local.rocketQueenHistory = [];
@@ -1845,7 +1845,7 @@ TP.API = (function () {
     ensureRocketQueen();
     const s = Math.round(Number(stake) * 100) / 100;
     if (!Number.isFinite(s) || s < 1 || s > TP_CONFIG.MAX_BET) return { ok: false, msg: `Bet must be ₹1 – ₹${TP_CONFIG.MAX_BET.toLocaleString('en-IN')}.` };
-    if (local.user.balance < s) return { ok: false, msg: 'Insufficient virtual balance.' };
+    if (local.user.balance < s) return { ok: false, msg: 'Insufficient balance.' };
     local.user.balance = Math.round((local.user.balance - s) * 100) / 100;
     const bet = {
       id: TP.Fmt.uid('rq'),
@@ -1932,7 +1932,7 @@ TP.API = (function () {
     if (!Number.isFinite(s) || s < TP_CONFIG.MIN_BET || s > TP_CONFIG.MAX_BET) {
       return { ok: false, msg: `Bet must be ₹${TP_CONFIG.MIN_BET} – ₹${TP_CONFIG.MAX_BET.toLocaleString('en-IN')}.` };
     }
-    if (local.user.balance < s) return { ok: false, msg: 'Insufficient virtual balance.' };
+    if (local.user.balance < s) return { ok: false, msg: 'Insufficient balance.' };
     local.user.balance = Math.round((local.user.balance - s) * 100) / 100;
     const bet = {
       id: TP.Fmt.uid(String(game || 'arc').slice(0, 2)),
@@ -2110,8 +2110,8 @@ TP.API = (function () {
     getChart,
     getMyHistory,
     placeBet,
-    addDemoCoins: addDemoCoinsTracked,
-    moveDemoVault,
+    addBalance: addBalanceTracked,
+    moveSafe,
     getBonusSummary,
     getRewardConfig,
     updateRewardConfig,
@@ -2201,7 +2201,7 @@ TP.API = (function () {
     getLanguage,
     setLanguage,
     submitFeedback,
-    resetDemoAccount,
+    resetAccount,
     getAviatorHistory,
     setAviatorHistory,
     getAviatorBets,

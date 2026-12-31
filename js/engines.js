@@ -249,7 +249,7 @@ TP.Engines = (function () {
     mainBtn.addEventListener('click', () => {
       if (phase === 'flying') { cashSlot(0); return; }
       const totalNeed = game.variant === 'dual' ? stake * 2 : stake;
-      if (TP.API.getUser().balance < totalNeed) return TP.UI.showToast('Insufficient virtual balance.', 'error');
+      if (TP.API.getUser().balance < totalNeed) return TP.UI.showToast('Insufficient balance.', 'error');
       slots.forEach((s) => {
         const d = TP.API.debitArcadeBet({ game: game.slug, title: `${game.name} S${s.id}`, detail: game.twist, stake });
         if (d.ok) { s.betId = d.bet.id; s.cashed = false; s.stake = stake; }

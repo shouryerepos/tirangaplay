@@ -40,8 +40,8 @@ All games are on the `#home` lobby with horizontal sliders and 2:3 portrait artw
 
 ## 4. Wallet, Deposits & Rewards
 - **Starting balance:** `₹0.00` (`START_BALANCE: 0` in `js/config.js`; no default welcome ₹500).
-- **Deposits / Free Top-Ups:** **Paused / Disabled** (`DEPOSITS_ENABLED: false` in `js/config.js`, enforced in `js/api.js`, `js/account-ui.js`, and `js/app.js`).
-- **Account Hub (`#account`):** Redesigned matte obsidian layout — `Account` header + notifications bell, initials avatar with amber ring, uppercase name + `VIP` badge + UID copy, balance card (`Add coins`, `Wallet details`, integrated `Vault` row), 4-column History grid (`Games`, `All`, `Top-ups`, `Vault`), preferences (`Gifts`, `Top-up coupons`, `Game statistics`, `Language`), 3×2 Help & Settings grid, `Log out`.
+- **Deposits / Withdrawals:** UI is staged; both remain disabled while `GATEWAY_LIVE` is `false`.
+- **Account Hub (`#account`):** Redesigned matte obsidian layout — `Account` header + notifications bell, initials avatar with amber ring, uppercase name + `VIP` badge + UID copy, balance card (`Deposit`, `Withdraw`, wagering progress), 4-column History grid (`Games`, `All`, `Top-ups`, `Vault`), preferences (`Gifts`, `Deposit coupons`, `Game statistics`, `Language`), 3×2 Help & Settings grid, `Log out`.
 - **Unified History (`#account/history/{all|games|topups|vault}`):** Filterable live transaction log with amber active chips and `#7EE2A8` positive amounts.
 - **Activity (`#activity`):** Flush sticky header, live `Claim all`, `Deposit bonus`, `Betting rebate`, `Loss back`, `Daily deposit`, `Gift Code`, `Check-In`, `Missions`, and filterable claims History. (5× wagering lock and Invite/Reward Wheel were removed.)
 

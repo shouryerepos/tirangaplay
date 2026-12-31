@@ -258,7 +258,7 @@ TP.PlinkoUI = (function () {
         renderHistory();
         if (b.rowCount === rows) flashBin(b.bin);
         if (mult >= 2) TP.Sound.cashout();
-        else if (mult >= 1) TP.Sound.coin();
+        else if (mult >= 1) TP.Sound.balance();
         continue;
       }
 

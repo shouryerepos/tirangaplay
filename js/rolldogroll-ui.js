@@ -292,7 +292,7 @@ TP.RollDogRollUI = (function () {
               resultText: ev.payout > 0 ? `Won ${TP.Fmt.money(ev.payout)}` : `${lastWays} Ways`
             });
           } else if (ev.payout > 0) {
-            TP.API.addDemoCoins(ev.payout, 'Roll Dog Roll Free Spin Win');
+            TP.API.addBalance(ev.payout, 'Roll Dog Roll Free Spin Win');
           }
           if (ev.payout > 0 || ev.bonusCount >= 3) {
             TP.Sound.cashout();

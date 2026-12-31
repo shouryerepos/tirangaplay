@@ -357,7 +357,7 @@ TP.Sound = (function () {
     tap: () => tone(520, 0.045, 'triangle', 0.025),
     tick: () => tone(780, 0.05, 'sine', 0.03),
     lockTick: () => tone(940, 0.08, 'square', 0.022),
-    coin: () => { tone(660, 0.08, 'sine', 0.04); setTimeout(() => tone(990, 0.14, 'sine', 0.04), 60); },
+    balance: () => { tone(660, 0.08, 'sine', 0.04); setTimeout(() => tone(990, 0.14, 'sine', 0.04), 60); },
     win: () => { tone(523, 0.1, 'triangle', 0.05); setTimeout(() => tone(659, 0.1, 'triangle', 0.05), 80); setTimeout(() => tone(784, 0.22, 'triangle', 0.05), 160); },
     cashout: () => {
       if (!enabled) return;

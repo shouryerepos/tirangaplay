@@ -49,7 +49,7 @@ TP.LuckyJetUI = (function () {
     ['Vikas_X', '#10b981', 700]
   ];
 
-  const DEMO_TOP = [
+  const PREVIEW_TOP = [
     { user: 'JetAce01', bet: 15470, mult: 1.50, win: 23205.00, scope: 'day', col: '#8b5cf6' },
     { user: 'SkyKing7', bet: 2810, mult: 7.27, win: 20428.70, scope: 'month', col: '#f59e0b' },
     { user: 'Nova_99', bet: 5000, mult: 2.42, win: 12100.00, scope: 'month', col: '#3b82f6' },
@@ -136,7 +136,7 @@ TP.LuckyJetUI = (function () {
           phaseStartMs: phStart,
           flyingAtMs: flyStart,
           crashPoint: cp,
-          commitHash: TP.RNG.fakeHash(`lj_demo:${rid}:${cp.toFixed(2)}`)
+          commitHash: TP.RNG.fakeHash(`lj_preview:${rid}:${cp.toFixed(2)}`)
         };
         break;
       }
@@ -153,7 +153,7 @@ TP.LuckyJetUI = (function () {
         phaseStartMs: now,
         flyingAtMs: now + WAIT_MS,
         crashPoint: cp,
-        commitHash: TP.RNG.fakeHash(`lj_demo:${rid}:${cp.toFixed(2)}`)
+        commitHash: TP.RNG.fakeHash(`lj_preview:${rid}:${cp.toFixed(2)}`)
       };
     }
     const hist = [...histCur].reverse();
@@ -326,7 +326,7 @@ TP.LuckyJetUI = (function () {
         scope: 'day',
         col: '#12b76a'
       }));
-      const list = [...myWins, ...DEMO_TOP].filter((item) => {
+      const list = [...myWins, ...PREVIEW_TOP].filter((item) => {
         if (topWindow === 'day') return item.scope === 'day';
         if (topWindow === 'month') return item.scope === 'day' || item.scope === 'month';
         return true;

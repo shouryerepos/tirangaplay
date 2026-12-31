@@ -2,8 +2,8 @@
    TirangaPlay · Chicken Road 2 — Lane-by-Lane Crossing Game
    4 difficulty levels (Easy, Medium, Hard, Hardcore), exact Hard curve
    matching user screenshots, fair 96.0% RTP Web Crypto RNG per step,
-   side-scrolling tunnel highway, golden coins, fiery grate bursts,
-   CASH OUT + GO dual controls, and virtual-coin persistence.
+   side-scrolling tunnel highway, golden rewards, fiery grate bursts,
+   CASH OUT + GO dual controls, and local-balance persistence.
    ===================================================================== */
 window.TP = window.TP || {};
 
@@ -102,7 +102,7 @@ TP.ChickenRoad2UI = (function () {
       if (isEmber) cls.push('ember');
 
       const discInner = isPassed
-        ? `<span style="font-size:20px;line-height:1">🪙</span><span class="cr2-coin-sub">${formatMult(m)}</span>`
+        ? `<span style="font-size:20px;line-height:1">🪙</span><span class="cr2-balance-sub">${formatMult(m)}</span>`
         : `<span>${formatMult(m)}</span>`;
 
       return `
@@ -291,7 +291,7 @@ TP.ChickenRoad2UI = (function () {
       body: `
         <div class="text-sm" style="line-height:1.55;color:#cbd5e1">
           <p><strong>How to play:</strong> Pick your stake and difficulty (<code>Easy</code>, <code>Medium</code>, <code>Hard</code>, or <code>Hardcore</code>), then tap <strong>PLAY</strong>. Hop lane-by-lane across the road grates.</p>
-          <p style="margin-top:8px">Every safe step turns the lane into a golden coin and unlocks the next multiplier. Tap <strong>CASH OUT</strong> anytime or <strong>GO</strong> to keep going. Spacebar also hops on desktop!</p>
+          <p style="margin-top:8px">Every safe step turns the lane into a golden balance and unlocks the next multiplier. Tap <strong>CASH OUT</strong> anytime or <strong>GO</strong> to keep going. Spacebar also hops on desktop!</p>
           <p style="margin-top:8px"><strong>Fair Math:</strong> Every step uses Web Crypto RNG calibrated to <strong>96.0% RTP</strong> across all 4 risk levels.</p>
           <p style="margin-top:8px;color:#93a2cd">Real money gaming · 18+ only.</p>
         </div>

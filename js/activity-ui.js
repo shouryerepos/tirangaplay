@@ -8,7 +8,7 @@ window.TP = window.TP || {};
 TP.ActivityUI = (function () {
   const ICONS = {
     back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
-    coins: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="6"/><circle cx="15" cy="15" r="6"/></svg>',
+    wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 15h.01"/></svg>',
     percent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z"/></svg>',
@@ -57,11 +57,11 @@ TP.ActivityUI = (function () {
         title: 'Deposit bonus',
         desc: `${t.depositBonus.pctRate}% extra on every deposit (max ₹${t.depositBonus.cap})`,
         reward: t.depositBonus.reward > 0 ? TP.Fmt.money(t.depositBonus.reward) : `Max ₹${t.depositBonus.cap}`,
-        icon: ICONS.coins,
+        icon: ICONS.wallet,
         done: false,
         canClaim: t.depositBonus.canClaim,
-        chip: t.depositBonus.canClaim ? 'Ready to claim' : 'Add coins to unlock',
-        goLabel: 'Add Coins',
+        chip: t.depositBonus.canClaim ? 'Ready to claim' : 'Deposit to unlock',
+        goLabel: 'Deposit',
         goHash: 'account/deposit',
         claimFn: () => TP.API.claimDepositBonus()
       },
@@ -104,7 +104,7 @@ TP.ActivityUI = (function () {
         canClaim: t.dailyDeposit.canClaim,
         streak: t.dailyDeposit.streak,
         chip: t.dailyDeposit.canClaim ? 'Streak ready' : `Day ${Math.min(7, t.dailyDeposit.streak + 1)} of 7`,
-        goLabel: 'Add Coins',
+        goLabel: 'Deposit',
         goHash: 'account/deposit',
         status: t.dailyDeposit.claimed ? `Day ${Math.max(1, t.dailyDeposit.streak)} of 7 claimed` : '',
         claimFn: () => TP.API.claimDailyDeposit()
@@ -257,7 +257,7 @@ TP.ActivityUI = (function () {
         if (!item) return;
         try {
           const res = item.claimFn();
-          TP.Sound.coin();
+          TP.Sound.balance();
           TP.UI.showToast(`Claimed ${TP.Fmt.money(typeof res === 'object' ? res.amount : res)}!`, 'success');
           renderHub(root);
         } catch (err) {
@@ -280,7 +280,7 @@ TP.ActivityUI = (function () {
           } catch { /* */ }
         }
         if (count > 0) {
-          TP.Sound.coin();
+          TP.Sound.balance();
           TP.UI.showToast(`Claimed ${count} reward${count === 1 ? '' : 's'} (${TP.Fmt.money(totalClaimed)})!`, 'success');
           renderHub(root);
         } else {
@@ -326,7 +326,7 @@ TP.ActivityUI = (function () {
     root.querySelectorAll('[data-mclaim]').forEach((b) => b.addEventListener('click', () => {
       try {
         const r = TP.API.claimMission(b.dataset.mclaim);
-        TP.Sound.coin();
+        TP.Sound.balance();
         TP.UI.showToast(`Claimed ₹${r}!`, 'success');
         renderAward(root);
       } catch (e) { TP.UI.showToast(e.message, 'error'); }
@@ -360,7 +360,7 @@ TP.ActivityUI = (function () {
     root.querySelector('#gfSubmit').addEventListener('click', () => {
       try {
         const res = TP.API.redeemCode(root.querySelector('#gfInput').value);
-        TP.Sound.coin();
+        TP.Sound.balance();
         TP.UI.showToast(`Redeemed ₹${res.amount}!`, 'success');
         renderGifts(root);
       } catch (e) { TP.UI.showToast(e.message, 'error'); }
@@ -394,7 +394,7 @@ TP.ActivityUI = (function () {
     if (btn) btn.addEventListener('click', () => {
       try {
         const amt = TP.API.claimDailyCheckIn();
-        TP.Sound.coin();
+        TP.Sound.balance();
         TP.UI.showToast(`Checked in! +₹${amt}`, 'success');
         renderAttendance(root);
       } catch (e) { TP.UI.showToast(e.message, 'error'); }

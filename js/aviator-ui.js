@@ -107,7 +107,7 @@ TP.AviatorUI = (function () {
     ['1***0', '#f14a3f'], ['1***2', '#0ea5e9'], ['1***6', '#ec4899'], ['1***1', '#14b8a6'],
     ['1***4', '#eab308'], ['1***7', '#6366f1']
   ];
-  const DEMO_TOP = [
+  const PREVIEW_TOP = [
     { user: '1***2', date: '26-12-30', bet: 360, mult: 908.94, win: 327218.40, max: 932.65, rounds: 412, winScope: 'day', col: '#f59e0b' },
     { user: '1***1', date: '26-12-30', bet: 970, mult: 824.74, win: 799997.80, max: 932.65, rounds: 289, winScope: 'day', col: '#ec4899' },
     { user: '1***9', date: '26-12-30', bet: 20, mult: 757.24, win: 15144.80, max: 932.65, rounds: 194, winScope: 'month', col: '#10b981' },
@@ -147,7 +147,7 @@ TP.AviatorUI = (function () {
     return Math.max(1.01, Math.min(MAX_MULT, m));
   }
 
-  function computeDemoEpochHistory(epochId) {
+  function computePreviewEpochHistory(epochId) {
     const arr = [];
     let t = 0;
     let seq = 0;
@@ -160,7 +160,7 @@ TP.AviatorUI = (function () {
     return arr;
   }
 
-  function getDemoClockSnapshot(nowMs) {
+  function getPreviewClockSnapshot(nowMs) {
     const now = typeof nowMs === 'number' ? nowMs : Date.now();
     const epochId = Math.floor(now / EPOCH_MS);
     const epochStart = epochId * EPOCH_MS;
@@ -197,7 +197,7 @@ TP.AviatorUI = (function () {
           flyingAtMs: flyStart,
           crashPoint: cp,
           flyDur,
-          commitHash: TP.RNG.fakeHash(`av_demo:${rid}:${cp.toFixed(2)}`),
+          commitHash: TP.RNG.fakeHash(`av_preview:${rid}:${cp.toFixed(2)}`),
           seq
         };
         break;
@@ -217,14 +217,14 @@ TP.AviatorUI = (function () {
         flyingAtMs: now + WAIT_MS,
         crashPoint: cp,
         flyDur: durationForCrash(cp),
-        commitHash: TP.RNG.fakeHash(`av_demo:${rid}:${cp.toFixed(2)}`),
+        commitHash: TP.RNG.fakeHash(`av_preview:${rid}:${cp.toFixed(2)}`),
         seq
       };
     }
 
     const hist = [...histCur].reverse();
     if (hist.length < 54) {
-      const prev = computeDemoEpochHistory(epochId - 1).reverse();
+      const prev = computePreviewEpochHistory(epochId - 1).reverse();
       for (const v of prev) {
         if (hist.length >= 54) break;
         hist.push(v);
@@ -395,7 +395,7 @@ TP.AviatorUI = (function () {
           winScope: 'day',
           col: '#12c173'
         }));
-      const pool = [...myWins, ...DEMO_TOP];
+      const pool = [...myWins, ...PREVIEW_TOP];
       const filtered = pool.filter((item) => {
         if (topWindow === 'day') return item.winScope === 'day';
         if (topWindow === 'month') return item.winScope === 'day' || item.winScope === 'month';
@@ -944,8 +944,8 @@ TP.AviatorUI = (function () {
     ctx.restore();
   }
 
-  function stepDemoClock(serverNow) {
-    const snap = getDemoClockSnapshot(serverNow);
+  function stepPreviewClock(serverNow) {
+    const snap = getPreviewClockSnapshot(serverNow);
     const isNewRound = snap.roundId !== lastHandledRoundId;
     const prevPhase = phase;
     roundId = snap.roundId;
@@ -1007,7 +1007,7 @@ TP.AviatorUI = (function () {
 
     const serverNow = TP.API.getServerNow();
     if (!TP.API.isLive) {
-      stepDemoClock(serverNow);
+      stepPreviewClock(serverNow);
     }
 
     const canvas = mountedRoot.querySelector('#avCanvas');
@@ -1350,7 +1350,7 @@ TP.AviatorUI = (function () {
     } else {
       lastHandledRoundId = 0;
       lastCrashRoundId = 0;
-      stepDemoClock(TP.API.getServerNow());
+      stepPreviewClock(TP.API.getServerNow());
     }
 
     renderHistoryStrip();
@@ -1389,7 +1389,7 @@ TP.AviatorUI = (function () {
 
   function getLatestMult() {
     if (TP.API.isLive) return historyCache[0] || TP.API.getAviatorHistory()[0] || 1.00;
-    const snap = getDemoClockSnapshot(TP.API.getServerNow());
+    const snap = getPreviewClockSnapshot(TP.API.getServerNow());
     return snap.history[0] || 1.00;
   }
 

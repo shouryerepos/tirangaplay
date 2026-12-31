@@ -1,7 +1,7 @@
 {
   "name": "tiranga-play-wingo-server",
   "version": "1.0.0",
-  "description": "Server-authoritative continuous Win Go backend (Node.js + Express + Neon PostgreSQL) with a virtual balance ledger.",
+  "description": "Server-authoritative continuous Win Go backend (Node.js + Express + Neon PostgreSQL) with a local balance ledger.",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

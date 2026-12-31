@@ -147,7 +147,7 @@ TP.UI = (function () {
   function balPillHTML(balance, showMode) {
     const syncCls = TP.API.isLive ? 'live' : '';
     const syncLbl = TP.API.isLive ? 'LIVE' : '';
-    return `<button type="button" class="bal-pill" data-go="account" aria-label="Account balance ${TP.Fmt.money(balance)}">${showMode && syncLbl ? `<span class="bal-mode ${syncCls}" title="Connected to live backend server">${syncLbl}</span>` : ''}<span class="coin">₹</span><span data-bal>${TP.Fmt.money(balance)}</span></button>`;
+    return `<button type="button" class="bal-pill" data-go="account" aria-label="Account balance ${TP.Fmt.money(balance)}">${showMode && syncLbl ? `<span class="bal-mode ${syncCls}" title="Connected to live backend server">${syncLbl}</span>` : ''}<span class="balance">₹</span><span data-bal>${TP.Fmt.money(balance)}</span></button>`;
   }
 
   function topBar({ title, back, rightBadge }) {
@@ -190,80 +190,15 @@ TP.UI = (function () {
     });
   }
 
-  function openAddCoinsDialog() {
-    if (TP_CONFIG.DEPOSITS_ENABLED === false) {
-      openDialog({
-        title: 'Deposits Paused',
-        body: '<p class="text-sm text-muted">Deposits are currently disabled.</p>',
-        foot: '<button type="button" class="btn btn-primary w-full" id="acClose">OK</button>',
-        onMount(d, close) {
-          d.querySelector('#acClose').addEventListener('click', close);
-        }
-      });
-      return;
-    }
-    openDialog({
-      title: 'Add Coins',
-      body: `
-        <p class="text-xs text-muted mb-2">Virtual, non-redeemable coins only. No real money or payment required.</p>
-        <div class="field"><label class="field-label" for="acAmt">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="acAmt" inputmode="numeric" pattern="[0-9]*" value="100" min="10" max="50000" autofocus></div></div>
-        <div class="field"><label class="field-label" for="acNote">Note (optional)</label><div class="input-wrap"><input type="text" id="acNote" placeholder="Top-up"></div></div>
-      `,
-      foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="acCancel">Cancel</button><button type="button" class="btn btn-green" style="flex:1.4" id="acSubmit">Add Coins</button>`,
-      onMount(d, close) {
-        d.querySelector('#acCancel').addEventListener('click', close);
-        d.querySelector('#acSubmit').addEventListener('click', async () => {
-          const btn = d.querySelector('#acSubmit');
-          btn.disabled = true;
-          try {
-            const amt = Number(d.querySelector('#acAmt').value) || 0;
-            const note = (d.querySelector('#acNote').value || '').trim();
-            await TP.API.addDemoCoins(amt, note);
-            TP.Sound.coin();
-            showToast(`Added ${TP.Fmt.money(amt)} coins!`, 'success');
-            close();
-          } catch (err) {
-            showToast(err.message || 'Deposits are currently paused.', 'error');
-          } finally {
-            btn.disabled = false;
-          }
-        });
-      }
-    });
+  function openDepositScreen() {
+    TP.App.go('account/deposit');
   }
 
   function openVaultDialog() {
-    openDialog({
-      title: 'Vault Transfer',
-      body: `
-        <p class="text-xs text-muted mb-2">Available balance: <strong class="text-gold">${TP.Fmt.money(TP.API.getUser().balance)}</strong></p>
-        <p class="text-xs text-muted mb-2">Moves funds out of your play balance into your Vault.</p>
-        <div class="field"><label class="field-label" for="dvAmt">Amount (₹)</label><div class="input-wrap"><span class="input-prefix">₹</span><input type="number" id="dvAmt" inputmode="numeric" pattern="[0-9]*" value="100" min="10" autofocus></div></div>
-        <div class="field"><label class="field-label" for="dvLbl">Label</label><div class="input-wrap"><input type="text" id="dvLbl" value="Vault"></div></div>
-      `,
-      foot: `<button type="button" class="btn btn-ghost" style="flex:1" id="dvCancel">Cancel</button><button type="button" class="btn btn-orange" style="flex:1.4" id="dvSubmit">Move to Vault</button>`,
-      onMount(d, close) {
-        d.querySelector('#dvCancel').addEventListener('click', close);
-        d.querySelector('#dvSubmit').addEventListener('click', async () => {
-          const btn = d.querySelector('#dvSubmit');
-          btn.disabled = true;
-          try {
-            const amt = Number(d.querySelector('#dvAmt').value) || 0;
-            const lbl = (d.querySelector('#dvLbl').value || '').trim() || 'Vault';
-            await TP.API.moveDemoVault(amt, lbl);
-            showToast(`Moved ${TP.Fmt.money(amt)} to Vault!`, 'success');
-            close();
-          } catch (err) {
-            showToast(err.message || 'Transfer failed.', 'error');
-          } finally {
-            btn.disabled = false;
-          }
-        });
-      }
-    });
+    TP.App.go('account/withdraw');
   }
 
-  return { LOGO_SVG, toast, showToast, openSheet, closeSheet, haptic, animateBalance, openDialog, balPillHTML, topBar, bindTopBar, openInfoDialog, openAddCoinsDialog, openVaultDialog };
+  return { LOGO_SVG, toast, showToast, openSheet, closeSheet, haptic, animateBalance, openDialog, balPillHTML, topBar, bindTopBar, openInfoDialog, openDepositScreen, openVaultDialog };
 })();
 
 TP.App = (function () {
@@ -474,7 +409,7 @@ TP.App = (function () {
           clerkJwt = await clerk.session.getToken();
         }
         await TP.API.loginEmail(email, clerkJwt ? { clerkJwt } : undefined);
-        TP.Sound.coin();
+        TP.Sound.balance();
         TP.UI.showToast('Welcome to TirangaPlay!', 'success');
         go('home');
       } catch (err) {
@@ -1095,7 +1030,7 @@ TP.App = (function () {
           <button type="button" class="btn btn-orange btn-sm" id="prCopy" style="min-height:44px;padding:0 18px">Copy Invite Code</button>
         </div>
         <div class="card mt-3">
-          <strong class="text-sm">Virtual Rebate Preview</strong>
+          <strong class="text-sm">Referral Rebate Rates</strong>
           <div class="ledger-row mt-2"><span>Tier 1 · Direct</span><strong class="text-green">0.85%</strong></div>
           <div class="ledger-row"><span>Tier 2 · Sub</span><strong class="text-green">0.45%</strong></div>
           <div class="ledger-row" style="margin-bottom:0"><span>Tier 3 · Team</span><strong class="text-green">0.25%</strong></div>
