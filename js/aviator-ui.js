@@ -517,8 +517,6 @@ TP.AviatorUI = (function () {
     if (!s) return;
     crashPoint = Number(s.crashPoint) || crashPoint;
     secretSeed = s.secretSeed || '';
-    const hadActive = panels.some((p) => p.state === 'active');
-    if (hadActive) TP.Sound.loss();
     applyServerState(s);
     TP.API.refreshUser().catch(() => {});
     syncRemoteMyBets();
@@ -680,7 +678,7 @@ TP.AviatorUI = (function () {
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(280, Math.round(rect.width || 380));
     const h = Math.max(170, Math.round(rect.height || 196));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     const targetW = Math.round(w * dpr);
     const targetH = Math.round(h * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -692,255 +690,135 @@ TP.AviatorUI = (function () {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    // Base dark canvas
-    ctx.fillStyle = '#06080d';
+    const t = performance.now() / 1000;
+    const ox = 5, oy = h - 4;
+    ctx.fillStyle = '#030305';
     ctx.fillRect(0, 0, w, h);
-
-    // Atmospheric radial glow behind multiplier (bright cyan-blue <2x, violet 2-10x, magenta >=10x)
-    const cx = w * 0.56;
-    const cy = h * 0.46;
-    const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w, h) * 0.62);
-    if (phase === 'crashed') {
-      glow.addColorStop(0, 'rgba(186, 28, 52, 0.52)');
-      glow.addColorStop(0.5, 'rgba(92, 14, 28, 0.24)');
-      glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
-    } else if (m >= 10 && phase === 'flying') {
-      glow.addColorStop(0, 'rgba(202, 42, 138, 0.56)');
-      glow.addColorStop(0.5, 'rgba(88, 22, 92, 0.24)');
-      glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
-    } else if (m >= 2 && phase === 'flying') {
-      glow.addColorStop(0, 'rgba(124, 62, 238, 0.54)');
-      glow.addColorStop(0.5, 'rgba(56, 30, 118, 0.24)');
-      glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
-    } else {
-      glow.addColorStop(0, 'rgba(72, 198, 238, 0.64)');
-      glow.addColorStop(0.45, 'rgba(22, 112, 152, 0.36)');
-      glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
-    }
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, w, h);
-
-    const ox = w >= 640 ? 34 : 22;
-    const oy = h - (w >= 640 ? 30 : 22);
-
-    // Rotating sunburst beams anchored bottom-left
+    // Nearly black, slow rotating fan with a focused pool of light.
     ctx.save();
     ctx.translate(ox, oy);
-    ctx.rotate(sunAngle);
-    const rayCount = 24;
-    const rayR = Math.hypot(w, h) * 1.15;
-    for (let i = 0; i < rayCount; i++) {
-      const a0 = (i / rayCount) * Math.PI * 2;
-      const a1 = a0 + (Math.PI / rayCount) * 0.9;
-      ctx.beginPath();
+    ctx.rotate(sunAngle * 0.16);
+    const radius = Math.hypot(w, h);
+    const step = Math.PI / 19;
+    ctx.fillStyle = '#0f0f13';
+    ctx.beginPath();
+    for (let i = 0; i < 38; i++) {
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, rayR, a0, a1);
+      ctx.arc(0, 0, radius, i * step, (i + 0.48) * step);
       ctx.closePath();
-      ctx.fillStyle = phase === 'flying' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.04)';
-      ctx.fill();
     }
+    ctx.fill();
     ctx.restore();
-
-    // Subtle night sky stars & glowing moon behind flight curve
-    const nowT = performance.now() * 0.001;
-    const starSeeds = [
-      [0.09, 0.22, 1.3], [0.18, 0.14, 1.0], [0.27, 0.30, 1.5], [0.36, 0.12, 1.1],
-      [0.48, 0.20, 1.2], [0.58, 0.11, 1.4], [0.69, 0.26, 1.0], [0.78, 0.15, 1.6],
-      [0.86, 0.28, 1.1], [0.92, 0.18, 1.3], [0.43, 0.36, 1.0], [0.72, 0.38, 1.2]
-    ];
-    for (let i = 0; i < starSeeds.length; i++) {
-      const [sx, sy, sr] = starSeeds[i];
-      const twinkle = 0.32 + 0.52 * (0.5 + 0.5 * Math.sin(nowT * (1.8 + (i % 3) * 0.7) + i * 2.1));
-      ctx.fillStyle = `rgba(232, 244, 255, ${twinkle.toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(sx * w, sy * h, sr, 0, Math.PI * 2);
-      ctx.fill();
+    if (phase === 'flying') {
+      const rgb = m < 2 ? '24,166,243' : m < 10 ? '142,63,246' : '237,35,134';
+      ctx.save();
+      ctx.translate(w / 2, h * 0.49);
+      ctx.scale(w, h);
+      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.45);
+      glow.addColorStop(0, 'rgba(' + rgb + ',0.69)');
+      glow.addColorStop(0.42, 'rgba(' + rgb + ',0.24)');
+      glow.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(-0.5, -0.49, 1, 1);
+      ctx.restore();
     }
-    const moonR = w >= 640 ? 28 : 20;
-    const moonX = w * 0.14;
-    const moonY = h * 0.23;
-    const moonHalo = ctx.createRadialGradient(moonX, moonY, moonR * 0.4, moonX, moonY, moonR * 2.4);
-    moonHalo.addColorStop(0, 'rgba(218, 232, 255, 0.28)');
-    moonHalo.addColorStop(1, 'rgba(218, 232, 255, 0)');
-    ctx.fillStyle = moonHalo;
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, moonR * 2.4, 0, Math.PI * 2);
-    ctx.fill();
-    const moonBody = ctx.createRadialGradient(moonX - moonR * 0.28, moonY - moonR * 0.28, moonR * 0.15, moonX, moonY, moonR);
-    moonBody.addColorStop(0, '#f4f7ff');
-    moonBody.addColorStop(0.7, '#b9c8e8');
-    moonBody.addColorStop(1, '#7e90b8');
-    ctx.fillStyle = moonBody;
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(108, 122, 158, 0.28)';
-    ctx.beginPath(); ctx.arc(moonX - moonR * 0.22, moonY + moonR * 0.18, moonR * 0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(moonX + moonR * 0.26, moonY - moonR * 0.16, moonR * 0.13, 0, Math.PI * 2); ctx.fill();
-
-    // Drifting low misty cloud layer along the horizon
-    const cloudSpeed = phase === 'flying' ? 24 : 7;
-    const cloudDrift = (nowT * cloudSpeed) % (w + 220);
-    ctx.fillStyle = phase === 'crashed' ? 'rgba(92, 26, 40, 0.30)' : 'rgba(28, 38, 64, 0.42)';
-    for (let c = 0; c < 7; c++) {
-      const baseX = (((c * ((w + 220) / 7)) - cloudDrift) + (w + 220) * 3) % (w + 220) - 110;
-      const baseY = oy - 6 - ((c % 3) * 5);
-      const rx = w >= 640 ? 60 : 42;
-      const ry = w >= 640 ? 24 : 16;
-      ctx.beginPath();
-      ctx.ellipse(baseX, baseY, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Axis ticks (cyan left, warm cream bottom)
-    const yTicks = w >= 640 ? 9 : 7;
-    const xTicks = w >= 640 ? 11 : 7;
-    const ySpan = oy - 12;
-    const yStep = ySpan / yTicks;
-    const yOff = phase === 'flying' ? ((performance.now() * 0.035) % yStep) : 0;
-    for (let i = 0; i < yTicks; i++) {
-      const yy = oy - ((i * yStep + yOff) % ySpan) - 4;
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(ox * 0.42, yy, w >= 640 ? 2.2 : 1.9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const xSpan = w - ox - 16;
-    const xStep = xSpan / xTicks;
-    const xOff = phase === 'flying' ? ((performance.now() * 0.05) % xStep) : 0;
-    for (let i = 0; i < xTicks; i++) {
-      const xx = ox + ((i * xStep - xOff + xSpan) % xSpan) + 6;
-      ctx.fillStyle = '#fef3c7';
-      ctx.beginPath();
-      ctx.arc(xx, h - (w >= 640 ? 12 : 9), w >= 640 ? 2.2 : 1.9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const pScale = w >= 900 ? 1.5 : w >= 640 ? 1.32 : 1.1;
-
+    const scale = Math.min(w * 0.285 / 170, h / 310, 1.18);
+    const parkedX = ox + 87 * scale;
+    const parkedY = oy - 34 * scale;
     if (phase === 'waiting') {
-      drawPlane(ctx, ox + 30 * pScale, oy - 10 * pScale, -0.04, pScale);
+      drawPlane(ctx, parkedX, parkedY, -0.035, scale, t);
       return;
     }
 
-    const prog = Math.min(1, Math.log(Math.max(1, m)) / Math.log(8));
-    const endX = ox + 20 + prog * (w - ox - (w >= 640 ? 140 : 88));
-    const endY = oy - 6 - Math.pow(prog, 1.3) * (h - (w >= 640 ? 110 : 68));
-    const cpX = ox + (endX - ox) * 0.56;
-    const cpY = oy - 2;
-
+    // Stay below the readout during launch, then climb and bank at the right.
+    const age = Math.log(Math.max(1, m));
+    const u = Math.min(1, age / 1.12);
+    const progress = 1 - (1-u) ** 2;
+    const cruise = Math.max(0, age - 1.12);
+    const wave = (1 - Math.cos(cruise * 4.2)) / 2;
+    const x = parkedX + (w - 96 * scale - parkedX) * (1 - (1-u) ** 5);
+    const y = parkedY - (parkedY - 57 * scale) * progress ** 3 + wave * h * 0.48;
+    const angle = -0.035 - 0.20 * Math.sin(Math.PI * progress) + 0.08 * Math.sin(cruise * 4.2);
     if (phase === 'flying') {
-      // Vibrant crimson area fill underneath curve
-      ctx.beginPath();
-      ctx.moveTo(ox, oy);
-      ctx.quadraticCurveTo(cpX, cpY, endX, endY);
-      ctx.lineTo(endX, oy);
+      const tx = x - 34 * scale, ty = y + 19 * scale;
+      const curve = () => {
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.quadraticCurveTo(ox + (tx - ox) * 0.57, oy, tx, ty);
+      };
+      curve();
+      ctx.lineTo(tx, oy);
       ctx.closePath();
-      const fill = ctx.createLinearGradient(0, endY, 0, oy);
-      fill.addColorStop(0, 'rgba(235, 38, 62, 0.68)');
-      fill.addColorStop(1, 'rgba(195, 24, 46, 0.44)');
-      ctx.fillStyle = fill;
+      const shade = ctx.createLinearGradient(0, ty, 0, oy);
+      shade.addColorStop(0, 'rgba(255,0,55,.53)');
+      shade.addColorStop(1, 'rgba(245,0,43,.28)');
+      ctx.fillStyle = shade;
       ctx.fill();
-
-      // Bright red curve stroke leading right under the plane skid
-      ctx.beginPath();
-      ctx.moveTo(ox, oy);
-      ctx.quadraticCurveTo(cpX, cpY, endX, endY);
-      ctx.strokeStyle = '#ff2947';
-      ctx.lineWidth = w >= 640 ? 3.8 : 3.2;
+      curve();
+      ctx.strokeStyle = '#ff073c';
+      ctx.lineWidth = Math.max(3, 5.8 * scale);
       ctx.lineCap = 'round';
       ctx.stroke();
-
-      const wobble = Math.sin(performance.now() * 0.008) * (w >= 640 ? 3.2 : 2.2);
-      drawPlane(ctx, endX + 10 * pScale, endY - 7 * pScale + wobble, -0.14 - prog * 0.18, pScale);
-    } else if (phase === 'crashed') {
-      const fx = endX + 10 * pScale + flyAwayProg * (w * 0.55);
-      const fy = endY - 7 * pScale - flyAwayProg * (h * 0.45);
-      if (flyAwayProg < 1.15) drawPlane(ctx, fx, fy, -0.34, pScale);
+      drawPlane(ctx, x, y, angle, scale, t);
+    } else if (flyAwayProg < 1) {
+      drawPlane(ctx, x + flyAwayProg * w * 1.25, y - h * flyAwayProg * 0.65,
+        angle - flyAwayProg * 0.38, scale, t);
     }
   }
 
-  // Hollow-styled coral-red side-profile monoplane matching reference screenshot
-  function drawPlane(ctx, x, y, rot, scale) {
+  // Vector racing monoplane. All geometry is in the local fuselage frame.
+  function drawPlane(ctx, x, y, angle, scale, t) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.scale(scale || 1.1, scale || 1.1);
-
-    ctx.shadowColor = '#ff2d55';
-    ctx.shadowBlur = 11;
-
-    // 1. Horizontal bottom skid rail that sits cleanly on top of the red curve
-    ctx.strokeStyle = '#ff5474';
-    ctx.lineWidth = 2.0;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-27, 6.2);
-    ctx.lineTo(18, 5.2);
-    ctx.stroke();
-
-    // 2. Main stylized hollow-outlined crimson-coral body + swept tail fin
-    ctx.fillStyle = 'rgba(232, 42, 74, 0.28)';
-    ctx.strokeStyle = '#f84c6c';
-    ctx.lineWidth = 2.2;
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-26, 2.2);
-    ctx.quadraticCurveTo(-29, -8.5, -22, -9.2); // upturned tail tip
-    ctx.quadraticCurveTo(-18, -9.2, -16, -2);  // inner tail curve
-    ctx.quadraticCurveTo(-9, -2.5, -2, -2);    // rear spine
-    ctx.quadraticCurveTo(3, -8.8, 10, -6.4);   // cockpit hump
-    ctx.quadraticCurveTo(16, -5.2, 20, -4.5);  // forward hood
-    ctx.quadraticCurveTo(25, -3.5, 24.5, 1.5); // rounded nose
-    ctx.quadraticCurveTo(24, 5.4, 15.5, 5.8);  // chin
-    ctx.lineTo(-19.5, 5.8);                    // belly
-    ctx.quadraticCurveTo(-25, 5.5, -26, 2.2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // 3. Diagonal solid coral swept wing wedge
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#f63e60';
-    ctx.beginPath();
-    ctx.moveTo(-11, -1.5);
-    ctx.quadraticCurveTo(-4, -9.5, 4.5, -6.2);
-    ctx.lineTo(12, 0.8);
-    ctx.quadraticCurveTo(-1, 3.6, -11, -1.5);
-    ctx.closePath();
-    ctx.fill();
-
-    // 4. Tail cutout stroke & ribbon stripe
-    ctx.strokeStyle = '#ff98ad';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-23.5, -5.5);
-    ctx.lineTo(-16.5, 2.5);
-    ctx.stroke();
-
-    // 5. Cockpit rounded window glint
-    ctx.fillStyle = 'rgba(255, 185, 198, 0.55)';
-    ctx.beginPath();
-    ctx.ellipse(9.5, -4, 4.2, 1.8, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 6. Dual-blade vertical spinning propeller + nose spinner
-    const t = performance.now() * 0.055;
-    const h1 = 6.5 + Math.abs(Math.sin(t)) * 10.5;
-    const h2 = 5.5 + Math.abs(Math.cos(t)) * 9.5;
-    ctx.fillStyle = 'rgba(255, 92, 122, 0.72)';
-    ctx.beginPath();
-    ctx.ellipse(26.2, -0.2, 2.2, h1, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 196, 208, 0.52)';
-    ctx.beginPath();
-    ctx.ellipse(26.2, -0.2, 1.4, h2, 0.16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffcfd8';
-    ctx.beginPath();
-    ctx.arc(25.2, 0, 2.1, 0, Math.PI * 2);
-    ctx.fill();
-
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    function paint(path, color) {
+      ctx.fillStyle = color;
+      ctx.fill(new Path2D(path));
+    }
+    function oval(x, y, rx, ry, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+    const red = ctx.createLinearGradient(0, -14, 0, 15);
+    red.addColorStop(0, '#ff5261');
+    red.addColorStop(0.35, '#ff0039');
+    red.addColorStop(0.72, '#da0029');
+    red.addColorStop(1, '#730420');
+    // Far wing, vertical stabilizer and undercarriage.
+    paint('M-5 -6 L-42 -31 Q-44 -36 -23 -34 L38 -9 Z', '#be0029');
+    paint('M-71 3 L-81 -23 Q-80 -28 -66 -26 L-40 -2 Z', '#ff0639');
+    paint('M-76 -14 L-60 -20 L-56 -16 L-74 -10 Z', '#ffadab');
+    paint('M1 7 L21 26 H26 L37 6 H32 L23 22 L8 6 Z', '#c5ced9');
+    oval(23, 25, 8, 8, '#161420');
+    oval(23, 25, 5, 5, '#f93248');
+    oval(23, 25, 2.5, 2.5, '#ffe3d0');
+    // Curved windscreen and bright canopy reflection.
+    paint('M-28 -6 Q-3 -39 19 -11 L22 -4 Z', '#9ccee5');
+    paint('M-24 -7 Q-1 -34 16 -10 L20 -5 Z', '#172840');
+    paint('M-17 -13 Q-7 -22 5 -18 L-7 -12 Z', '#e7ffff');
+    paint('M-78 1 Q-44 -3 -22 -10 Q12 -18 55 -12 L64 -7 L63 9 Q40 21 -13 12 L-70 7 Z', red);
+    paint('M-84 -1 L-50 -5 L-39 -1 L-70 6 L-86 3 Z', '#ff2042');
+    paint('M-59 2 Q-4 -8 45 -6 Q-4 -3 -23 4 L-3 3 L-21 7 Z', '#fff1df');
+    paint('M-16 -9 Q13 -16 51 -11 L48 -9 Q12 -12 -16 -7 Z', '#ff9496');
+    // Near wing, trim and engine cowl.
+    paint('M-4 3 Q24 -1 35 5 L-26 34 Q-33 36 -55 31 Z', '#950021');
+    paint('M-9 2 Q15 0 31 4 L-28 31 Q-39 33 -55 29 Z', '#ff0038');
+    paint('M-46 24 L-40 20 L-17 25 L-24 28 Z', '#fff1df');
+    paint('M-54 29 L-9 2 L5 2 L-47 28 Z', '#ff5365');
+    paint('M42 -13 L54 -12 L55 12 L43 14 Z', '#8e0022');
+    paint('M46 -13 L55 -12 L56 11 L47 13 Z', '#ff2444');
+    for (let i = 0; i < 3; i++) oval(29 + i*5, -2, 1.5, 3.6, '#73051a');
+    oval(62, 0, 6, 10, '#ff6970');
+    oval(70, 0, 6, 35, 'rgba(255,230,220,0.18)');
+    for (let i = 0; i < 4; i++) {
+      const a = t * 39 + i * Math.PI / 4;
+      oval(70, 0, 1.9, 4 + 32 * Math.abs(Math.sin(a)), i ? '#ffffff35' : '#ffede3bb');
+    }
+    oval(71, 0, 7, 5, '#ff183d');
+    oval(74, -1, 3, 2, '#ffbbb0');
     ctx.restore();
   }
 
@@ -983,17 +861,13 @@ TP.AviatorUI = (function () {
 
     if (phase === 'crashed' && lastCrashRoundId !== roundId) {
       lastCrashRoundId = roundId;
-      let hadLoss = false;
       for (const p of panels) {
         if (p.state === 'active' && p.betId && p.betRoundId === roundId) {
           TP.API.settleAviatorBet(p.betId, 0, crashPoint, 0);
           p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.state = 'idle';
-          hadLoss = true;
         }
         refreshPanelUI(p);
       }
-      if (hadLoss) TP.Sound.loss();
-      else TP.Sound.flewAway();
       renderHistoryStrip();
       renderFeed();
     }
@@ -1068,6 +942,13 @@ TP.AviatorUI = (function () {
       if (canvas) drawStage(canvas, crashPoint, Math.min(1.2, elapsed / 700));
     }
 
+    if (multEl && canvas) {
+      // Leave the rightmost third clear as the aircraft banks past the readout.
+      const width = canvas.clientWidth;
+      const digits = multEl.textContent.length;
+      const font = phase === 'flying' && width ? Math.min(74, width * 0.59 / digits) + 'px' : '';
+      if (multEl.style.fontSize !== font) multEl.style.fontSize = font;
+    }
     TP.FlightMusic?.sync('aviator', phase, flyingAtMs, serverNow);
     raf = requestAnimationFrame(loop);
   }

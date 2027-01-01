@@ -1,8 +1,8 @@
-// Flight-only music. Audio availability must never block the game clock.
+// Game audio. Audio availability must never block the game clock.
 window.TP = window.TP || {};
 TP.FlightMusic = (() => {
   const tracks = new Map();
-  let context, active, playing;
+  let context, active, playing, flyby, previousPhase;
 
   function unlock() {
     if (!active || !TP.API.getSound()) return;
@@ -15,10 +15,15 @@ TP.FlightMusic = (() => {
   }
 
   function preload(game) {
+    if (game === 'aviator') load('flyby', 'assets/audio/aviator-flyby.mp3?v=1');
+    const version = game === 'rocketqueen' || game === 'aviator' ? 2 : 1;
+    load(game, 'assets/audio/' + game + '-flight.mp3?v=' + version);
+  }
+
+  function load(game, url) {
     if (!context || tracks.has(game)) return;
     tracks.set(game, null);
-    const version = game === 'rocketqueen' || game === 'aviator' ? 2 : 1;
-    fetch('assets/audio/' + game + '-flight.mp3?v=' + version)
+    fetch(url)
       .then(response => {
         if (!response.ok) throw new Error('Audio unavailable');
         return response.arrayBuffer();
@@ -29,6 +34,10 @@ TP.FlightMusic = (() => {
   }
 
   function silence() {
+    if (flyby) {
+      flyby.stop();
+      flyby = null;
+    }
     if (!playing) return;
     const { source, gain } = playing;
     playing = null;
@@ -40,19 +49,53 @@ TP.FlightMusic = (() => {
 
   function mount(game) {
     silence();
+    previousPhase = null;
     active = game;
     unlock();
     preload(game);
   }
 
+  // One pass per observed crash, including instant crashes. Never replay a
+  // stale effect after switching tabs, opening a game or turning sound on.
+  function playFlyby() {
+    const buffer = tracks.get('flyby');
+    if (!buffer || context.state !== 'running') return;
+    try {
+      if (flyby) flyby.stop();
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      gain.gain.value = 0.74;
+      source.connect(gain);
+      gain.connect(context.destination);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+        if (flyby === source) flyby = null;
+      };
+      source.start();
+      flyby = source;
+    } catch { /* Audio cannot interrupt rendering. */ }
+  }
+
   function sync(game, phase, start, now) {
     if (game !== active) return;
-    if (phase !== 'flying' || document.hidden || !TP.API.getSound()) {
+    const aviator = game === 'aviator';
+    const changed = previousPhase !== phase;
+    const passed = aviator && previousPhase && changed && phase === 'crashed';
+    previousPhase = phase;
+    if ((!aviator && phase !== 'flying') || document.hidden || !TP.API.getSound()) {
       silence();
       return;
     }
-    if (playing && playing.start === start) return;
-    silence();
+    if (passed) playFlyby();
+    // Keep Aviator's music moving through the intermission under the engine.
+    const volume = aviator && phase === 'crashed' ? 0.17 : 0.38;
+    if (playing && (aviator || playing.start === start)) {
+      if (aviator && changed) playing.gain.gain.setTargetAtTime(volume, context.currentTime, 0.08);
+      return;
+    }
+    if (playing) silence();
     const buffer = tracks.get(game);
     if (!buffer || context.state !== 'running') return;
     try {
@@ -67,7 +110,7 @@ TP.FlightMusic = (() => {
       // Resume in time with the round after a late join or an unmute.
       const offset = Math.max(0, now - start) / 1000 % buffer.duration;
       source.start(0, offset);
-      gain.gain.setTargetAtTime(0.38, context.currentTime, 0.025);
+      gain.gain.setTargetAtTime(volume, context.currentTime, 0.025);
       playing = { source, gain, start };
     } catch { /* Leave visual playback independent of audio. */ }
   }
@@ -87,9 +130,9 @@ TP.FlightMusic = (() => {
     document.addEventListener(event, gesture, { passive: true });
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) silence();
+    if (document.hidden) { previousPhase = null; silence(); }
     else gesture();
   });
-  window.addEventListener('pagehide', silence);
+  window.addEventListener('pagehide', () => { previousPhase = null; silence(); });
   return { mount, sync, unmount };
 })();
