@@ -1068,6 +1068,7 @@ TP.AviatorUI = (function () {
       if (canvas) drawStage(canvas, crashPoint, Math.min(1.2, elapsed / 700));
     }
 
+    TP.FlightMusic?.sync('aviator', phase, flyingAtMs, serverNow);
     raf = requestAnimationFrame(loop);
   }
 
@@ -1357,13 +1358,13 @@ TP.AviatorUI = (function () {
     renderFeed();
     panels.forEach(refreshPanelUI);
     updateHeaderMeta();
-    TP.Sound.startBgm('aviator');
+    TP.FlightMusic?.mount('aviator');
     raf = requestAnimationFrame(loop);
   }
 
   function unmount() {
     mountedRoot = null;
-    TP.Sound.stopBgm();
+    TP.FlightMusic?.unmount('aviator');
     if (splashTimer) { clearInterval(splashTimer); splashTimer = null; }
     const oldSplash = document.getElementById('avSplash');
     if (oldSplash) oldSplash.remove();

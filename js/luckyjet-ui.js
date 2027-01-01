@@ -741,6 +741,7 @@ TP.LuckyJetUI = (function () {
       if (canvas) drawStage(canvas, crashPoint, Math.min(1.2, elapsed / 700));
     }
 
+    TP.FlightMusic?.sync('luckyjet', phase, flyingAtMs, serverNow);
     raf = requestAnimationFrame(loop);
   }
 
@@ -964,13 +965,13 @@ TP.LuckyJetUI = (function () {
     renderHistoryStrip();
     renderFeed();
     panels.forEach(refreshPanelUI);
-    TP.Sound.startBgm('luckyjet');
+    TP.FlightMusic?.mount('luckyjet');
     raf = requestAnimationFrame(loop);
   }
 
   function unmount() {
     mountedRoot = null;
-    TP.Sound.stopBgm();
+    TP.FlightMusic?.unmount('luckyjet');
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     for (const p of panels) {
       if (p.state === 'queued' && p.betId) TP.API.refundLuckyJetBet(p.betId);

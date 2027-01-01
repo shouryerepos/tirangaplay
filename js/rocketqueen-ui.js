@@ -634,6 +634,7 @@ TP.RocketQueenUI = (function () {
     const now = TP.API.getServerNow();
     stepClock(now);
     renderCanvas(now);
+    TP.FlightMusic?.sync('rocketqueen', phase, flyingAtMs, now);
     raf = requestAnimationFrame(loop);
   }
 
@@ -834,13 +835,13 @@ TP.RocketQueenUI = (function () {
     stepClock(TP.API.getServerNow());
     renderPillsStrip();
     panels.forEach(refreshPanelUI);
-    TP.Sound.startBgm('luckyjet');
+    TP.FlightMusic?.mount('rocketqueen');
     raf = requestAnimationFrame(loop);
   }
 
   function unmount() {
     mountedRoot = null;
-    TP.Sound.stopBgm();
+    TP.FlightMusic?.unmount('rocketqueen');
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     for (const p of panels) {
       if (p.state === 'queued' && p.betId) TP.API.refundRocketQueenBet(p.betId);
