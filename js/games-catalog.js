@@ -18,7 +18,7 @@ TP.FAMILIES = {
 TP.GAMES = [
   // ---------- FAMILY A: CRASH (4) ----------
   { slug: 'aviator', name: 'Aviator', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/aviator-art.jpg?v=20261231e', dedicated: 'aviator', href: '#aviator', twist: 'Plane flight with twin bet panels', rtp: '96.85%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'plane', variant: 'plane' },
-  { slug: 'luckyjet', name: 'Lucky Jet', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/luckyjet-art.jpg?v=20261231k', dedicated: 'luckyjet', href: '#luckyjet', twist: 'Jetpack pilot with auto-cashout target', rtp: '97.00%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'jetpack', variant: 'jetpack' },
+  { slug: 'luckyjet', name: 'Lucky Jet', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/luckyjet-art.jpg?v=20270101a', dedicated: 'luckyjet', href: '#luckyjet', twist: 'Jetpack pilot with auto-cashout target', rtp: '97.00%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'jetpack', variant: 'jetpack' },
   { slug: 'rocketqueen', name: 'Rocket Queen', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/rocketqueen-art.jpg?v=20261231h', dedicated: 'rocketqueen', href: '#rocketqueen', twist: 'Sunset rocket flight with twin bet panels', rtp: '97.12%', roundMs: 12000, minStake: 10, maxStake: 100000, icon: 'rocket', variant: 'rocket' },
   { slug: 'trade', name: 'Trade Chart', family: 'crash', badge: 'Crash', accent: '#ff8a1f', art: 'assets/trade-art.jpg?v=20261231k', dedicated: 'trade', href: '#trade', twist: 'Live OTC graph, CALL/PUT up to 88% profit', rtp: '94.00%', roundMs: 0, minStake: 10, maxStake: 100000, icon: 'chart', variant: 'chart' },
 
