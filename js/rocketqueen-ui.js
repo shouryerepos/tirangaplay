@@ -38,10 +38,6 @@ TP.RocketQueenUI = (function () {
     heroImg.src = 'assets/rocket-queen-hero.png?v=20261231h';
   }
 
-  // Spring-damper flight physics state (bob, pitch, squash/stretch & exhaust trail)
-  const phys = { y: 0, vy: 0, rot: 0, vrot: 0, sx: 1, sy: 1, lastFrameMs: 0, gustTimer: 0, gustForce: 0 };
-  let particles = [];
-
   function multAtElapsed(elapsedMs) {
     const sec = Math.max(0, Number(elapsedMs) || 0) / 1000;
     return Math.max(1.00, Math.floor(Math.exp(sec * GROWTH_RATE) * 100) / 100);
@@ -316,120 +312,146 @@ TP.RocketQueenUI = (function () {
     ctx.restore();
   }
 
-  function stepFlightPhysics(nowMs, isFlying, speedFactor) {
-    const dt = phys.lastFrameMs ? Math.min(0.05, Math.max(0.001, (nowMs - phys.lastFrameMs) / 1000)) : 0.016;
-    phys.lastFrameMs = nowMs;
-    const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!isFlying || reduced) {
-      phys.y *= 0.85;
-      phys.vy = 0;
-      phys.rot *= 0.85;
-      phys.vrot = 0;
-      phys.sx = 1;
-      phys.sy = 1;
-      if (!isFlying) particles.length = 0;
-      return;
-    }
-
-    // Periodic air-pocket gust impulse reacting to multiplier speed
-    phys.gustTimer -= dt;
-    if (phys.gustTimer <= 0) {
-      phys.gustTimer = 0.35 + Math.random() * 0.45;
-      phys.gustForce = (Math.random() - 0.48) * 165 * speedFactor;
-    }
-    const waveForce = Math.sin(nowMs / 165) * 85 * speedFactor + Math.cos(nowMs / 290) * 42;
-    const stiffness = 34;
-    const damping = 5.4;
-    const accY = -stiffness * phys.y - damping * phys.vy + waveForce + phys.gustForce;
-    phys.gustForce *= 0.88;
-    phys.vy += accY * dt;
-    phys.y += phys.vy * dt;
-    phys.y = Math.max(-16, Math.min(16, phys.y));
-
-    // Pitch banking spring coupled directly to vertical velocity
-    const targetRot = Math.max(-0.26, Math.min(0.18, -0.06 - (phys.vy / 260)));
-    const accRot = 26 * (targetRot - phys.rot) - 6.2 * phys.vrot;
-    phys.vrot += accRot * dt;
-    phys.rot += phys.vrot * dt;
-
-    // Subtle elastic squash-and-stretch driven by vertical acceleration
-    const stretch = Math.max(-0.065, Math.min(0.065, -accY / 2600));
-    phys.sx = 1 - stretch * 0.65;
-    phys.sy = 1 + stretch;
-  }
-
-  function emitAndDrawParticles(ctx, emitX, emitY, isFlying, scale, dt) {
-    if (isFlying) {
-      const count = 2;
-      for (let i = 0; i < count; i++) {
-        particles.push({
-          x: emitX + (Math.random() - 0.5) * 10 * scale,
-          y: emitY + (Math.random() - 0.5) * 10 * scale,
-          vx: -(65 + Math.random() * 95) * scale,
-          vy: (32 + Math.random() * 56) * scale,
-          life: 0.42 + Math.random() * 0.34,
-          age: 0,
-          r: (3 + Math.random() * 4.5) * scale,
-          kind: Math.random() < 0.45 ? 'spark' : 'puff'
-        });
-      }
-      if (particles.length > 56) particles.splice(0, particles.length - 56);
-    }
+  // Local coordinates follow the 420 x 395 source artwork. Keep the
+  // exhaust attached to the engine through banking and acceleration.
+  function drawExhaust(ctx, t, boost) {
     ctx.save();
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const pt = particles[i];
-      pt.age += dt;
-      if (pt.age >= pt.life) { particles.splice(i, 1); continue; }
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      const a = 1 - pt.age / pt.life;
-      if (pt.kind === 'spark') {
-        ctx.fillStyle = `rgba(254, 240, 138, ${(a * 0.85).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.r * 0.55 * a, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = `rgba(255, 226, 178, ${(a * 0.28).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.r * (1.2 + pt.age * 1.4), 0, Math.PI * 2);
-        ctx.fill();
+    ctx.translate(97, 307);
+    ctx.rotate(-0.47);
+    ctx.scale(1 + boost * 0.55, 1);
+    const glow = ctx.createRadialGradient(-51, 0, 0, -51, 0, 100);
+    glow.addColorStop(0, 'rgba(255,245,111,.88)');
+    glow.addColorStop(1, 'rgba(255,141,21,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-151, -100, 200, 200);
+    for (const [length, radius, color] of [[165,29,'#ff962a'],[148,22,'#ffdf50'],[114,14,'#fffbb4'],[68,10,'#fff']]) {
+      ctx.beginPath();
+      for (const side of [1,-1]) {
+        for (let i = 0; i <= 36; i++) {
+          const u = side === 1 ? i / 36 : 1 - i / 36;
+          const wave = 12 * u - 17 * t;
+          const x = -u * length * (1 + 0.09 * Math.sin(t * 21));
+          const y = u * (11 * Math.sin(wave) + 5 * Math.sin(2 * wave));
+          const width = radius * Math.pow(1 - u, 0.73) * (1 + 0.21 * Math.sin(wave * 1.7));
+          ctx.lineTo(x, y + width * side);
+        }
       }
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff9bd';
+    for (let i = 0; i < 9; i++) {
+      const u = (t * (1.6 + i * 0.07) + i * 0.37) % 1;
+      ctx.globalAlpha = 1 - u;
+      ctx.beginPath();
+      ctx.ellipse(-65 - 181 * u, Math.sin(i * 9 + u * 4) * (16 + u * 28), 9 - 6 * u, 3 - 2 * u, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
 
-  function drawHero(ctx, x, y, rot, sx, sy, scale, nowT) {
+  // Relative displacement of a damped mass on a moving base. Analytic
+  // response keeps the same pose after a dropped frame or a late join.
+  const bumps = [[8.1, 8, 0], [12.6, 3.4, 1.7], [16.4, 1.5, 0.8]];
+  function response(t, natural, damping) {
+    let displacement = 0;
+    for (const [frequency, amplitude, phase] of bumps) {
+      const angle = frequency * t + phase;
+      if (!natural) {
+        displacement += amplitude * Math.sin(angle);
+        continue;
+      }
+      const r = frequency / natural;
+      const k = 1 - r * r, d = 2 * damping * r;
+      displacement += amplitude * r * r * (k * Math.sin(angle) - d * Math.cos(angle)) / (k * k + d * d);
+    }
+    return displacement;
+  }
+
+  let riderRig;
+  function makeRiderRig() {
+    const surface = document.createElement('canvas');
+    surface.width = 420;
+    surface.height = 419;
+    const g = surface.getContext('2d', { willReadFrequently: true });
+    g.drawImage(heroImg, 0, 24, 420, 395);
+    const source = new Uint32Array(g.getImageData(0, 0, 420, 419).data.buffer);
+    // Only skin the rider. The engine and nose retain the original pixels.
+    const tile = g.createImageData(300, 360);
+    const pixels = new Uint32Array(tile.data.buffer);
+    const weights = new Float32Array(pixels.length * 5);
+    const clamp = n => Math.min(1, Math.max(0, n));
+    const smooth = n => clamp(n) ** 2 * (3 - 2 * clamp(n));
+    for (let i = 0; i < pixels.length; i++) {
+      const x = 30 + i % 300, y = Math.floor(i / 300) - 24;
+      const oval = (cx, cy, rx, ry) => smooth(1 - ((x-cx)/rx)**2 - ((y-cy)/ry)**2);
+      // The spine pivots at the seat. Fade to zero at the supporting wrist.
+      const spine = smooth((x-30)/25) * smooth((214-y)/122) * smooth((306-x)/50 + (120-y)/50);
+      weights[5*i] = spine;
+      weights[5*i+1] = oval(222, 128, 43, 38);
+      weights[5*i+2] = oval(208, 203, 46, 34);
+      weights[5*i+3] = smooth((x-30)/22) * smooth((156-x)/98) * smooth((205-y)/52);
+      weights[5*i+4] = oval(284, 286, 43, 54);
+    }
+    return { surface, g, source, tile, pixels, weights };
+  }
+
+  function riderFrame(t) {
+    if (!riderRig) riderRig = makeRiderRig();
+    const {surface, g, source, tile, pixels, weights} = riderRig;
+    const lean = 0.008 * response(t, 11, 0.55);
+    const lift = response(t, 13, 0.53);
+    const chest = 0.84 * response(t, 14, 0.35);
+    const hip = 0.75 * response(t, 16, 0.4);
+    const hair = 12 + 9 * Math.sin(6*t) + response(t, 9, 0.52);
+    const boot = response(t, 12, 0.48);
+    // Bilinear sampling prevents stepping at subpixel displacements.
+    const mask = 0x00ff00ff;
+    function blend(a, b, f) {
+      const rb = (((a & mask) * (256-f) + (b & mask) * f) >>> 8) & mask;
+      const ga = (((a >>> 8 & mask) * (256-f) + (b >>> 8 & mask) * f) >>> 8) & mask;
+      return rb | (ga << 8);
+    }
+    for (let i = 0, j = 0; i < pixels.length; i++, j += 5) {
+      const x = 30 + i % 300, y = ((i / 300) | 0) - 24;
+      const dx = weights[j] * lean * (205-y) - 0.48 * weights[j+2] * hip
+        - 0.52 * weights[j+3] * hair + weights[j+4] * boot;
+      const dy = weights[j] * (lift + lean * (x-209)) + weights[j+1] * chest
+        + weights[j+2] * hip - weights[j+3] * hair + 0.3 * weights[j+4] * boot;
+      const sx = x-dx, sy = y+24-dy;
+      const a = Math.floor(sx), b = Math.floor(sy);
+      const fx = (sx-a)*256 | 0, fy = (sy-b)*256 | 0;
+      const p = b * 420 + a;
+      pixels[i] = blend(blend(source[p],source[p+1],fx), blend(source[p+420],source[p+421],fx),fy);
+    }
+    g.putImageData(tile, 30, 0);
+    return surface;
+  }
+
+  function drawHero(ctx, x, y, size, pitch, t, boost) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.scale(sx, sy);
-    if (heroImg && heroImg.complete && heroImg.naturalWidth > 0) {
-      const targetH = 134 * scale;
-      const aspect = heroImg.naturalWidth / heroImg.naturalHeight;
-      const drawH = targetH;
-      const drawW = drawH * aspect;
-      // Soft exhaust shimmer behind nozzle
-      const flick = 0.82 + Math.sin(nowT * 30) * 0.18;
-      ctx.save();
-      ctx.globalAlpha = 0.45 * flick;
-      const glow = ctx.createRadialGradient(-drawW * 0.36, drawH * 0.30, 2, -drawW * 0.36, drawH * 0.30, 30 * scale);
-      glow.addColorStop(0, '#fef08a');
-      glow.addColorStop(0.5, '#fb923c');
-      glow.addColorStop(1, 'rgba(251,146,60,0)');
-      ctx.fillStyle = glow;
+    ctx.rotate(pitch);
+    ctx.scale(size, size);
+    ctx.translate(-224, -196);
+    drawExhaust(ctx, t, boost);
+    if (heroImg && heroImg.complete && heroImg.naturalWidth) {
       ctx.beginPath();
-      ctx.arc(-drawW * 0.36, drawH * 0.30, 30 * scale, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.drawImage(heroImg, -drawW * 0.50, -drawH * 0.56, drawW, drawH);
+      ctx.moveTo(0, -24);
+      ctx.lineTo(420, -24);
+      ctx.lineTo(420, 395);
+      ctx.lineTo(100, 395);
+      ctx.lineTo(121, 338);
+      ctx.lineTo(84, 302);
+      ctx.lineTo(83, 273);
+      ctx.lineTo(0, 273);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(riderFrame(t), 0, -24);
     } else {
-      ctx.fillStyle = '#a855f7';
+      ctx.fillStyle = '#ffd567';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 26 * scale, 12 * scale, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(-20 * scale, 8 * scale, 6 * scale, 0, Math.PI * 2);
+      ctx.ellipse(232, 233, 161, 46, -0.47, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -451,7 +473,8 @@ TP.RocketQueenUI = (function () {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    drawSunsetScene(ctx, w, h, nowMs);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    drawSunsetScene(ctx, w, h, reduced ? 0 : nowMs);
 
     const waitEl = mountedRoot.querySelector('#rqWaitOverlay');
     const multEl = mountedRoot.querySelector('#rqMultOverlay');
@@ -460,7 +483,6 @@ TP.RocketQueenUI = (function () {
     const fillEl = mountedRoot.querySelector('#rqWaitFill');
 
     if (phase === 'waiting') {
-      stepFlightPhysics(nowMs, false, 1);
       if (waitEl) waitEl.hidden = false;
       if (multEl) multEl.hidden = true;
       const remain = Math.max(0, 1 - (nowMs - phaseStartMs) / WAIT_MS);
@@ -477,13 +499,27 @@ TP.RocketQueenUI = (function () {
     if (flewEl) flewEl.hidden = phase !== 'crashed';
 
     const elapsed = Math.max(0, (phase === 'flying' ? nowMs - flyingAtMs : durationForCrash(crashPoint)));
-    const prog = Math.min(1, elapsed / 6800);
+    // Evaluate the same arc at any frame rate, including late joins.
+    const u = reduced ? 1 : Math.min(1, elapsed / 650);
+    const progress = 1 - (1 - u) ** 3;
+    const t = reduced ? 0 : elapsed / 1000;
     const startX = 0;
-    const startY = h - 4;
-    const endX = Math.min(w * 0.72, startX + (w * 0.68) * (0.24 + prog * 0.76));
-    const endY = Math.max(h * 0.34, startY - (h * 0.60) * Math.pow(0.24 + prog * 0.76, 1.35));
-    const cpX = endX * 0.56;
-    const cpY = startY - (startY - endY) * 0.14;
+    const startY = h - 2;
+    const endX = w * 0.73 * progress;
+    const rise = h * 0.49 * progress ** 2;
+    const endY = startY - rise;
+    const cpX = endX / 2;
+    const cpY = startY;
+
+    if (multValEl && multEl) {
+      const flying = phase === 'flying';
+      multEl.style.paddingLeft = flying ? '6%' : '';
+      // Leave clearance for the ponytail while crossing the left column.
+      multEl.style.transform = flying ? 'translateY(' + (-30 * (1 - u) ** 1.4) + '%)' : '';
+      const digits = multValEl.textContent.length;
+      multValEl.style.fontSize = flying
+        ? Math.min(62, w * 0.123, w * 0.59 / digits) + 'px' : '';
+    }
 
     // Warm sunset amber fill beneath curve
     const grad = ctx.createLinearGradient(0, endY, 0, h);
@@ -503,28 +539,20 @@ TP.RocketQueenUI = (function () {
     ctx.beginPath();
     ctx.moveTo(startX, startY);
     ctx.quadraticCurveTo(cpX, cpY, endX, endY);
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 1.8;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    const scale = Math.min(1.02, Math.max(0.74, w / 365));
-    const dt = 0.016;
-    if (phase === 'flying') {
-      const speedFactor = 1 + Math.min(1.6, (curMult - 1) * 0.22);
-      stepFlightPhysics(nowMs, true, speedFactor);
-      const hx = endX + 4 * scale;
-      const hy = endY - 12 * scale + phys.y;
-      emitAndDrawParticles(ctx, hx - 42 * scale, hy + 26 * scale, true, scale, dt);
-      drawHero(ctx, hx, hy, phys.rot - prog * 0.06, phys.sx, phys.sy, scale, nowMs / 1000);
-    } else {
-      const sinceCrash = Math.max(0, (nowMs - phaseStartMs) / 680);
-      emitAndDrawParticles(ctx, endX - 30 * scale, endY + 20 * scale, false, scale, dt);
-      if (sinceCrash < 1.25) {
-        const stretch = 1 + Math.min(0.14, sinceCrash * 0.14);
-        drawHero(ctx, endX + sinceCrash * 200, endY - sinceCrash * 150, -0.34, 1 / stretch, stretch, scale, nowMs / 1000);
-      }
-    }
+    const exit = phase === 'crashed' ? Math.max(0, (nowMs - phaseStartMs) / 380) : 0;
+    if (phase === 'crashed' && (reduced || exit >= 1 || elapsed === 0)) return;
+    const size = Math.min(w / 875, h / 610);
+    const drift = Math.sin(t * 3.1);
+    const pitch = -0.19 * progress + 0.031 * drift - 0.14 * exit;
+    const distance = exit * (0.46 + 0.52 * exit);
+    const x = endX + w * (distance + 0.006 * drift);
+    const y = endY - h * (distance + 0.016 * Math.sin(t * 3.1 + 0.5) * progress) + size * response(t);
+    drawHero(ctx, x, y, size, pitch, t + exit * 0.38, 1 - progress + exit);
   }
 
   function stepClock(nowMs) {
