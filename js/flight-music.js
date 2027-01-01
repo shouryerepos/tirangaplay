@@ -17,7 +17,8 @@ TP.FlightMusic = (() => {
   function preload(game) {
     if (!context || tracks.has(game)) return;
     tracks.set(game, null);
-    fetch('assets/audio/' + game + '-flight.mp3?v=1')
+    const version = game === 'rocketqueen' ? 2 : 1;
+    fetch('assets/audio/' + game + '-flight.mp3?v=' + version)
       .then(response => {
         if (!response.ok) throw new Error('Audio unavailable');
         return response.arrayBuffer();
