@@ -781,13 +781,15 @@ TP.App = (function () {
   const HOME_GAMES = TP.GAMES || [];
   let currentRouteKey = '';
   const scrollPosByRoute = {};
+  const rowOffsets = new Map();
+  let stripObserver;
   let family = 'all';
   let query = '';
 
   function renderHome(root) {
     const esc = TP.Fmt.esc;
     const families = ['all', ...new Set(HOME_GAMES.map(g => g.family))];
-    const label = key => key === 'all' ? 'All games' : TP.FAMILIES[key].label;
+    const label = key => key === 'all' ? 'All games' : TP.FAMILIES[key]?.label || key;
     root.innerHTML = `
       <div class="screen lobby">
         <header class="topbar">
@@ -821,7 +823,18 @@ TP.App = (function () {
     const grid = page.querySelector('.catalog-grid');
     const empty = page.querySelector('.catalog-empty');
     const normalize = value => value.toLowerCase().replace(/\s+/g, '');
+    const poster = (g,i) => `
+        <a class="poster" href="${g.href}" data-home-game="${g.slug}" style="--accent:${g.accent}">
+          ${g.art ? `<img alt="" src="${g.art}" loading="${i < 6 ? 'eager' : 'lazy'}">` : ''}
+          <small>${esc(g.badge)}</small>
+          <strong>${esc(g.name)}</strong>
+        </a>`;
+    const rowUpdates = new WeakMap();
+    stripObserver = new ResizeObserver(entries => {
+      entries.forEach(({target}) => rowUpdates.get(target)?.());
+    });
     function update() {
+      stripObserver.disconnect();
       const q = normalize(query);
       const games = HOME_GAMES.filter(g => (family === 'all' || family === g.family)
         && (!q || [g.name, g.slug, g.badge].some(s => normalize(s).includes(q))));
@@ -831,12 +844,47 @@ TP.App = (function () {
       page.querySelector('h1').textContent = q ? 'Search results' : label(family);
       page.querySelector('[role=status]').textContent = games.length + (games.length === 1 ? ' game' : ' games');
       empty.hidden = games.length > 0;
-      grid.innerHTML = games.map((g,i) => `
-        <a class="poster" href="${g.href}" data-home-game="${g.slug}" style="--accent:${g.accent}">
-          ${g.art ? `<img alt="" src="${g.art}" loading="${i < 6 ? 'eager' : 'lazy'}">` : ''}
-          <small>${esc(g.badge)}</small>
-          <strong>${esc(g.name)}</strong>
-        </a>`).join('');
+      const grouped = family === 'all' && !q;
+      page.querySelector('.catalog-title').classList.toggle('sr-only', grouped);
+      grid.classList.toggle('catalog-grid', !grouped);
+      grid.classList.toggle('catalog-rows', grouped);
+      if (!grouped) {
+        grid.innerHTML = games.map(poster).join('');
+        return;
+      }
+      const groups = new Map();
+      games.forEach((game, index) => {
+        if (!groups.has(game.family)) groups.set(game.family, []);
+        groups.get(game.family).push(poster(game, index));
+      });
+      const order = ['crash', 'ladder', 'slots', 'mines', 'wheel', 'lottery'];
+      grid.innerHTML = [...new Set([...order, ...groups.keys()])].filter(key => groups.has(key)).map(key => {
+        const title = esc(TP.FAMILIES[key]?.title || label(key));
+        return `<section class="game-group" aria-label="${title}">
+          <div class="group-head">
+            <h2><button type="button" data-group="${key}">${title}<span aria-hidden="true">›</span></button></h2>
+            <button type="button" data-step="-1" aria-label="Previous ${title}">‹</button>
+            <button type="button" data-step="1" aria-label="Next ${title}">›</button>
+          </div>
+          <div class="game-strip" data-strip="${key}">${groups.get(key).join('')}</div>
+        </section>`;
+      }).join('');
+      grid.querySelectorAll('.game-strip').forEach(strip => {
+        const key = strip.dataset.strip;
+        const [prev, next] = strip.previousElementSibling.querySelectorAll('[data-step]');
+        function sync() {
+          const end = strip.scrollWidth - strip.clientWidth;
+          prev.hidden = next.hidden = end <= 1;
+          prev.disabled = strip.scrollLeft <= 1;
+          next.disabled = strip.scrollLeft >= end - 1;
+          rowOffsets.set(key, strip.scrollLeft);
+        }
+        strip.scrollLeft = rowOffsets.get(key) || 0;
+        strip.addEventListener('scroll', sync, {passive:true});
+        rowUpdates.set(strip, sync);
+        stripObserver.observe(strip);
+        sync();
+      });
     }
     function alignFilter() {
       const active = filters.querySelector('[aria-pressed=true]');
@@ -844,6 +892,18 @@ TP.App = (function () {
     }
     page.querySelector('.info-trigger').addEventListener('click', () => TP.UI.openInfoDialog());
     grid.addEventListener('click', e => {
+      const group = e.target.closest('[data-group]');
+      if (group) {
+        const tab = [...filters.children].find(el => el.dataset.filter === group.dataset.group);
+        tab.click();
+        tab.focus({preventScroll:true});
+        return;
+      }
+      const arrow = e.target.closest('[data-step]');
+      if (arrow) {
+        const strip = arrow.closest('.game-group').querySelector('.game-strip');
+        strip.scrollBy({left:Number(arrow.dataset.step) * strip.clientWidth, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+      }
       if (e.target.closest('a')) { TP.UI.haptic(); TP.Sound.tap(); }
     });
     search.value = query;
@@ -928,6 +988,7 @@ TP.App = (function () {
     }
     const route = parseHash();
     const isAuth = route === 'login' || route === 'register' || route === 'reset';
+    stripObserver?.disconnect();
     clearAuthTimer();
     TP.UI.closeSheet(true);
     TP.WinGoUI.unmount();

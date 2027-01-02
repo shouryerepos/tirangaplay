@@ -91,3 +91,20 @@
 .pm-u #pmRefInput::placeholder { text-transform:none; font-size:12px; color:#b6c1d2 }
 .pm-u #pmRefInput, .pm-u #pmApplyRefBtn, .act-u .au-go-btn, .act-u .au-claim-btn { min-height:44px }
 .ac-u .ac-bal2-num { font-size:clamp(29px,8vw,38px); overflow-wrap:anywhere }
+
+/* Only the unfiltered catalogue uses horizontal rows. */
+.catalog-rows .game-group + .game-group { margin-top:14px }
+.group-head { display:flex; align-items:center; gap:4px; margin-bottom:6px }
+.group-head h2 { margin:0; margin-right:auto; font-size:clamp(18px,5vw,21px); letter-spacing:-.5px }
+.group-head [data-group] { display:flex; align-items:center; gap:9px; padding:0; background:none; font:inherit; letter-spacing:inherit; min-height:44px }
+.group-head [data-group] span { color:#aebdd2; font-weight:500 }
+.group-head [data-step] { width:44px; height:44px; border-radius:13px; background:#1c2533; color:#edf3ff; font:24px/1 system-ui }
+.group-head [data-step]:disabled { color:#8190a4; background:#161d28; cursor:default }
+.game-strip {
+  display:grid; grid-auto-flow:column; grid-auto-columns:calc((100% - 18px)/3);
+  gap:9px; overflow-x:auto; overscroll-behavior-x:contain;
+  scroll-snap-type:x mandatory; scrollbar-width:none; padding-block:4px;
+}
+.game-strip .poster { scroll-snap-align:start; min-width:0 }
+.game-strip .poster:focus-visible { outline-offset:-3px }
+@media(max-width:349px) { .game-strip { grid-auto-columns:calc((100% - 9px)/2) } }
