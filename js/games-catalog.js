@@ -38,8 +38,10 @@ TP.GAMES = [
   { slug: 'rolldogroll', name: 'Roll Dog Roll', family: 'slots', badge: 'Slots', accent: '#f59e0b', art: 'assets/rolldogroll-art.jpg?v=20261231g', dedicated: 'rolldogroll', href: '#rolldogroll', twist: '6-reel dynamic ways, wilds & free spins', rtp: '96.15%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'star' },
 
   // ---------- FAMILY E1: LOTTERY (2) ----------
-  { slug: 'wingo30', name: 'Win Go 30s', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-art.jpg?v=20261231e', dedicated: 'wingo/30', href: '#wingo/30', twist: '30s colour & number draw (0–9)', rtp: '97.52%', roundMs: 30000, minStake: 10, maxStake: 10000, icon: 'balls' },
-  { slug: 'wingo180', name: 'Win Go 3m', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-art.jpg?v=20261231e', dedicated: 'wingo/180', href: '#wingo/180', twist: '3-minute colour prediction draw', rtp: '97.28%', roundMs: 180000, minStake: 10, maxStake: 10000, icon: 'balls' }
+  { slug: 'wingo30', name: 'Win Go 30s', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-30.webp', dedicated: 'wingo/30', href: '#wingo/30', twist: '30s colour & number draw (0–9)', rtp: '97.52%', roundMs: 30000, minStake: 10, maxStake: 10000, icon: 'balls' },
+  { slug: 'wingo60', name: 'Win Go 1m', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-60.webp', dedicated: 'wingo/60', href: '#wingo/60', twist: '1-minute colour prediction draw', roundMs: 60000, minStake: 10, maxStake: 10000, icon: 'balls' },
+  { slug: 'wingo180', name: 'Win Go 3m', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-180.webp', dedicated: 'wingo/180', href: '#wingo/180', twist: '3-minute colour prediction draw', rtp: '97.28%', roundMs: 180000, minStake: 10, maxStake: 10000, icon: 'balls' },
+  { slug: 'wingo300', name: 'Win Go 5m', family: 'lottery', badge: 'Lottery', accent: '#3d7bff', art: 'assets/wingo-300.webp', dedicated: 'wingo/300', href: '#wingo/300', twist: '5-minute colour prediction draw', roundMs: 300000, minStake: 10, maxStake: 10000, icon: 'balls' }
 ];
 
 TP.getGameBySlug = function (slug) {
