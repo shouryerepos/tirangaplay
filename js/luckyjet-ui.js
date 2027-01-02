@@ -372,7 +372,6 @@ TP.LuckyJetUI = (function () {
       refreshPanelUI(p);
       return false;
     }
-    TP.Sound.tap();
     p.betId = res.bet.id;
     p.betRoundId = targetRid;
     if (forCurrentRound) {
@@ -390,7 +389,6 @@ TP.LuckyJetUI = (function () {
     if (!p.betId) return;
     TP.API.refundLuckyJetBet(p.betId);
     p.betId = null; p.betRoundId = 0; p.queuedStake = 0; p.activeStake = 0; p.state = 'idle';
-    TP.Sound.tap();
     TP.UI.toast('Bet cancelled & refunded.', 'info');
     updateWalletEls();
     refreshPanelUI(p);
@@ -906,12 +904,10 @@ TP.LuckyJetUI = (function () {
       card.querySelectorAll('[data-step]').forEach((btn) => btn.addEventListener('click', () => {
         const delta = Number(btn.dataset.step) * (p.stake >= 100 ? 10 : 5);
         p.stake = Math.max(1, Math.min(100000, p.stake + delta));
-        TP.Sound.tap();
         refreshPanelUI(p);
       }));
       card.querySelectorAll('[data-add-chip]').forEach((btn) => btn.addEventListener('click', () => {
         p.stake = Math.max(1, Math.min(100000, Math.round((p.stake + Number(btn.dataset.addChip)) * 100) / 100));
-        TP.Sound.tap();
         refreshPanelUI(p);
       }));
       card.querySelector('.lj-amt-inp').addEventListener('input', (e) => {
@@ -920,13 +916,11 @@ TP.LuckyJetUI = (function () {
       });
       card.querySelector('.lj-autobet-chk').addEventListener('change', (e) => {
         p.autoPlay = e.target.checked;
-        TP.Sound.tap();
         if (p.autoPlay && p.state === 'idle') tryPlaceBet(p, phase === 'waiting');
         refreshPanelUI(p);
       });
       card.querySelector('.lj-autocash-chk').addEventListener('change', (e) => {
         p.autoCashOn = e.target.checked;
-        TP.Sound.tap();
       });
       card.querySelector('.lj-target-inp').addEventListener('input', (e) => {
         const v = Number(e.target.value);
@@ -951,7 +945,6 @@ TP.LuckyJetUI = (function () {
     root.querySelectorAll('[data-ljtab]').forEach((btn) => btn.addEventListener('click', () => {
       feedTab = btn.dataset.ljtab;
       root.querySelectorAll('[data-ljtab]').forEach((b) => b.classList.toggle('active', b.dataset.ljtab === feedTab));
-      TP.Sound.tap();
       renderFeed();
     }));
 
