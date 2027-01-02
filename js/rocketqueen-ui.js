@@ -157,8 +157,9 @@ TP.RocketQueenUI = (function () {
 
   function updateWalletEls() {
     if (!mountedRoot) return;
-    const balEl = mountedRoot.querySelector('#rqBalVal');
-    if (balEl) balEl.textContent = TP.Fmt.money(TP.API.getUser().balance);
+    const money = TP.Fmt.money(TP.API.getUser().balance);
+    mountedRoot.querySelectorAll('[data-bal]').forEach(el => { el.textContent = money; });
+    renderFeed();
   }
 
   function refreshPanelUI(p) {
@@ -176,7 +177,7 @@ TP.RocketQueenUI = (function () {
 
     const cta = card.querySelector('.rq-cta');
     if (!cta) return;
-    cta.className = 'rq-cta';
+    cta.className = 'rq-cta lj-act-btn';
     cta.disabled = false;
     if (p.state === 'active' && phase === 'flying') {
       const pot = Math.round(p.activeStake * curMult * 100) / 100;
@@ -184,7 +185,7 @@ TP.RocketQueenUI = (function () {
       cta.innerHTML = `<span class="rq-cta-amt">${TP.Fmt.money(pot)}</span><span class="rq-cta-sub">WITHDRAW</span>`;
     } else if (p.state === 'queued' || (p.state === 'active' && phase === 'waiting')) {
       cta.classList.add('state-waiting');
-      cta.innerHTML = `<span>WAITING</span>`;
+      cta.innerHTML = `<span>CANCEL</span>`;
     } else {
       cta.classList.add('state-idle');
       cta.innerHTML = `<span>BET</span>`;
@@ -198,6 +199,8 @@ TP.RocketQueenUI = (function () {
     const livePill = phase === 'flying' || phase === 'waiting'
       ? '<span class="rq-pill live">?</span>'
       : '';
+    mountedRoot.querySelector('#rqRoundId').textContent = 'Round ID: ' + roundId;
+    mountedRoot.querySelector('#rqDrawerGrid').innerHTML = historyHTML();
     box.innerHTML = livePill + historyCache.slice(0, 12).map((v) =>
       `<span class="rq-pill ${pillClass(v)}">${v.toFixed(2)}x</span>`
     ).join('');
@@ -619,8 +622,7 @@ TP.RocketQueenUI = (function () {
 
     if (prevPhase !== phase || prevRoundId !== roundId) {
       renderPillsStrip();
-      const betCnt = mountedRoot && mountedRoot.querySelector('#rqBetsCount');
-      if (betCnt) betCnt.textContent = String(TP.CrashFeed ? TP.CrashFeed.getTotalCount(roundId, 'rq') : (14 + (roundId % 19)));
+      renderFeed();
       panels.forEach(refreshPanelUI);
     } else if (phase === 'flying') {
       panels.forEach((p) => { if (p.state === 'active') refreshPanelUI(p); });
@@ -636,81 +638,77 @@ TP.RocketQueenUI = (function () {
     raf = requestAnimationFrame(loop);
   }
 
-  function openHistorySheet(initialTab) {
-    let tab = initialTab || 'rounds';
-    const renderBody = (el) => {
-      const myBets = TP.API.getRocketQueenBets();
-      const liveBetters = TP.CrashFeed ? TP.CrashFeed.buildRoundBetters(roundId, 'rq', 10) : [];
-      const curM = phase === 'flying' ? curMult : (phase === 'crashed' ? crashPoint : 0);
-      const content = tab === 'live'
-        ? (liveBetters.length ? liveBetters.map((s) => {
-            const cashed = curM >= s.target && phase !== 'waiting';
-            const pay = cashed ? Math.round(s.stake * s.target * 100) / 100 : 0;
-            return `
-              <div class="rq-hrow ${cashed ? 'win' : ''}" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                <div style="display:flex;align-items:center;gap:8px">${s.avatar}<div><strong>${TP.Fmt.esc(s.name)}</strong><div class="text-xs text-muted">${TP.Fmt.money(s.stake)}</div></div></div>
-                <div style="text-align:right">${cashed ? `<span class="text-green">${s.target.toFixed(2)}× · +${TP.Fmt.money(pay)}</span>` : '<span class="text-muted">—</span>'}</div>
-              </div>
-            `;
-          }).join('') : '<div class="text-sm text-muted">No live entries.</div>')
-        : tab === 'rounds'
-        ? `<div class="rq-hist-grid">${historyCache.map((v) => `<span class="rq-pill ${pillClass(v)}">${v.toFixed(2)}x</span>`).join('')}</div>`
-        : tab === 'my'
-          ? (myBets.length ? myBets.slice(0, 20).map((b) => `
-              <div class="rq-hrow ${b.status}">
-                <div><strong>${TP.Fmt.money(b.stake)}</strong> · #${String(b.roundId).slice(-4)}</div>
-                <div>${b.status === 'win' ? `<span class="text-green">${Number(b.cashedAt).toFixed(2)}× (+${TP.Fmt.money(b.payout)})</span>` : b.status === 'loss' ? `<span class="text-red">${Number(b.crashAt || 1).toFixed(2)}× Bust</span>` : 'Live'}</div>
-              </div>
-            `).join('') : '<div class="text-sm text-muted">No Rocket Queen bets yet.</div>')
-          : `<div class="text-sm" style="line-height:1.55;color:#cbd5e1">
-              <p><strong>Rocket Queen</strong> is a clock-synced local-balance crash game using a fair curve formula: <code>P(crash ≥ m) = 0.97 / m</code> (3% instant bust at 1.00×).</p>
-              <p style="margin-top:8px">Tap <strong>BET</strong> before takeoff or while flying to queue for the next round. Tap <strong>WITHDRAW</strong> before the rocket flies away to lock in your multiplier.</p>
-              <p style="margin-top:8px;color:#93a2cd">Real money gaming · 18+ only.</p>
-            </div>`;
-      el.innerHTML = `
-        <div class="rq-sheet-tabs">
-          <button type="button" class="rq-sheet-tab ${tab === 'live' ? 'active' : ''}" data-rqst="live">Live Bets</button>
-          <button type="button" class="rq-sheet-tab ${tab === 'rounds' ? 'active' : ''}" data-rqst="rounds">Rounds</button>
-          <button type="button" class="rq-sheet-tab ${tab === 'my' ? 'active' : ''}" data-rqst="my">My Bets</button>
-          <button type="button" class="rq-sheet-tab ${tab === 'rules' ? 'active' : ''}" data-rqst="rules">Rules</button>
-        </div>
-        ${content}
-      `;
-      el.querySelectorAll('[data-rqst]').forEach((b) => b.addEventListener('click', () => {
-        tab = b.dataset.rqst;
-        renderBody(el);
-      }));
-    };
-    TP.UI.openSheet({
-      title: 'Rocket Queen',
-      body: '<div id="rqSheetHost"></div>',
-      onMount(el) { renderBody(el.querySelector('#rqSheetHost') || el); }
+  let feedTab = 'rounds';
+  function historyHTML() {
+    return historyCache.map(v => `<span class="rq-pill ${pillClass(v)}">${v.toFixed(2)}x</span>`).join('');
+  }
+
+  function renderFeed() {
+    const el = mountedRoot?.querySelector('#rqFeedBox');
+    if (!el) return;
+    mountedRoot.querySelectorAll('[data-rqst]').forEach(button => {
+      const selected = button.dataset.rqst === feedTab;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
     });
+    el.innerHTML = feedContent(feedTab);
+  }
+
+  function feedContent(tab) {
+    const myBets = TP.API.getRocketQueenBets();
+    const liveBetters = TP.CrashFeed ? TP.CrashFeed.buildRoundBetters(roundId, 'rq', 10) : [];
+    const curM = phase === 'flying' ? curMult : (phase === 'crashed' ? crashPoint : 0);
+    const content = tab === 'live'
+      ? (liveBetters.length ? liveBetters.map((s) => {
+          const cashed = curM >= s.target && phase !== 'waiting';
+          const pay = cashed ? Math.round(s.stake * s.target * 100) / 100 : 0;
+          return `
+            <div class="rq-hrow ${cashed ? 'win' : ''}" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px">${s.avatar}<div><strong>${TP.Fmt.esc(s.name)}</strong><div class="text-xs text-muted">${TP.Fmt.money(s.stake)}</div></div></div>
+              <div style="text-align:right">${cashed ? `<span class="text-green">${s.target.toFixed(2)}× · +${TP.Fmt.money(pay)}</span>` : '<span class="text-muted">—</span>'}</div>
+            </div>
+          `;
+        }).join('') : '<div class="text-sm text-muted">No live entries.</div>')
+      : tab === 'rounds'
+      ? `<div class="rq-hist-grid">${historyHTML()}</div>`
+      : tab === 'my'
+        ? (myBets.length ? myBets.slice(0, 20).map((b) => `
+            <div class="rq-hrow ${b.status}">
+              <div><strong>${TP.Fmt.money(b.stake)}</strong> · #${String(b.roundId).slice(-4)}</div>
+              <div>${b.status === 'win' ? `<span class="text-green">${Number(b.cashedAt).toFixed(2)}× (+${TP.Fmt.money(b.payout)})</span>` : b.status === 'loss' ? `<span class="text-red">${Number(b.crashAt || 1).toFixed(2)}× Bust</span>` : 'Live'}</div>
+            </div>
+          `).join('') : '<div class="text-sm text-muted">No Rocket Queen bets yet.</div>')
+        : `<div class="text-sm" style="line-height:1.55;color:#cbd5e1">
+            <p><strong>Rocket Queen</strong> is a clock-synced local-balance crash game using a fair curve formula: <code>P(crash ≥ m) = 0.97 / m</code> (3% instant bust at 1.00×).</p>
+            <p style="margin-top:8px">Tap <strong>BET</strong> before takeoff or while flying to queue for the next round. Tap <strong>WITHDRAW</strong> before the rocket flies away to lock in your multiplier.</p>
+            <p style="margin-top:8px;color:#93a2cd">Real money gaming · 18+ only.</p>
+          </div>`;
+    return content;
   }
 
   function panelHTML(p) {
     return `
-      <div class="rq-panel" data-rq-panel="${p.idx}">
-        <div class="rq-panel-top">
-          <label class="rq-check-lbl"><input type="checkbox" class="rq-autoplay-chk"><span>Autobet</span></label>
-          <label class="rq-check-lbl"><input type="checkbox" class="rq-autocash-chk"><span>Autowithdrawal</span></label>
-          <label class="rq-auto-target">x <input type="number" class="rq-autocash-inp" min="1.05" max="100" step="0.1" value="${p.autoCashAt.toFixed(2)}" inputmode="decimal" aria-label="Auto withdrawal multiplier"></label>
+      <div class="lj-panel" data-rq-panel="${p.idx}">
+        <div class="lj-auto-row">
+          <label class="lj-chk-label"><input type="checkbox" class="lj-chk rq-autoplay-chk"><span>Auto bet</span></label>
+          <label class="lj-chk-label"><input type="checkbox" class="lj-chk rq-autocash-chk"><span>Auto withdrawal</span></label>
+          <label class="lj-target-wrap">x <input type="number" class="lj-target-inp rq-autocash-inp" min="1.05" max="100" step="0.1" value="${p.autoCashAt.toFixed(2)}" inputmode="decimal" aria-label="Auto withdrawal multiplier"></label>
         </div>
-        <div class="rq-panel-main">
-          <div class="rq-stake-box">
-            <div class="rq-stepper">
-              <button type="button" class="rq-step-btn" data-rq-step="-10" aria-label="Decrease bet">−</button>
-              <input type="number" class="rq-stake-inp" min="10" max="100000" step="10" value="${p.stake.toFixed(2)}" inputmode="numeric" aria-label="Bet amount">
-              <button type="button" class="rq-step-btn" data-rq-step="10" aria-label="Increase bet">+</button>
+        <div class="lj-prow">
+          <div class="lj-amt-box">
+            <div class="lj-stepper">
+              <button type="button" class="lj-step-btn rq-step-btn" data-rq-step="-10" aria-label="Decrease bet">−</button>
+              <input type="number" class="lj-amt-inp rq-stake-inp" min="10" max="100000" step="10" value="${p.stake.toFixed(2)}" inputmode="numeric" aria-label="Bet amount">
+              <button type="button" class="lj-step-btn rq-step-btn" data-rq-step="10" aria-label="Increase bet">+</button>
             </div>
-            <div class="rq-chips">
-              <button type="button" class="rq-chip" data-rq-chip="10">10</button>
-              <button type="button" class="rq-chip" data-rq-chip="25">25</button>
-              <button type="button" class="rq-chip" data-rq-chip="500">500</button>
-              <button type="button" class="rq-chip" data-rq-chip="10000">10K</button>
+            <div class="lj-chips">
+              <button type="button" class="lj-chip rq-chip" data-rq-chip="10">10</button>
+              <button type="button" class="lj-chip rq-chip" data-rq-chip="25">25</button>
+              <button type="button" class="lj-chip rq-chip" data-rq-chip="500">500</button>
+              <button type="button" class="lj-chip rq-chip" data-rq-chip="10000">10K</button>
             </div>
           </div>
-          <button type="button" class="rq-cta state-idle">BET</button>
+          <div class="lj-action-col"><button type="button" class="lj-act-btn rq-cta state-idle">BET</button></div>
         </div>
       </div>
     `;
@@ -721,66 +719,89 @@ TP.RocketQueenUI = (function () {
     const bal = TP.API.getUser().balance;
     const soundOn = TP.API.getSound();
     root.innerHTML = `
-      <div class="rq-screen">
-        <header class="rq-topbar">
-          <div class="rq-left-grp">
-            <button type="button" class="rq-icon-btn" id="rqBackBtn" aria-label="Back to home">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
-            </button>
-            <div class="rq-bal-chip">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="16" cy="12" r="1.5"/></svg>
-              <span id="rqBalVal">${TP.Fmt.money(bal)}</span>
-            </div>
+      <div class="screen rq-screen">
+        ${TP.UI.topBar({ title: 'Rocket Queen', back: 'home', rightBadge: true })}
+        <div class="lj-subhead">
+          <div class="lj-brand">
+            <span class="lj-b1">Rocket</span><span class="lj-b2">Queen</span>
+            <button type="button" class="lj-help-btn" id="rqRulesBtn" aria-label="Rocket Queen rules">?</button>
           </div>
-
-          <div class="rq-brand">
-            <span class="rq-brand-top">Rocket</span>
-            <span class="rq-brand-sub">QUEEN</span>
+          <div class="av-desk-links" aria-label="Quick links">
+            <button type="button" data-go="home">Home</button>
+            <button type="button" data-go="wingo/30">Win Go</button>
+            <button type="button" data-go="aviator">Aviator</button>
+            <button type="button" data-go="account">Account</button>
           </div>
-
-          <div class="rq-right-grp">
-            <button type="button" class="rq-icon-btn" id="rqSoundBtn" aria-label="Toggle sound">${soundOn ? '🔊' : '🔇'}</button>
-            <button type="button" class="rq-icon-btn" id="rqRulesBtn" aria-label="Rules">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.8-2.3 2.2-2.3 3.7M12 17h.01"/></svg>
-            </button>
-          </div>
-        </header>
-
-        <div class="rq-bottom-bar">
-          <div class="rq-bets-count"><small>Bets</small><strong id="rqBetsCount">19</strong></div>
-          <div class="rq-pills-scroll" id="rqPills"></div>
-          <button type="button" class="rq-hist-btn" id="rqHistBtn" aria-label="Round history">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          </button>
-        </div>
-
-        <div class="rq-stage">
-          <canvas class="rq-canvas" id="rqCanvas"></canvas>
-          <div class="rq-wait-overlay" id="rqWaitOverlay">
-            <div class="rq-wait-ring">
-              <svg class="rq-wait-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>
-            </div>
-            <div class="rq-wait-label">WAITING FOR THE NEXT ROUND</div>
-            <div class="rq-wait-track"><div class="rq-wait-fill" id="rqWaitFill"></div></div>
-          </div>
-          <div class="rq-mult-overlay flying" id="rqMultOverlay" hidden>
-            <div class="rq-mult-val" id="rqMultVal">x1.00</div>
-            <div class="rq-flew-lbl" id="rqFlewLbl" hidden>FLEW AWAY</div>
+          <div class="lj-meta-right">
+            <button type="button" class="lj-bal-chip" data-go="account"><span data-bal>${TP.Fmt.money(bal)}</span></button>
+            <button type="button" class="lj-sound-btn" id="rqSoundBtn" aria-label="Toggle sound">${soundOn ? '🔊' : '🔇'}</button>
           </div>
         </div>
+        <div class="lj-layout">
+          <div class="lj-main-col">
+            <div class="lj-hist-wrap">
+              <div class="lj-hist-bar">
+                <div class="lj-hist-pills-mask"><div class="lj-hist-pills" id="rqPills"></div></div>
+                <button type="button" class="lj-hist-toggle" id="rqHistBtn" aria-expanded="false" aria-controls="rqDrawer" aria-label="Round history">🕒</button>
+              </div>
+              <div class="lj-hist-drawer" id="rqDrawer" hidden>
+                <div class="lj-drawer-head">Rocket Queen History<button type="button" id="rqDrawerClose" aria-label="Close history">×</button></div>
+                <div class="lj-drawer-grid" id="rqDrawerGrid"></div>
+              </div>
+            </div>
+            <div class="lj-round-meta"><span id="rqRoundId"></span><span>Clock Sync</span></div>
+            <div class="rq-stage">
+              <canvas class="rq-canvas" id="rqCanvas"></canvas>
+              <div class="rq-wait-overlay" id="rqWaitOverlay">
+                <div class="rq-wait-ring">
+                  <svg class="rq-wait-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>
+                </div>
+                <div class="rq-wait-label">WAITING FOR THE NEXT ROUND</div>
+                <div class="rq-wait-track"><div class="rq-wait-fill" id="rqWaitFill"></div></div>
+              </div>
+              <div class="rq-mult-overlay flying" id="rqMultOverlay" hidden>
+                <div class="rq-mult-val" id="rqMultVal">x1.00</div>
+                <div class="rq-flew-lbl" id="rqFlewLbl" hidden>FLEW AWAY</div>
+              </div>
+            </div>
 
-        <div class="rq-panels">${panels.map(panelHTML).join('')}</div>
+            <div class="lj-panels-grid">${panels.map(panelHTML).join('')}</div>
+          </div>
+          <aside class="lj-feed-col" aria-label="Rocket Queen history">
+            <div class="lj-feed-tabs">
+              <button type="button" class="lj-ftab" data-rqst="live">Simulated</button>
+              <button type="button" class="lj-ftab" data-rqst="my">My Bets</button>
+              <button type="button" class="lj-ftab" data-rqst="rounds">Rounds</button>
+            </div>
+            <div class="lj-feed-box" id="rqFeedBox"></div>
+          </aside>
+        </div>
       </div>
     `;
 
-    root.querySelector('#rqBackBtn').addEventListener('click', () => { TP.UI.haptic(); TP.App.go('home'); });
+    TP.UI.bindTopBar(root);
+    feedTab = 'rounds';
+    root.querySelectorAll('[data-rqst]').forEach(button => button.addEventListener('click', () => {
+      feedTab = button.dataset.rqst;
+      renderFeed();
+    }));
     root.querySelector('#rqSoundBtn').addEventListener('click', (e) => {
       const next = !TP.API.getSound();
       TP.API.setSound(next);
       e.currentTarget.textContent = next ? '🔊' : '🔇';
     });
-    root.querySelector('#rqRulesBtn').addEventListener('click', () => { TP.UI.haptic(); openHistorySheet('rules'); });
-    root.querySelector('#rqHistBtn').addEventListener('click', () => { TP.UI.haptic(); openHistorySheet('rounds'); });
+    root.querySelector('#rqRulesBtn').addEventListener('click', () => {
+      TP.UI.openSheet({ title: 'Rocket Queen · Rules', body: feedContent('rules') });
+    });
+    const drawer = root.querySelector('#rqDrawer');
+    const toggle = root.querySelector('#rqHistBtn');
+    function showHistory(open) {
+      drawer.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (!open) toggle.focus({preventScroll:true});
+    }
+    toggle.addEventListener('click', () => showHistory(drawer.hidden));
+    root.querySelector('#rqDrawerClose').addEventListener('click', () => showHistory(false));
 
     panels.forEach((p) => {
       const card = root.querySelector(`[data-rq-panel="${p.idx}"]`);
@@ -830,6 +851,7 @@ TP.RocketQueenUI = (function () {
     lastCrashRoundId = 0;
     stepClock(TP.API.getServerNow());
     renderPillsStrip();
+    renderFeed();
     panels.forEach(refreshPanelUI);
     TP.FlightMusic?.mount('rocketqueen');
     raf = requestAnimationFrame(loop);
