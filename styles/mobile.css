@@ -92,24 +92,24 @@
 .pm-u #pmRefInput, .pm-u #pmApplyRefBtn, .act-u .au-go-btn, .act-u .au-claim-btn { min-height:44px }
 .ac-u .ac-bal2-num { font-size:clamp(29px,8vw,38px); overflow-wrap:anywhere }
 
-/* Fill each lobby row without hiding games off screen. */
+/* Three equally sized posters per viewport. */
 .catalog-rows .game-group + .game-group { margin-top:12px }
-.lobby .group-head { margin:0; font-size:clamp(17px,4.7vw,21px); letter-spacing:-.5px }
+.lobby .group-head { display:flex; align-items:center; gap:5px; margin-bottom:5px }
+.lobby .group-head h2 { margin:0 auto 0 0; font-size:clamp(17px,4.7vw,21px); letter-spacing:-.5px }
 .group-head [data-group] { display:flex; align-items:center; gap:8px; padding:0; background:none; color:inherit; font:inherit; letter-spacing:inherit; min-height:44px }
 .group-head [data-group] span { color:#aebdd2; font-weight:500 }
-.lobby-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px }
-.lobby :is(.lobby-cards,.catalog-grid) .poster { min-width:0; width:100% }
-.lobby :is(.lobby-cards,.catalog-grid)[data-count="2"],
-.lobby :is(.lobby-cards,.catalog-grid)[data-count="4"] { grid-template-columns:repeat(2,minmax(0,1fr)) }
-.lobby :is(.lobby-cards,.catalog-grid)[data-count="2"] .poster { aspect-ratio:1/1.06 }
-.lobby :is(.lobby-cards,.catalog-grid)[data-count="2"] .poster strong { font-size:clamp(16px,4.6vw,20px) }
-@media(min-width:360px) {
-  .lobby :is(.lobby-cards,.catalog-grid)[data-count="4"] { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px }
-  .lobby :is(.lobby-cards,.catalog-grid)[data-count="4"] .poster { border-radius:13px; padding:7px 2px 0; aspect-ratio:1/1.58 }
-  .lobby :is(.lobby-cards,.catalog-grid)[data-count="4"] .poster small { font-size:10px; gap:3px }
-  .lobby :is(.lobby-cards,.catalog-grid)[data-count="4"] .poster strong { margin-top:3px; font-size:clamp(12px,3.25vw,16px); line-height:1.06 }
+.group-head [data-step] { width:44px; height:44px; border-radius:12px; background:#1b2534; color:white; font:24px/1 system-ui }
+.group-head [data-step]:disabled { opacity:.4; cursor:default }
+.lobby-cards {
+  display:grid; grid-auto-flow:column; grid-auto-columns:calc((100% - 18px) / 3);
+  gap:9px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory;
+  scrollbar-width:none; padding-block:3px;
 }
+.lobby-cards::-webkit-scrollbar { display:none }
+.lobby .catalog-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.lobby :is(.lobby-cards,.catalog-grid) .poster { min-width:0; width:100%; scroll-snap-align:start }
+.lobby .lobby-cards .poster:focus-visible { outline-offset:-3px }
 @media(max-width:359px) {
-  .lobby :is(.lobby-cards,.catalog-grid)[data-count="3"] { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
   .lobby .poster strong { font-size:12px }
+  .lobby .poster small { font-size:10px }
 }

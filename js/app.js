@@ -793,6 +793,7 @@ TP.App = (function () {
   let currentRouteKey = '';
   const scrollPosByRoute = {};
   // Group the lobby only. The game engines retain their original families.
+  const rowOffsets = new Map();
   const lobbySection = g => ['mines', 'ladder', 'slots'].includes(g.family) ? 'arcade' : g.family;
   const sectionNames = { crash:'Crash Games', arcade:'Arcade', wheel:'Wheel & Dice', lottery:'Win Go' };
   let family = 'all';
@@ -864,10 +865,24 @@ TP.App = (function () {
         const cards = games.filter(g => lobbySection(g) === key);
         const title = esc(label(key));
         return `<section class="game-group" aria-label="${title}">
-          <h2 class="group-head"><button type="button" data-group="${key}">${title}<span aria-hidden="true">›</span></button></h2>
-          <div class="lobby-cards" data-count="${cards.length}">${cards.map(g => poster(g, games.indexOf(g))).join('')}</div>
+          <div class="group-head"><h2><button type="button" data-group="${key}">${title}<span aria-hidden="true">›</span></button></h2>
+            ${cards.length > 3 ? `<button type="button" data-step="-1" aria-label="Previous ${title}">‹</button><button type="button" data-step="1" aria-label="Next ${title}">›</button>` : ''}
+          </div>
+          <div class="lobby-cards" data-row="${key}" data-count="${cards.length}">${cards.map(g => poster(g, games.indexOf(g))).join('')}</div>
         </section>`;
       }).join('');
+      grid.querySelectorAll('.lobby-cards').forEach(row => {
+        const [prev, next] = row.previousElementSibling.querySelectorAll('[data-step]');
+        if (!next) return;
+        const sync = () => {
+          prev.disabled = row.scrollLeft < 1;
+          next.disabled = row.scrollLeft >= row.scrollWidth - row.clientWidth - 1;
+          rowOffsets.set(row.dataset.row, row.scrollLeft);
+        };
+        row.scrollLeft = rowOffsets.get(row.dataset.row) || 0;
+        row.addEventListener('scroll', sync, {passive:true});
+        sync();
+      });
     }
     function alignFilter() {
       const active = filters.querySelector('[aria-pressed=true]');
@@ -875,6 +890,13 @@ TP.App = (function () {
     }
     page.querySelector('.info-trigger').addEventListener('click', () => TP.UI.openInfoDialog());
     grid.addEventListener('click', e => {
+      const arrow = e.target.closest('[data-step]');
+      if (arrow) {
+        const row = arrow.closest('.game-group').querySelector('.lobby-cards');
+        row.scrollBy({left:Number(arrow.dataset.step) * (row.clientWidth + 9) / 3,
+          behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+        return;
+      }
       const group = e.target.closest('[data-group]');
       if (group) {
         const tab = [...filters.children].find(el => el.dataset.filter === group.dataset.group);
