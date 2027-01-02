@@ -15,6 +15,7 @@ TP.FlightMusic = (() => {
   }
 
   function preload(game) {
+    if (game === 'luckyjet' || game === 'rocketqueen') load('jet-tap', 'assets/audio/jet-tap.wav?v=1');
     if (game === 'aviator') load('flyby', 'assets/audio/aviator-flyby.mp3?v=1');
     if (game === 'luckyjet') load('jet-pass', 'assets/audio/luckyjet-flyby.mp3?v=1');
     const version = 2;
@@ -121,6 +122,27 @@ TP.FlightMusic = (() => {
     active = null;
     silence();
   }
+
+  // Capture before a button handler replaces the clicked DOM (e.g. history tabs).
+  document.addEventListener('click', event => {
+    if (active !== 'luckyjet' && active !== 'rocketqueen') return;
+    const control = event.target.closest?.('button, input[type="checkbox"]');
+    if (!control || control.disabled || !control.closest('.lj-screen, .rq-screen, #uxSheet.open')) return;
+    if (control.matches('[data-go], #ljSoundBtn, #rqSoundBtn') || document.hidden || !TP.API.getSound()) return;
+    unlock();
+    const buffer = tracks.get('jet-tap');
+    if (!buffer || !context) return TP.Sound.tap();
+    try {
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      gain.gain.value = 0.31;
+      source.connect(gain);
+      gain.connect(context.destination);
+      source.onended = () => { source.disconnect(); gain.disconnect(); };
+      source.start();
+    } catch { /* A tap must never interfere with a control. */ }
+  }, true);
 
   function gesture() {
     if (!active) return;

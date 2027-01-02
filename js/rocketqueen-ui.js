@@ -214,7 +214,6 @@ TP.RocketQueenUI = (function () {
       refreshPanelUI(p);
       return false;
     }
-    TP.Sound.tap();
     p.betId = res.bet.id;
     p.betRoundId = targetRid;
     if (forCurrentRound) {
@@ -239,7 +238,6 @@ TP.RocketQueenUI = (function () {
     p.queuedStake = 0;
     p.activeStake = 0;
     p.state = 'idle';
-    TP.Sound.tap();
     TP.UI.toast('Bet cancelled & refunded.', 'info');
     updateWalletEls();
     refreshPanelUI(p);
@@ -643,7 +641,7 @@ TP.RocketQueenUI = (function () {
     const renderBody = (el) => {
       const myBets = TP.API.getRocketQueenBets();
       const liveBetters = TP.CrashFeed ? TP.CrashFeed.buildRoundBetters(roundId, 'rq', 10) : [];
-      const curM = phase === 'flying' ? multNow : (phase === 'crashed' ? crashPoint : 0);
+      const curM = phase === 'flying' ? curMult : (phase === 'crashed' ? crashPoint : 0);
       const content = tab === 'live'
         ? (liveBetters.length ? liveBetters.map((s) => {
             const cashed = curM >= s.target && phase !== 'waiting';
@@ -775,7 +773,7 @@ TP.RocketQueenUI = (function () {
       </div>
     `;
 
-    root.querySelector('#rqBackBtn').addEventListener('click', () => { TP.UI.haptic(); TP.Sound.tap(); TP.App.go('home'); });
+    root.querySelector('#rqBackBtn').addEventListener('click', () => { TP.UI.haptic(); TP.App.go('home'); });
     root.querySelector('#rqSoundBtn').addEventListener('click', (e) => {
       const next = !TP.API.getSound();
       TP.API.setSound(next);
@@ -795,12 +793,10 @@ TP.RocketQueenUI = (function () {
       card.querySelectorAll('[data-rq-step]').forEach((b) => b.addEventListener('click', () => {
         p.stake = Math.max(10, Math.min(100000, Math.round((p.stake + Number(b.dataset.rqStep)) * 100) / 100));
         inp.value = p.stake.toFixed(2);
-        TP.Sound.tap();
       }));
       card.querySelectorAll('[data-rq-chip]').forEach((b) => b.addEventListener('click', () => {
         p.stake = Number(b.dataset.rqChip);
         inp.value = p.stake.toFixed(2);
-        TP.Sound.tap();
       }));
       card.querySelector('.rq-autoplay-chk').addEventListener('change', (e) => {
         p.autoPlay = e.target.checked;
