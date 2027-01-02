@@ -14,17 +14,28 @@ TP.UI = (function () {
 
   document.getElementById('appDialogClose').addEventListener('click', () => dlg.close());
 
-  // Light-dismiss pointerdown/pointerup fallback for browsers without <dialog closedby>
-  if (!('closedBy' in HTMLDialogElement.prototype)) {
-    const outside = (e, d) => {
-      const r = d.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  // Keep the native modal open through pointerup. Otherwise Android can
+  // retarget the synthesized click to the control beneath the backdrop.
+  for (const dialog of document.querySelectorAll('dialog[data-light-dismiss]')) {
+    const outside = event => {
+      const r = dialog.getBoundingClientRect();
+      return event.target === dialog && (event.clientX < r.left || event.clientX >= r.right ||
+        event.clientY < r.top || event.clientY >= r.bottom);
     };
-    for (const d of document.querySelectorAll('dialog[closedby="any"]')) {
-      let pressedOut = false;
-      d.addEventListener('pointerdown', (e) => { pressedOut = outside(e, d); });
-      d.addEventListener('pointerup', (e) => { if (pressedOut && outside(e, d)) d.close(); });
-    }
+    let backdropPress = false;
+    dialog.addEventListener('pointerdown', event => {
+      backdropPress = event.isPrimary && event.button === 0 && outside(event);
+    });
+    dialog.addEventListener('pointercancel', () => { backdropPress = false; });
+    dialog.addEventListener('close', () => { backdropPress = false; });
+    dialog.addEventListener('click', event => {
+      const dismiss = backdropPress && outside(event);
+      backdropPress = false;
+      if (!dismiss) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dialog.close();
+    }, true);
   }
 
   const LOGO_SVG = `<svg viewBox="0 0 36 36" fill="none" aria-hidden="true">

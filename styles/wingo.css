@@ -637,3 +637,49 @@
   background: rgba(241, 74, 63, 0.14);
   border-color: rgba(241, 74, 63, 0.45);
 }
+
+/* Keep the board anchored while a modal is on top. */
+html:has(body.route-wingo dialog[open]),
+body.route-wingo:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; }
+body.route-wingo #betSheet { max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain; }
+#betSheet .bs-head, #betSheet .bs-body, #betSheet .bs-foot { flex-shrink: 0; }
+#betSheet::backdrop { background: #03091cba; backdrop-filter: blur(5px); }
+#betSheet .bs-body {
+  background: radial-gradient(ellipse at 90% 0%, #3854a433, transparent 75%);
+}
+#betSheet .bs-chip { height: 38px; border-radius: 9px; }
+#betSheet .bs-chip.active { box-shadow: inset 0 1px 0 #ffffff54, 0 2px 6px #06103655; }
+.wg-wallet, .wg-ticket, .wg-board { position: relative; isolation: isolate; }
+.wg-wallet::before, .wg-ticket::before, .wg-board::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse at 8% 0%, #ffffff13, transparent 62%),
+              repeating-linear-gradient(126deg, #ffffff05 0 1px, transparent 1px 5px);
+  box-shadow: inset 0 1px 0 #ffffff21, inset 0 -2px 0 #06113936;
+}
+.wg-wallet, .wg-board, .wg-panel { box-shadow: 0 6px 16px #040c2829, inset 0 1px #ffffff0d; }
+.wg-ticket::before {
+  background: radial-gradient(ellipse at top right, #96dfff45, transparent 67%),
+              radial-gradient(#ffffff1c 0.8px, transparent 1px) 0 0 / 6px 6px;
+}
+.wg-mode-btn, .wg-color-btn, .wg-bs-btn, .wg-dtab.active {
+  box-shadow: inset 0 1px #ffffff38, inset 0 -2px #0613352b, 0 3px 8px #02092122;
+}
+.wg-digit { box-shadow: inset 0 2px 4px #01072166, 0 1px 0 #ffffff40; font-variant-numeric: tabular-nums; }
+.wg-table tbody tr:nth-child(even) { background: #8abfff08; }
+.route-wingo :is(button,input):focus-visible { outline: 2px solid #bce4ff; outline-offset: 2px; }
+.route-wingo :is(button,input) { touch-action: manipulation; }
+@media(max-width:359px) {
+  #betSheet .bs-body { padding-inline: 10px; }
+  #betSheet .bs-chip { min-width: 36px; padding-inline: 5px; }
+  .wg-board { padding-inline: 8px; }
+  .wg-quick-row { gap: 4px; }
+  .wg-qmult { padding-inline: 0; font-size: 11px; }
+}
+@media (max-width:375px) {
+  .wg-ticket { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .wg-ticket-left, .wg-ticket-right { padding-inline: 7px; }
+  .wg-last5 { gap: 3px; }
+  .wg-last5 .wg-ball { width: 21px; height: 21px; font-size: 11px; }
+  .wg-period { font-size: 10.5px; letter-spacing: 0; }
+  .wg-digit { min-width: 20px; }
+}
