@@ -82,7 +82,7 @@
   }
 
   async function api(path, opts) {
-    const base = getBaseUrl();
+    const base = String((opts && opts.baseUrl) || getBaseUrl() || '').trim().replace(/\/+$/, '');
     if (!base) {
       throw new Error('Backend API URL is not configured (set VITE_API_URL or TP_CONFIG.API_BASE).');
     }
@@ -93,6 +93,7 @@
     }
     const fetchOpts = { credentials: 'include', ...(opts || {}), headers };
     delete fetchOpts.token;
+    delete fetchOpts.baseUrl;
 
     let res;
     try {

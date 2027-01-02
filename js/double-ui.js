@@ -573,12 +573,84 @@
     }
   }
 
+  // Server commit-reveal state (live Cloudflare Workers + D1)
+  let serverOffsetMs = 0;
+  let serverPeriod = '';
+  let serverCloseAtMs = 0;
+  let serverSeedHash = '';
+  let lastVerifiedProof = null; // { period, seedHash, serverSeed, result, ok }
+  let serverSynced = false;
+  let verifyingLock = false;
+
+  function cfFetch(path) {
+    const base = String((win.TP_CONFIG && win.TP_CONFIG.CF_API_BASE) || '').trim().replace(/\/+$/, '');
+    if (!base) return Promise.reject(new Error('CF_API_BASE not configured'));
+    if (win.TP && win.TP.Http && typeof win.TP.Http.api === 'function') {
+      return win.TP.Http.api(path, { baseUrl: base, credentials: 'omit' });
+    }
+    return win.fetch(`${base}${path}`, { credentials: 'omit' }).then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    });
+  }
+
+  function serverNowMs() {
+    return Date.now() + serverOffsetMs;
+  }
+
+  async function syncServerRound(replaceHistory) {
+    try {
+      const data = await cfFetch('/rounds/double/current');
+      if (!data || !data.period || !data.closeAt) return false;
+      serverOffsetMs = Number(data.serverTime || Date.now()) - Date.now();
+      serverPeriod = String(data.period);
+      serverCloseAtMs = Number(data.closeAt);
+      serverSeedHash = String(data.seedHash || '');
+      serverSynced = true;
+      if (replaceHistory && Array.isArray(data.history) && data.history.length) {
+        const parsed = data.history.map((h) => {
+          try {
+            const r = typeof h.result_json === 'string' ? JSON.parse(h.result_json) : (h.result_json || {});
+            const col = r.color === 'red' || r.color === 'green' || r.color === 'blue' ? r.color : null;
+            if (!col) return null;
+            return { id: String(h.period), color: col, mult: Number(r.multiplier || MULTIPLIERS[col]) };
+          } catch { return null; }
+        }).filter(Boolean);
+        if (parsed.length) {
+          store.history = parsed.slice(0, 60);
+          saveStore(store);
+          renderHistory(false);
+        }
+      }
+      return true;
+    } catch {
+      serverSynced = false;
+      return false;
+    }
+  }
+
+  async function fetchVerifiedOutcome(period) {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        const v = await cfFetch(`/rounds/double/${encodeURIComponent(period)}/verify`);
+        if (v && v.settled && v.result && typeof v.result.index === 'number') {
+          return v;
+        }
+      } catch {
+        // retry briefly on edge timing jitter
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return null;
+  }
+
   /* ---------- State Machine ---------- */
   function startCountdownRound() {
     roundId++;
     state = 'COUNTDOWN';
     phaseStartMs = performance.now();
     lastCountdownDigit = -1;
+    verifyingLock = false;
     roundBets = { red: 0, blue: 0, green: 0 };
     committedBets = { red: 0, blue: 0, green: 0 };
     betStack = [];
@@ -601,9 +673,27 @@
     applyTrackX(offsetForIndex(currentSlot));
     updateCardCounts();
     renderBets();
+
+    // Sync upcoming server period & commit hash (secret seed stays strictly on Cloudflare Worker)
+    syncServerRound(store.history.length < 2);
+  }
+
+  function prepareSpinTarget(winnerIdx, winnerCol) {
+    spinWinnerBaseIdx = winnerIdx;
+    spinWinnerColor = winnerCol;
+    const curMod = ((currentSlot % BASE_STRIP.length) + BASE_STRIP.length) % BASE_STRIP.length;
+    let delta = ((spinWinnerBaseIdx - curMod) + BASE_STRIP.length) % BASE_STRIP.length;
+    delta += BASE_STRIP.length; // at least 1 full 28-card cycle
+    if (delta < 36) delta += BASE_STRIP.length; // travel 36..63 cards cleanly inside buffer
+    spinTargetSlot = currentSlot + delta;
+    spinStartX = offsetForIndex(currentSlot);
+    spinTargetX = offsetForIndex(spinTargetSlot);
+    lastTickSlot = currentSlot;
   }
 
   function enterLockPhase() {
+    if (verifyingLock) return;
+    verifyingLock = true;
     state = 'LOCKED';
     phaseStartMs = performance.now();
     closeDenomPopover();
@@ -627,19 +717,6 @@
     ];
     updateCardCounts();
 
-    // Sample fair winning outcome strictly independently of bets/history/balance
-    spinWinnerBaseIdx = cryptoRandomIndex(BASE_STRIP.length);
-    spinWinnerColor = BASE_STRIP[spinWinnerBaseIdx];
-
-    const curMod = ((currentSlot % BASE_STRIP.length) + BASE_STRIP.length) % BASE_STRIP.length;
-    let delta = ((spinWinnerBaseIdx - curMod) + BASE_STRIP.length) % BASE_STRIP.length;
-    delta += BASE_STRIP.length; // at least 1 full 28-card cycle
-    if (delta < 36) delta += BASE_STRIP.length; // travel 36..63 cards cleanly inside buffer
-    spinTargetSlot = currentSlot + delta;
-    spinStartX = offsetForIndex(currentSlot);
-    spinTargetX = offsetForIndex(spinTargetSlot);
-    lastTickSlot = currentSlot;
-
     if (els.countdownOv) els.countdownOv.classList.add('is-hidden');
     if (els.reelWrap) els.reelWrap.classList.add('is-lit');
     if (els.colors) els.colors.classList.add('is-locked');
@@ -647,6 +724,44 @@
     if (els.histPending) els.histPending.classList.add('is-active');
     renderBets();
     SFX.lock();
+
+    const activePeriod = serverSynced && serverPeriod ? serverPeriod : '';
+    const myRound = roundId;
+    const lockPromise = activePeriod
+      ? fetchVerifiedOutcome(activePeriod)
+      : Promise.resolve(null);
+
+    const lockStart = performance.now();
+    lockPromise.then((proof) => {
+      if (!isMounted || myRound !== roundId) return;
+      if (proof && proof.result) {
+        const idx = Number(proof.result.index);
+        const col = proof.result.color;
+        if (idx >= 0 && idx < BASE_STRIP.length && (col === 'red' || col === 'green' || col === 'blue')) {
+          lastVerifiedProof = {
+            period: proof.period,
+            seedHash: proof.seedHash,
+            serverSeed: proof.serverSeed,
+            color: col,
+            mult: Number(proof.result.multiplier || MULTIPLIERS[col])
+          };
+          prepareSpinTarget(idx, col);
+        } else {
+          const localIdx = cryptoRandomIndex(BASE_STRIP.length);
+          prepareSpinTarget(localIdx, BASE_STRIP[localIdx]);
+        }
+      } else {
+        // Graceful local CSPRNG fallback when offline/unreachable
+        const localIdx = cryptoRandomIndex(BASE_STRIP.length);
+        prepareSpinTarget(localIdx, BASE_STRIP[localIdx]);
+      }
+      const waitMore = Math.max(0, TIMINGS.LOCK_MS - (performance.now() - lockStart));
+      if (waitMore > 0) {
+        setTimeout(() => { if (isMounted && myRound === roundId && state === 'LOCKED') enterSpinPhase(); }, waitMore);
+      } else if (state === 'LOCKED') {
+        enterSpinPhase();
+      }
+    });
   }
 
   function enterSpinPhase() {
@@ -716,8 +831,10 @@
     const elapsed = now - phaseStartMs;
 
     if (state === 'COUNTDOWN') {
-      const remMs = Math.max(0, TIMINGS.COUNTDOWN_MS - elapsed);
-      const digit = Math.ceil(remMs / 1000);
+      const remMs = serverSynced && serverCloseAtMs > 0
+        ? Math.max(0, serverCloseAtMs - serverNowMs())
+        : Math.max(0, TIMINGS.COUNTDOWN_MS - elapsed);
+      const digit = Math.min(15, Math.ceil(remMs / 1000));
       if (digit !== lastCountdownDigit) {
         lastCountdownDigit = digit;
         if (els.cdNum) {
@@ -736,7 +853,7 @@
       }
       if (remMs <= 0) enterLockPhase();
     } else if (state === 'LOCKED') {
-      if (elapsed >= TIMINGS.LOCK_MS) enterSpinPhase();
+      // enterSpinPhase() is driven cleanly by enterLockPhase()'s server reveal promise + LOCK_MS floor.
     } else if (state === 'SPINNING' || state === 'SLOWING_DOWN') {
       const p = evalSpinProgress(elapsed);
       state = p.phase;
@@ -777,6 +894,15 @@
         ).join('')
       : '<div style="font-size:11.5px;color:#8e94a0;text-align:center;padding:8px 0;">No demo rounds played yet.</div>';
 
+    const proofHTML = serverSynced
+      ? `<div class="dbl-fair-box" style="word-break:break-all;margin-top:4px;">
+           <strong>Live Server Commit-Reveal (Cloudflare D1)</strong><br>
+           Round: <code>${serverPeriod || '—'}</code><br>
+           Open Hash: <code>${serverSeedHash ? serverSeedHash.slice(0, 24) + '…' : '—'}</code>
+           ${lastVerifiedProof ? `<br>Last Settled: <code>${lastVerifiedProof.period}</code> → <b>${lastVerifiedProof.color.toUpperCase()} x${lastVerifiedProof.mult}</b><br>Revealed Seed: <code>${String(lastVerifiedProof.serverSeed || '').slice(0, 24)}…</code>` : ''}
+         </div>`
+      : `<div class="dbl-fair-box" style="margin-top:4px;"><strong>Offline local CSPRNG mode</strong><br>Server unreachable — using browser cryptographic RNG with zero pre-stored results.</div>`;
+
     els.dlgBody.innerHTML = `
       <div class="dbl-dlg-row">
         <span>Sound effects</span>
@@ -796,6 +922,7 @@
         • Virtual, non-redeemable demo coins only.<br>
         • Generated with cryptographic RNG independently of player selections, history, or balance.
       </div>
+      ${proofHTML}
       <div>
         <div style="font-size:12px;font-weight:700;color:#cfd4dc;margin-bottom:6px;">Recent Demo Transactions</div>
         <div class="dbl-tx-list">${txHTML}</div>
