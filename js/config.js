@@ -8,7 +8,7 @@
    ===================================================================== */
 window.TP_CONFIG = {
   API_BASE: '',
-  CF_API_BASE: 'https://tirangaplay-api.thakur8888475.workers.dev',
+  CF_API_BASE: 'https://api.tirangaplay.app',
   CLERK_PUBLISHABLE_KEY: 'pk_test_aHVtYmxlLXdlYXNlbC00MTUyLmNsZXJrLmFjY291bnRzLmRldiQ',
   APP_NAME: 'Tiranga Play',
   START_BALANCE: 0,
