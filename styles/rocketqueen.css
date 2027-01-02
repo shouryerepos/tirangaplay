@@ -570,3 +570,38 @@
   .rq-panels { grid-template-columns: 1fr 1fr; gap: 12px; }
   .rq-stage { height: 420px; }
 }
+
+/* Keep history controls visible while scrolling longer round lists. */
+#uxSheet.open:has(#rqSheetHost) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#uxSheet:has(#rqSheetHost) .sheet-head { flex: none; }
+#uxSheetBody:has(#rqSheetHost) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#rqSheetHost .rq-sheet-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #171c24;
+  padding-bottom: 10px;
+  margin: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#rqSheetHost .rq-sheet-tab { min-height: 44px; padding-inline: 2px; }
+#rqSheetHost .rq-hist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
+}
+#rqSheetHost .rq-pill {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  padding-inline: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
