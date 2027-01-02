@@ -561,6 +561,89 @@
     }
   }
 
+  /* ---------- Server Commit-Reveal (Cloudflare Workers + D1) ---------- */
+  let serverOffsetMs = 0;
+  let serverPeriod = '';
+  let serverCloseAtMs = 0;
+  let serverSeedHash = '';
+  let lastVerifiedProof = null;
+  let serverSynced = false;
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+    ));
+  }
+
+  function cfApiBase() {
+    return String((win.TP_CONFIG && win.TP_CONFIG.CF_API_BASE) || '').trim().replace(/\/+$/, '');
+  }
+
+  function serverNowMs() {
+    return Date.now() + serverOffsetMs;
+  }
+
+  async function cfGetJson(path, signal) {
+    const base = cfApiBase();
+    if (!base) throw new Error('CF_API_BASE not configured');
+    const res = await win.fetch(`${base}${path}`, {
+      method: 'GET',
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  async function syncServerRound(replaceHistory) {
+    try {
+      const data = await cfGetJson('/rounds/double/current');
+      if (!data || !data.period || !data.closeAt) return false;
+      serverOffsetMs = Number(data.serverTime || Date.now()) - Date.now();
+      serverPeriod = String(data.period);
+      serverCloseAtMs = Number(data.closeAt);
+      serverSeedHash = String(data.seedHash || '');
+      serverSynced = true;
+      if (replaceHistory && Array.isArray(data.history) && data.history.length) {
+        const parsed = data.history.map((h) => {
+          try {
+            const r = typeof h.result_json === 'string' ? JSON.parse(h.result_json) : (h.result_json || {});
+            const col = r.color === 'red' || r.color === 'green' || r.color === 'blue' ? r.color : null;
+            if (!col) return null;
+            return { id: String(h.period), color: col, mult: Number(r.multiplier || MULTIPLIERS[col]) };
+          } catch { return null; }
+        }).filter(Boolean);
+        if (parsed.length) {
+          store.history = parsed.slice(0, 60);
+          saveStore(store);
+          renderHistory(false);
+        }
+      }
+      return true;
+    } catch {
+      serverSynced = false;
+      return false;
+    }
+  }
+
+  async function fetchVerifiedOutcome(period, signal) {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (signal && signal.aborted) throw new Error('Aborted');
+      try {
+        const v = await cfGetJson(`/rounds/double/${encodeURIComponent(period)}/verify`, signal);
+        if (v && v.settled && v.result && Number.isInteger(v.result.index)) {
+          return v;
+        }
+      } catch (err) {
+        if (signal && signal.aborted) throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    throw new Error('Result unavailable');
+  }
+
   /* ---------- State Machine ---------- */
   function startCountdownRound() {
     roundId++;
@@ -588,6 +671,7 @@
     applyTrackX(offsetForIndex(currentSlot));
 
     renderBets();
+    syncServerRound(store.history.length < 2);
   }
 
   async function enterLockPhase() {
@@ -598,19 +682,31 @@
     renderBets();
     const total = getTotalBet(committedBets);
     const request = drawController = new AbortController();
-    const timeout = setTimeout(() => request.abort(), 6000);
+    const timeout = setTimeout(() => request.abort(), 7000);
     if (els.cdNum) els.cdNum.textContent = '…';
-    if (els.caption) els.caption.textContent = 'Drawing…';
+    if (els.caption) els.caption.textContent = 'Verifying…';
     try {
-      const res = await win.fetch('https://tirangaplay-double-preview.thakur8888475.workers.dev/draw', {
-        method: 'POST', credentials: 'omit', cache: 'no-store',
-        referrerPolicy: 'no-referrer', signal: request.signal
-      });
-      if (!res.ok) throw new Error('Draw unavailable');
-      const {slot} = await res.json();
+      if (!serverSynced || !serverPeriod) {
+        const synced = await syncServerRound(store.history.length < 2);
+        if (drawController !== request) return;
+        if (!synced || !serverPeriod) throw new Error('Server unreachable');
+      }
+      const activePeriod = serverPeriod;
+      const proof = await fetchVerifiedOutcome(activePeriod, request.signal);
       if (drawController !== request) return;
-      if (!Number.isInteger(slot) || slot < 0 || slot >= BASE_STRIP.length) throw new Error('Invalid slot');
+      const slot = Number(proof.result.index);
+      const col = proof.result.color;
+      if (!Number.isInteger(slot) || slot < 0 || slot >= BASE_STRIP.length || BASE_STRIP[slot] !== col) {
+        throw new Error('Invalid slot');
+      }
       spinWinnerBaseIdx = slot;
+      lastVerifiedProof = {
+        period: String(proof.period || activePeriod),
+        seedHash: String(proof.seedHash || ''),
+        serverSeed: String(proof.serverSeed || ''),
+        color: col,
+        mult: Number(proof.result.multiplier || MULTIPLIERS[col])
+      };
     } catch {
       if (drawController !== request) return;
       startCountdownRound();
@@ -694,11 +790,14 @@
     SFX.stop();
 
     // History update
-    store.history.unshift({
-      id: `r-${roundId}-${Date.now()}`,
-      color: spinWinnerColor,
-      mult: MULTIPLIERS[spinWinnerColor]
-    });
+    const entryId = lastVerifiedProof ? lastVerifiedProof.period : `r-${roundId}-${Date.now()}`;
+    if (!store.history.length || store.history[0].id !== entryId) {
+      store.history.unshift({
+        id: entryId,
+        color: spinWinnerColor,
+        mult: MULTIPLIERS[spinWinnerColor]
+      });
+    }
     if (store.history.length > 60) store.history.length = 60;
 
     store.balance = walletBalance();
@@ -738,8 +837,10 @@
     const elapsed = now - phaseStartMs;
 
     if (state === 'COUNTDOWN') {
-      const remMs = Math.max(0, TIMINGS.COUNTDOWN_MS - elapsed);
-      const digit = Math.ceil(remMs / 1000);
+      const remMs = serverSynced && serverCloseAtMs > 0
+        ? Math.max(0, serverCloseAtMs - serverNowMs())
+        : Math.max(0, TIMINGS.COUNTDOWN_MS - elapsed);
+      const digit = Math.min(15, Math.ceil(remMs / 1000));
       if (digit !== lastCountdownDigit) {
         lastCountdownDigit = digit;
         if (els.cdNum) {
@@ -791,9 +892,18 @@
     SFX.tap();
     const txHTML = store.txs.length
       ? store.txs.slice(0, 25).map((t) =>
-          `<div class="dbl-tx-row ${t.kind}"><span>${t.at} · ${t.label}</span><b>${t.amount >= 0 ? '+' : ''}${fmtCoins(t.amount)}</b></div>`
+          `<div class="dbl-tx-row ${escHtml(t.kind)}"><span>${escHtml(t.at)} · ${escHtml(t.label)}</span><b>${t.amount >= 0 ? '+' : ''}${fmtCoins(t.amount)}</b></div>`
         ).join('')
       : '<div style="font-size:11.5px;color:#8e94a0;text-align:center;padding:8px 0;">No demo rounds played yet.</div>';
+
+    const proofHTML = serverSynced
+      ? `<div class="dbl-fair-box" style="word-break:break-all;margin-top:4px;">
+           <strong>Live Server Commit-Reveal (Cloudflare D1)</strong><br>
+           Round: <code>${escHtml(serverPeriod || '—')}</code><br>
+           Open Hash: <code>${escHtml(serverSeedHash ? serverSeedHash.slice(0, 24) + '…' : '—')}</code>
+           ${lastVerifiedProof ? `<br>Last Settled: <code>${escHtml(lastVerifiedProof.period)}</code> → <b>${escHtml(lastVerifiedProof.color.toUpperCase())} x${escHtml(lastVerifiedProof.mult)}</b><br>Revealed Seed: <code>${escHtml(String(lastVerifiedProof.serverSeed || '').slice(0, 24))}…</code>` : ''}
+         </div>`
+      : `<div class="dbl-fair-box" style="margin-top:4px;"><strong>Server commit-reveal offline</strong><br>Draws stay paused when the Worker is unreachable — no coins are deducted.</div>`;
 
     els.dlgBody.innerHTML = `
       <div class="dbl-dlg-row">
@@ -809,11 +919,12 @@
         <button type="button" class="dbl-dlg-btn danger" id="dblDlgClearHist">Clear</button>
       </div>
       <div class="dbl-fair-box">
-        <strong>Server draw · 28 slots</strong><br>
+        <strong>Server commit-reveal draw · 28 slots</strong><br>
         • 13 Red (x2) &nbsp;·&nbsp; 13 Green (x2) &nbsp;·&nbsp; 2 Blue (x14)<br>
         • Virtual, non-redeemable demo coins only.<br>
-        • Each draw is independent. Only the result comes from the server. Demo coins are stored on this device.
+        • Shared server rounds with pre-committed SHA-256 hash. Secret seed reveals only after round close. Demo coins are stored on this device.
       </div>
+      ${proofHTML}
       <div>
         <div style="font-size:12px;font-weight:700;color:#cfd4dc;margin-bottom:6px;">Recent Demo Transactions</div>
         <div class="dbl-tx-list">${txHTML}</div>
