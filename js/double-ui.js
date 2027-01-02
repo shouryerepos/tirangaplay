@@ -884,7 +884,6 @@
               <span class="dbl-wordmark">Tiranga<i>Play</i></span>
               <span class="dbl-x">×</span>
               <span class="dbl-gamename">DOUBLE</span>
-              <span class="dbl-demo-badge">DEMO</span>
             </div>
             <button type="button" class="dbl-icon-btn" id="dblFsBtn" aria-label="Toggle fullscreen">${IC.fs}</button>
           </div>

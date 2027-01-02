@@ -836,9 +836,8 @@ TP.App = (function () {
     const normalize = value => value.toLowerCase().replace(/\s+/g, '');
     const poster = (g,i) => `
         <a class="poster" href="${g.href}" data-home-game="${g.slug}" style="--accent:${g.accent}">
-          ${g.art ? `<img alt="" src="${g.art}" loading="${i < 6 ? 'eager' : 'lazy'}">` : ''}
-          <small>${esc(g.badge)}</small>
-          <strong>${esc(g.name)}</strong>
+          ${g.art ? `<img alt="${g.slug === 'double' ? 'Instant Double' : ''}" src="${g.art}" loading="${i < 6 ? 'eager' : 'lazy'}">` : ''}
+          ${g.slug === 'double' && g.art ? '' : `<small>${esc(g.badge)}</small><strong>${esc(g.name)}</strong>`}
         </a>`;
     const rowUpdates = new WeakMap();
     stripObserver = new ResizeObserver(entries => {
