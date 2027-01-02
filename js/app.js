@@ -789,20 +789,25 @@ TP.App = (function () {
     <circle cx="13" cy="8.5" r="0.55" fill="#000080"/>
   </svg>`;
 
-  const arcadeGames = [
-    ['penalty', 'Stadium Strike', '#5be5a8'],
-    ['climb', 'Jewel Ascent', '#50e8da'],
-    ['flip', 'Sun & Moon', '#ffbe52'],
-    ['race', 'Neon Rush', '#5fbdff'],
-    ['drop', 'Prism Drop', '#b599ff'],
-    ['orbit', 'Star Pilot', '#ff94cb'],
-    ['spin', 'Colour Circuit', '#ff956c']
-  ].map(([slug, name, accent]) => ({
-    slug, name, accent, family: 'arcade', badge: 'Free play',
-    art: 'assets/arcade/' + slug + '.webp',
-    href: 'https://tirangaplay-arcade.thakur8888475.workers.dev/#' + slug
+  const extraGames = [
+    ['penalty', 'Penalty', 'ladder', '#5be5a8'],
+    ['climb', 'Gem Tower', 'ladder', '#50e8da'],
+    ['flip', 'Coin Flip', 'wheel', '#ffbe52'],
+    ['race', 'Speed Clash', 'crash', '#5fbdff'],
+    ['drop', 'Plinko Rush', 'wheel', '#b599ff'],
+    ['orbit', 'Astronaut', 'crash', '#ff3961'],
+    ['spin', 'Double', 'wheel', '#ff956c']
+  ].map(([slug, name, family, accent]) => ({
+    slug, name, accent, family, badge: TP.FAMILIES[family].label,
+    art: 'assets/arcade/' + slug + '.webp?v=studio2',
+    href: '#games/' + slug
   }));
-  const HOME_GAMES = [...(TP.GAMES || []), ...arcadeGames];
+  const HOME_GAMES = [...(TP.GAMES || []), ...extraGames];
+  const gameHost = 'https://tirangaplay-arcade.thakur8888475.workers.dev';
+  window.addEventListener('message', event => {
+    const frame = document.getElementById('gameView');
+    if (frame && event.origin === gameHost && event.source === frame.contentWindow && event.data === 'home') go('home');
+  });
   let currentRouteKey = '';
   const scrollPosByRoute = {};
   const rowOffsets = new Map();
@@ -813,7 +818,7 @@ TP.App = (function () {
   function renderHome(root) {
     const esc = TP.Fmt.esc;
     const families = ['all', ...new Set(HOME_GAMES.map(g => g.family))];
-    const label = key => key === 'all' ? 'All games' : key === 'arcade' ? 'Arcade' : TP.FAMILIES[key]?.label || key;
+    const label = key => key === 'all' ? 'All games' : TP.FAMILIES[key]?.label || key;
     root.innerHTML = `
       <div class="screen lobby">
         <header class="topbar">
@@ -1028,7 +1033,9 @@ TP.App = (function () {
     if (TP.LimboUI) TP.LimboUI.unmount();
     if (TP.Engines) TP.Engines.unmount();
 
-    nav.hidden = isAuth;
+    const embedded = extraGames.find(g => g.href === '#' + route);
+    nav.hidden = isAuth || !!embedded;
+    document.getElementById('gameView')?.remove();
     const isCrashWide = route === 'aviator' || route === 'luckyjet' || route === 'rocketqueen';
     const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo' || route === 'dice' || route === 'trade' || route === 'chickenroad2' || route === 'rolldogroll' || route.startsWith('play/');
     const isWinGo = route === 'wingo' || route.startsWith('wingo/');
@@ -1065,6 +1072,17 @@ TP.App = (function () {
     if (route === 'login') renderLogin(outlet);
     else if (route === 'register') renderRegister(outlet);
     else if (route === 'reset') renderReset(outlet);
+    else if (embedded) {
+      outlet.replaceChildren();
+      document.title = embedded.name + ' — TirangaPlay';
+      const frame = document.createElement('iframe');
+      frame.id = 'gameView';
+      frame.title = embedded.name;
+      frame.src = gameHost + '/#' + embedded.slug;
+      frame.allow = 'fullscreen';
+      frame.style.cssText = 'position:fixed;inset:0;margin:auto;width:100%;height:100%;border:0;background:#101115;z-index:5000';
+      document.body.append(frame);
+    }
     else if (route === 'home') renderHome(outlet);
     else if (route.startsWith('play/')) {
       TP.Engines.render(outlet, route.split('/')[1]);
