@@ -1929,8 +1929,12 @@ TP.API = (function () {
   function debitArcadeBet({ game, title, detail, stake }) {
     ensureArcade();
     const s = Math.round(Number(stake) * 100) / 100;
-    if (!Number.isFinite(s) || s < TP_CONFIG.MIN_BET || s > TP_CONFIG.MAX_BET) {
-      return { ok: false, msg: `Bet must be ₹${TP_CONFIG.MIN_BET} – ₹${TP_CONFIG.MAX_BET.toLocaleString('en-IN')}.` };
+    const double = game === 'double';
+    if (double && (isLive || TP_CONFIG.GATEWAY_LIVE !== false)) return { ok: false, msg: 'Preview only.' };
+    const min = double ? 0.1 : TP_CONFIG.MIN_BET;
+    const max = double ? 10000 : TP_CONFIG.MAX_BET;
+    if (!Number.isFinite(s) || s < min || s > max) {
+      return { ok: false, msg: double ? 'Select 0.1–10,000 coins.' : 'Bet must be ₹' + min + ' – ₹' + max.toLocaleString('en-IN') + '.' };
     }
     if (local.user.balance < s) return { ok: false, msg: 'Insufficient balance.' };
     local.user.balance = Math.round((local.user.balance - s) * 100) / 100;

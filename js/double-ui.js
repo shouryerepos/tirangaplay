@@ -221,7 +221,10 @@
   })();
 
   /* ---------- Persistence ---------- */
-  const STORE_KEY = 'tp_double_demo_v1';
+  const STORE_KEY = 'tp_double_preview_v2';
+  const wallet = win.TP.API;
+  const preview = () => !wallet.isLive && win.TP_CONFIG.GATEWAY_LIVE === false;
+  const walletBalance = () => preview() ? round2(wallet.getUser().balance) : 0;
   const LOOP_COPIES = 6;
   const REST_COPY = 1; // Resting cards live in indices [28..55]
 
@@ -240,9 +243,9 @@
       const raw = win.localStorage.getItem(STORE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
-        if (p && typeof p.balance === 'number') {
+        if (p && typeof p === 'object') {
           return {
-            balance: round2(Math.max(0, p.balance)),
+            balance: walletBalance(),
             sound: p.sound !== false,
             denom: DENOMS.includes(Number(p.denom)) ? Number(p.denom) : 1,
             history: Array.isArray(p.history) ? p.history.slice(0, 60) : seedHistory(),
@@ -252,7 +255,7 @@
       }
     } catch { /* ignore */ }
     return {
-      balance: START_BALANCE,
+      balance: walletBalance(),
       sound: true,
       denom: 1,
       history: seedHistory(),
@@ -261,7 +264,8 @@
   }
 
   function saveStore(s) {
-    try { win.localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch { /* quota */ }
+    const { sound, denom, history, txs } = s;
+    try { win.localStorage.setItem(STORE_KEY, JSON.stringify({ sound, denom, history, txs })); } catch { /* quota */ }
   }
 
   function fmtCoins(v) {
@@ -577,6 +581,8 @@
   function startCountdownRound() {
     roundId++;
     state = 'COUNTDOWN';
+    store.balance = walletBalance();
+    renderBalance();
     phaseStartMs = performance.now();
     lastCountdownDigit = -1;
     roundBets = { red: 0, blue: 0, green: 0 };
@@ -609,14 +615,34 @@
     closeDenomPopover();
     committedBets = { ...roundBets };
     const total = getTotalBet(committedBets);
+    // Reserve locally until lock. Record both sides before the animation
+    // so navigating away during a spin cannot strand a pending stake.
+    spinWinnerBaseIdx = cryptoRandomIndex(BASE_STRIP.length);
+    spinWinnerColor = BASE_STRIP[spinWinnerBaseIdx];
     if (total > 0) {
-      lastRoundBets = { ...committedBets };
       const summary = ['red', 'blue', 'green']
-        .filter((c) => committedBets[c] > 0)
-        .map((c) => `${c.toUpperCase()} ${fmtChip(committedBets[c])}`)
-        .join(' + ');
-      pushTx('bet', -total, `Round #${roundId} · ${summary}`);
-      saveStore(store);
+        .filter(c => committedBets[c] > 0)
+        .map(c => c.toUpperCase() + ' ' + fmtChip(committedBets[c])).join(' + ');
+      const debit = preview() && wallet.debitArcadeBet({
+        game: 'double', title: 'Instant Double', detail: summary, stake: total
+      });
+      if (!debit || !debit.ok) {
+        committedBets = roundBets = { red: 0, blue: 0, green: 0 };
+        betStack = [];
+        store.balance = walletBalance();
+        showWarning(debit.msg || 'Virtual wallet unavailable');
+      } else {
+        lastRoundBets = { ...committedBets };
+        store.balance = walletBalance();
+        pushTx('bet', -total, 'Round #' + roundId + ' · ' + summary);
+        const result = settleRound(committedBets, spinWinnerColor);
+        wallet.settleArcadeBet(debit.bet.id, {
+          payout: result.payout, multiplier: result.won ? result.multiplier : 0,
+          resultText: spinWinnerColor.toUpperCase() + ' ×' + result.multiplier
+        });
+        saveStore(store);
+      }
+      renderBalance();
     }
 
     // Update ambient crowd counts for visual authenticity
@@ -627,9 +653,7 @@
     ];
     updateCardCounts();
 
-    // Sample fair winning outcome strictly independently of bets/history/balance
-    spinWinnerBaseIdx = cryptoRandomIndex(BASE_STRIP.length);
-    spinWinnerColor = BASE_STRIP[spinWinnerBaseIdx];
+
 
     const curMod = ((currentSlot % BASE_STRIP.length) + BASE_STRIP.length) % BASE_STRIP.length;
     let delta = ((spinWinnerBaseIdx - curMod) + BASE_STRIP.length) % BASE_STRIP.length;
@@ -679,10 +703,10 @@
     });
     if (store.history.length > 60) store.history.length = 60;
 
-    // Settlement
+    store.balance = walletBalance();
     const outcome = settleRound(committedBets, spinWinnerColor);
     if (outcome.won) {
-      store.balance = round2(store.balance + outcome.payout);
+
       pushTx('win', outcome.payout, `Win x${outcome.multiplier} (${spinWinnerColor.toUpperCase()})`);
 
       const winBtn = els[`btn_${spinWinnerColor}`];
@@ -784,7 +808,7 @@
       </div>
       <div class="dbl-dlg-row">
         <span>Demo balance (${fmtCoins(store.balance)})</span>
-        <button type="button" class="dbl-dlg-btn" id="dblDlgResetBal">Reset 10,000</button>
+
       </div>
       <div class="dbl-dlg-row">
         <span>Round history</span>
@@ -811,14 +835,7 @@
       renderSoundToggle();
       if (next) SFX.tap();
     });
-    els.dlgBody.querySelector('#dblDlgResetBal').addEventListener('click', () => {
-      store.balance = START_BALANCE;
-      pushTx('win', 0, 'Demo balance reset to 10,000.00');
-      saveStore(store);
-      renderBalance();
-      renderBets();
-      els.dialog.close();
-    });
+
     els.dlgBody.querySelector('#dblDlgClearHist').addEventListener('click', () => {
       store.history = seedHistory();
       store.txs = [];
@@ -848,18 +865,17 @@
     isMounted = true;
     rootEl = host;
     store = loadStore();
+    if (!preview()) {
+      host.innerHTML = '<p>Double is available only with virtual coins.</p><a href="#home">Back</a>';
+      return;
+    }
     SFX.setEnabled(store.sound !== false);
 
     host.innerHTML = `
       <div class="dbl-root" id="dblRoot">
         <!-- Branded Loading Splash -->
         <div class="dbl-splash" id="dblSplash" aria-hidden="true">
-          <div class="dbl-splash-cards">
-            <div class="dbl-sc red"><div class="dbl-sc-coin">TP</div></div>
-            <div class="dbl-sc blue"><div class="dbl-sc-coin">TP</div></div>
-            <div class="dbl-sc green"><div class="dbl-sc-coin">TP</div></div>
-          </div>
-          <h1 class="dbl-splash-title">DOUBLE</h1>
+          <img src="assets/instant-double.webp" alt="Instant Double" style="width:min(55vw,240px,40vh);border-radius:16px">
           <div class="dbl-splash-foot">
             <div class="dbl-splash-brand">Tiranga<i>Play</i></div>
             <div class="dbl-splash-bar"><span id="dblSplashFill"></span></div>
@@ -882,7 +898,7 @@
           <div class="dbl-meta-row">
             <div class="dbl-balance-wrap">
               <span class="dbl-wallet-ic" aria-hidden="true">${IC.wallet}</span>
-              <span class="dbl-bal-text" id="dblBal">10,000.00<small>Coins</small></span>
+              <span class="dbl-bal-text" id="dblBal">0.00<small>Coins</small></span>
             </div>
             <div class="dbl-meta-actions">
               <button type="button" class="dbl-sound-switch" id="dblSoundBtn" aria-label="Mute sound" aria-pressed="true">
