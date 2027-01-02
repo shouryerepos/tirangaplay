@@ -49,11 +49,7 @@
     const limit = Math.floor(0x100000000 / max) * max;
     let val = 0;
     do {
-      if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-        crypto.getRandomValues(arr);
-      } else {
-        arr[0] = Math.floor(Math.random() * 0x100000000);
-      }
+      crypto.getRandomValues(arr);
       val = arr[0];
     } while (val >= limit);
     return val % max;
@@ -71,6 +67,7 @@
     }
     const cost = round2((additions.red || 0) + (additions.blue || 0) + (additions.green || 0));
     if (cost <= 0) return { ok: false, reason: 'empty', message: 'Select a valid chip amount' };
+    if (round2(nextRed + nextGreen + (currentBets.blue || 0) + (additions.blue || 0)) > 10000) return {ok:false,message:'Maximum 10,000 coins'};
     if (cost > round2(balance) + 1e-9) {
       return { ok: false, reason: 'balance', message: 'Insufficient virtual balance' };
     }
@@ -221,28 +218,23 @@
   })();
 
   /* ---------- Persistence ---------- */
-  const STORE_KEY = 'tp_double_demo_v1';
+  const STORE_KEY = 'tp_double_draw_v3';
+  const wallet = win.TP.API;
+  const preview = () => !wallet.isLive && win.TP_CONFIG.GATEWAY_LIVE === false;
+  const walletBalance = () => preview() ? round2(wallet.getUser().balance) : 0;
   const LOOP_COPIES = 6;
   const REST_COPY = 1; // Resting cards live in indices [28..55]
 
-  function seedHistory() {
-    const out = [];
-    for (let i = 0; i < 14; i++) {
-      const idx = cryptoRandomIndex(BASE_STRIP.length);
-      const color = BASE_STRIP[idx];
-      out.push({ id: `seed-${i}`, color, mult: MULTIPLIERS[color] });
-    }
-    return out;
-  }
+  function seedHistory() { return []; }
 
   function loadStore() {
     try {
       const raw = win.localStorage.getItem(STORE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
-        if (p && typeof p.balance === 'number') {
+        if (p && typeof p === 'object') {
           return {
-            balance: round2(Math.max(0, p.balance)),
+            balance: walletBalance(),
             sound: p.sound !== false,
             denom: DENOMS.includes(Number(p.denom)) ? Number(p.denom) : 1,
             history: Array.isArray(p.history) ? p.history.slice(0, 60) : seedHistory(),
@@ -252,7 +244,7 @@
       }
     } catch { /* ignore */ }
     return {
-      balance: START_BALANCE,
+      balance: walletBalance(),
       sound: true,
       denom: 1,
       history: seedHistory(),
@@ -261,7 +253,8 @@
   }
 
   function saveStore(s) {
-    try { win.localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch { /* quota */ }
+    const { sound, denom, history, txs } = s;
+    try { win.localStorage.setItem(STORE_KEY, JSON.stringify({ sound, denom, history, txs })); } catch { /* quota */ }
   }
 
   function fmtCoins(v) {
@@ -325,7 +318,7 @@
   let committedBets = { red: 0, blue: 0, green: 0 };
   let lastRoundBets = null;
   let betStack = []; // Array of arrays: [ [ {color, amount}, ... ], ... ]
-  let participantJitter = [0, 0, 0]; // visual crowd count per colour during countdown
+  let drawController = null;
 
   // Cached DOM nodes
   let els = {};
@@ -352,7 +345,7 @@
     vpW = rect.width || 390;
     const sampleCard = els.track.children[0];
     if (sampleCard) {
-      cardW = sampleCard.getBoundingClientRect().width || 110;
+      cardW = sampleCard.offsetWidth || 110;
     }
     const cs = win.getComputedStyle(els.track);
     cardGap = parseFloat(cs.columnGap || cs.gap || '4') || 4;
@@ -375,8 +368,8 @@
         const slot = copy * BASE_STRIP.length + i;
         out.push(
           `<div class="dbl-card ${col}" data-slot="${slot}" data-color="${col}">` +
-            `<div class="dbl-card-players">${IC.users}<span data-cnt="${col}">0</span></div>` +
-            `<div class="dbl-card-coin"><span class="dbl-card-emblem">TP</span></div>` +
+            `<div class="dbl-card-players">×${MULTIPLIERS[col]}</div>` +
+            `<div class="dbl-card-coin"><span class="dbl-card-emblem">T</span></div>` +
             `<span aria-hidden="true" style="height:4px"></span>` +
           `</div>`
         );
@@ -385,12 +378,7 @@
     return out.join('');
   }
 
-  function updateCardCounts() {
-    if (!els.track) return;
-    els.track.querySelectorAll('[data-cnt="red"]').forEach((n) => { n.textContent = String(participantJitter[0]); });
-    els.track.querySelectorAll('[data-cnt="blue"]').forEach((n) => { n.textContent = String(participantJitter[1]); });
-    els.track.querySelectorAll('[data-cnt="green"]').forEach((n) => { n.textContent = String(participantJitter[2]); });
-  }
+
 
   function clearWinnerClasses() {
     if (!els.reelWrap) return;
@@ -576,17 +564,16 @@
   /* ---------- State Machine ---------- */
   function startCountdownRound() {
     roundId++;
+    if (els.caption) els.caption.textContent = 'Place your bets!';
     state = 'COUNTDOWN';
+    store.balance = walletBalance();
+    renderBalance();
     phaseStartMs = performance.now();
     lastCountdownDigit = -1;
     roundBets = { red: 0, blue: 0, green: 0 };
     committedBets = { red: 0, blue: 0, green: 0 };
     betStack = [];
-    participantJitter = [
-      Math.floor(Math.random() * 2),
-      0,
-      Math.floor(Math.random() * 2)
-    ];
+
 
     clearWinnerClasses();
     if (els.reelWrap) els.reelWrap.classList.remove('is-lit');
@@ -599,37 +586,72 @@
     const baseIdx = ((currentSlot % BASE_STRIP.length) + BASE_STRIP.length) % BASE_STRIP.length;
     currentSlot = REST_COPY * BASE_STRIP.length + baseIdx;
     applyTrackX(offsetForIndex(currentSlot));
-    updateCardCounts();
+
     renderBets();
   }
 
-  function enterLockPhase() {
-    state = 'LOCKED';
-    phaseStartMs = performance.now();
+  async function enterLockPhase() {
+    if (state !== 'COUNTDOWN') return;
+    state = 'DRAWING';
     closeDenomPopover();
     committedBets = { ...roundBets };
+    renderBets();
     const total = getTotalBet(committedBets);
+    const request = drawController = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 6000);
+    if (els.cdNum) els.cdNum.textContent = '…';
+    if (els.caption) els.caption.textContent = 'Drawing…';
+    try {
+      const res = await win.fetch('https://tirangaplay-double-preview.thakur8888475.workers.dev/draw', {
+        method: 'POST', credentials: 'omit', cache: 'no-store',
+        referrerPolicy: 'no-referrer', signal: request.signal
+      });
+      if (!res.ok) throw new Error('Draw unavailable');
+      const {slot} = await res.json();
+      if (drawController !== request) return;
+      if (!Number.isInteger(slot) || slot < 0 || slot >= BASE_STRIP.length) throw new Error('Invalid slot');
+      spinWinnerBaseIdx = slot;
+    } catch {
+      if (drawController !== request) return;
+      startCountdownRound();
+      showWarning('Draw unavailable · No coins deducted');
+      return;
+    } finally {
+      clearTimeout(timeout);
+      if (drawController === request) drawController = null;
+    }
+    state = 'LOCKED';
+    phaseStartMs = performance.now();
+    spinWinnerColor = BASE_STRIP[spinWinnerBaseIdx];
     if (total > 0) {
-      lastRoundBets = { ...committedBets };
       const summary = ['red', 'blue', 'green']
-        .filter((c) => committedBets[c] > 0)
-        .map((c) => `${c.toUpperCase()} ${fmtChip(committedBets[c])}`)
-        .join(' + ');
-      pushTx('bet', -total, `Round #${roundId} · ${summary}`);
-      saveStore(store);
+        .filter(c => committedBets[c] > 0)
+        .map(c => c.toUpperCase() + ' ' + fmtChip(committedBets[c])).join(' + ');
+      const debit = preview() && wallet.debitArcadeBet({
+        game: 'double', title: 'Instant Double', detail: summary, stake: total
+      });
+      if (!debit || !debit.ok) {
+        committedBets = roundBets = { red: 0, blue: 0, green: 0 };
+        betStack = [];
+        store.balance = walletBalance();
+        showWarning(debit.msg || 'Virtual wallet unavailable');
+      } else {
+        lastRoundBets = { ...committedBets };
+        store.balance = walletBalance();
+        pushTx('bet', -total, 'Round #' + roundId + ' · ' + summary);
+        const result = settleRound(committedBets, spinWinnerColor);
+        wallet.settleArcadeBet(debit.bet.id, {
+          payout: result.payout, multiplier: result.won ? result.multiplier : 0,
+          resultText: spinWinnerColor.toUpperCase() + ' ×' + result.multiplier
+        });
+        saveStore(store);
+      }
+      renderBalance();
     }
 
-    // Update ambient crowd counts for visual authenticity
-    participantJitter = [
-      1 + cryptoRandomIndex(4) + (committedBets.red > 0 ? 1 : 0),
-      cryptoRandomIndex(3) + (committedBets.blue > 0 ? 1 : 0),
-      1 + cryptoRandomIndex(4) + (committedBets.green > 0 ? 1 : 0)
-    ];
-    updateCardCounts();
 
-    // Sample fair winning outcome strictly independently of bets/history/balance
-    spinWinnerBaseIdx = cryptoRandomIndex(BASE_STRIP.length);
-    spinWinnerColor = BASE_STRIP[spinWinnerBaseIdx];
+
+
 
     const curMod = ((currentSlot % BASE_STRIP.length) + BASE_STRIP.length) % BASE_STRIP.length;
     let delta = ((spinWinnerBaseIdx - curMod) + BASE_STRIP.length) % BASE_STRIP.length;
@@ -679,10 +701,10 @@
     });
     if (store.history.length > 60) store.history.length = 60;
 
-    // Settlement
+    store.balance = walletBalance();
     const outcome = settleRound(committedBets, spinWinnerColor);
     if (outcome.won) {
-      store.balance = round2(store.balance + outcome.payout);
+
       pushTx('win', outcome.payout, `Win x${outcome.multiplier} (${spinWinnerColor.toUpperCase()})`);
 
       const winBtn = els[`btn_${spinWinnerColor}`];
@@ -728,10 +750,6 @@
         }
         if (digit > 0 && digit <= 8) {
           SFX.countdownTick(digit);
-          // Slight natural visual participant activity during countdown
-          participantJitter[0] += Math.random() < 0.35 ? 1 : 0;
-          participantJitter[2] += Math.random() < 0.35 ? 1 : 0;
-          if (Math.random() < 0.14) participantJitter[1] += 1;
         }
       }
       if (remMs <= 0) enterLockPhase();
@@ -783,18 +801,18 @@
         <button type="button" class="dbl-dlg-btn" id="dblDlgSound">${SFX.isEnabled() ? 'Mute' : 'Unmute'}</button>
       </div>
       <div class="dbl-dlg-row">
-        <span>Demo balance (${fmtCoins(store.balance)})</span>
-        <button type="button" class="dbl-dlg-btn" id="dblDlgResetBal">Reset 10,000</button>
+        <span>Virtual balance (${fmtCoins(store.balance)})</span>
+
       </div>
       <div class="dbl-dlg-row">
         <span>Round history</span>
         <button type="button" class="dbl-dlg-btn danger" id="dblDlgClearHist">Clear</button>
       </div>
       <div class="dbl-fair-box">
-        <strong>Balanced 28-Outcome Fair Distribution</strong><br>
+        <strong>Server draw · 28 slots</strong><br>
         • 13 Red (x2) &nbsp;·&nbsp; 13 Green (x2) &nbsp;·&nbsp; 2 Blue (x14)<br>
         • Virtual, non-redeemable demo coins only.<br>
-        • Generated with cryptographic RNG independently of player selections, history, or balance.
+        • Each draw is independent. Only the result comes from the server. Demo coins are stored on this device.
       </div>
       <div>
         <div style="font-size:12px;font-weight:700;color:#cfd4dc;margin-bottom:6px;">Recent Demo Transactions</div>
@@ -811,14 +829,7 @@
       renderSoundToggle();
       if (next) SFX.tap();
     });
-    els.dlgBody.querySelector('#dblDlgResetBal').addEventListener('click', () => {
-      store.balance = START_BALANCE;
-      pushTx('win', 0, 'Demo balance reset to 10,000.00');
-      saveStore(store);
-      renderBalance();
-      renderBets();
-      els.dialog.close();
-    });
+
     els.dlgBody.querySelector('#dblDlgClearHist').addEventListener('click', () => {
       store.history = seedHistory();
       store.txs = [];
@@ -848,18 +859,17 @@
     isMounted = true;
     rootEl = host;
     store = loadStore();
+    if (!preview()) {
+      host.innerHTML = '<p>Double is available only with virtual coins.</p><a href="#home">Back</a>';
+      return;
+    }
     SFX.setEnabled(store.sound !== false);
 
     host.innerHTML = `
       <div class="dbl-root" id="dblRoot">
         <!-- Branded Loading Splash -->
         <div class="dbl-splash" id="dblSplash" aria-hidden="true">
-          <div class="dbl-splash-cards">
-            <div class="dbl-sc red"><div class="dbl-sc-coin">TP</div></div>
-            <div class="dbl-sc blue"><div class="dbl-sc-coin">TP</div></div>
-            <div class="dbl-sc green"><div class="dbl-sc-coin">TP</div></div>
-          </div>
-          <h1 class="dbl-splash-title">DOUBLE</h1>
+          <img src="assets/instant-double.webp" alt="Instant Double" style="width:min(55vw,240px,40vh);border-radius:16px">
           <div class="dbl-splash-foot">
             <div class="dbl-splash-brand">Tiranga<i>Play</i></div>
             <div class="dbl-splash-bar"><span id="dblSplashFill"></span></div>
@@ -882,7 +892,7 @@
           <div class="dbl-meta-row">
             <div class="dbl-balance-wrap">
               <span class="dbl-wallet-ic" aria-hidden="true">${IC.wallet}</span>
-              <span class="dbl-bal-text" id="dblBal">10,000.00<small>Coins</small></span>
+              <span class="dbl-bal-text" id="dblBal">0.00<small>Coins</small></span>
             </div>
             <div class="dbl-meta-actions">
               <button type="button" class="dbl-sound-switch" id="dblSoundBtn" aria-label="Mute sound" aria-pressed="true">
@@ -920,7 +930,7 @@
             </div>
           </div>
 
-          <div class="dbl-stage-spacer" aria-hidden="true"></div>
+          <div class="dbl-stage-spacer"><span>Red 46.43%</span><span>Blue 7.14%</span><span>Green 46.43%</span></div>
         </main>
 
         <!-- Warning Toast -->
@@ -996,6 +1006,7 @@
       reelWrap: host.querySelector('#dblReelWrap'),
       track: host.querySelector('#dblReelTrack'),
       countdownOv: host.querySelector('#dblCountdownOv'),
+      caption: host.querySelector('.dbl-cd-sub'),
       cdNum: host.querySelector('#dblCdNum'),
       warnToast: host.querySelector('#dblWarnToast'),
       totalBet: host.querySelector('#dblTotalBet'),
@@ -1136,6 +1147,7 @@
 
   function unmount() {
     isMounted = false;
+    if (drawController) { drawController.abort(); drawController = null; }
     if (rafId) { win.cancelAnimationFrame(rafId); rafId = 0; }
     if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
     if (warnTimer) { clearTimeout(warnTimer); warnTimer = null; }
