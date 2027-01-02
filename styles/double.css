@@ -396,13 +396,22 @@ body.route-double .screen-outlet {
 
 .dbl-hist-strip {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
   white-space: nowrap;
-  mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
-  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+  padding-right: 18px;
+  mask-image: linear-gradient(90deg, #000 0%, #000 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 92%, transparent 100%);
+}
+
+.dbl-hist-strip::-webkit-scrollbar {
+  display: none;
 }
 
 .dbl-hist-item {
@@ -484,7 +493,7 @@ body.route-double .screen-outlet {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 156px;
+  max-height: 210px;
   overflow-y: auto;
 }
 

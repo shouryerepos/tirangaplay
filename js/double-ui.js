@@ -237,7 +237,7 @@
             balance: walletBalance(),
             sound: p.sound !== false,
             denom: DENOMS.includes(Number(p.denom)) ? Number(p.denom) : 1,
-            history: Array.isArray(p.history) ? p.history.slice(0, 60) : seedHistory(),
+            history: seedHistory(),
             txs: Array.isArray(p.txs) ? p.txs.slice(0, 80) : []
           };
         }
@@ -253,8 +253,8 @@
   }
 
   function saveStore(s) {
-    const { sound, denom, history, txs } = s;
-    try { win.localStorage.setItem(STORE_KEY, JSON.stringify({ sound, denom, history, txs })); } catch { /* quota */ }
+    const { sound, denom, txs } = s;
+    try { win.localStorage.setItem(STORE_KEY, JSON.stringify({ sound, denom, txs })); } catch { /* quota */ }
   }
 
   function fmtCoins(v) {
@@ -409,20 +409,22 @@
 
   function renderHistory(animateFirst) {
     if (!els.histStrip) return;
-    const recent = store.history.slice(0, 12);
+    const recent = store.history.slice(0, 20);
     els.histStrip.innerHTML = recent.map((item, idx) => {
-      const cls = `dbl-hist-item ${item.color}${animateFirst && idx === 0 ? ' is-new' : ''}`;
+      const cls = `dbl-hist-item ${escHtml(item.color)}${animateFirst && idx === 0 ? ' is-new' : ''}`;
       const sep = idx < recent.length - 1 ? '<span class="dbl-hist-dot" aria-hidden="true"></span>' : '';
-      return `<span class="${cls}">x${item.mult}</span>${sep}`;
+      return `<span class="${cls}" title="${escHtml(item.id || '')}">x${escHtml(item.mult)}</span>${sep}`;
     }).join('');
+    if (animateFirst) els.histStrip.scrollLeft = 0;
 
     if (els.histGrid && els.histSummary) {
       const counts = { red: 0, green: 0, blue: 0 };
-      store.history.forEach((h) => { if (counts[h.color] !== undefined) counts[h.color]++; });
-      els.histSummary.textContent = `Last ${store.history.length} · R ${counts.red} · G ${counts.green} · B ${counts.blue} (28-slot: 13/13/2)`;
-      els.histGrid.innerHTML = store.history.slice(0, 40).map((h) => {
+      recent.forEach((h) => { if (counts[h.color] !== undefined) counts[h.color]++; });
+      els.histSummary.textContent = `Last ${recent.length} server rounds · R ${counts.red} · G ${counts.green} · B ${counts.blue} (28-slot: 13/13/2)`;
+      els.histGrid.innerHTML = recent.map((h) => {
         const label = h.color === 'red' ? 'Red' : h.color === 'green' ? 'Green' : 'Blue';
-        return `<span class="dbl-hist-pill ${h.color}">${label} x${h.mult}</span>`;
+        const suffix = typeof h.id === 'string' && h.id.includes(':') ? `#${h.id.split(':').pop().slice(-4)} ` : '';
+        return `<span class="dbl-hist-pill ${escHtml(h.color)}">${escHtml(suffix)}${label} x${escHtml(h.mult)}</span>`;
       }).join('');
     }
   }
@@ -597,7 +599,7 @@
     return res.json();
   }
 
-  async function syncServerRound(replaceHistory) {
+  async function syncServerRound(replaceHistory = true) {
     try {
       const data = await cfGetJson('/rounds/double/current');
       if (!data || !data.period || !data.closeAt) return false;
@@ -616,9 +618,9 @@
           } catch { return null; }
         }).filter(Boolean);
         if (parsed.length) {
-          store.history = parsed.slice(0, 60);
-          saveStore(store);
-          renderHistory(false);
+          const prevTop = store.history.length ? store.history[0].id : '';
+          store.history = parsed.slice(0, 20);
+          renderHistory(Boolean(prevTop && prevTop !== store.history[0].id));
         }
       }
       return true;
@@ -671,7 +673,7 @@
     applyTrackX(offsetForIndex(currentSlot));
 
     renderBets();
-    syncServerRound(store.history.length < 2);
+    syncServerRound(true);
   }
 
   async function enterLockPhase() {
@@ -687,7 +689,7 @@
     if (els.caption) els.caption.textContent = 'Verifying…';
     try {
       if (!serverSynced || !serverPeriod) {
-        const synced = await syncServerRound(store.history.length < 2);
+        const synced = await syncServerRound(true);
         if (drawController !== request) return;
         if (!synced || !serverPeriod) throw new Error('Server unreachable');
       }
@@ -798,7 +800,7 @@
         mult: MULTIPLIERS[spinWinnerColor]
       });
     }
-    if (store.history.length > 60) store.history.length = 60;
+    if (store.history.length > 20) store.history.length = 20;
 
     store.balance = walletBalance();
     const outcome = settleRound(committedBets, spinWinnerColor);
@@ -915,14 +917,14 @@
 
       </div>
       <div class="dbl-dlg-row">
-        <span>Round history</span>
-        <button type="button" class="dbl-dlg-btn danger" id="dblDlgClearHist">Clear</button>
+        <span>Server round history</span>
+        <button type="button" class="dbl-dlg-btn" id="dblDlgClearHist">Refresh</button>
       </div>
       <div class="dbl-fair-box">
         <strong>Server commit-reveal draw · 28 slots</strong><br>
         • 13 Red (x2) &nbsp;·&nbsp; 13 Green (x2) &nbsp;·&nbsp; 2 Blue (x14)<br>
         • Virtual, non-redeemable demo coins only.<br>
-        • Shared server rounds with pre-committed SHA-256 hash. Secret seed reveals only after round close. Demo coins are stored on this device.
+        • Last 20 rounds come from Cloudflare D1 and stay identical across all devices. Secret seed stays server-side until round close.
       </div>
       ${proofHTML}
       <div>
@@ -941,11 +943,8 @@
       if (next) SFX.tap();
     });
 
-    els.dlgBody.querySelector('#dblDlgClearHist').addEventListener('click', () => {
-      store.history = seedHistory();
-      store.txs = [];
-      saveStore(store);
-      renderHistory(false);
+    els.dlgBody.querySelector('#dblDlgClearHist').addEventListener('click', async () => {
+      await syncServerRound(true);
       els.dialog.close();
     });
 
