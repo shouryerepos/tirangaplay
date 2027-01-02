@@ -987,6 +987,7 @@ TP.App = (function () {
     if (route === 'mines') return 'Mines — TirangaPlay';
     if (route === 'plinko') return 'Plinko — TirangaPlay';
     if (route === 'limbo') return 'Limbo — TirangaPlay';
+    if (route === 'double') return 'DOUBLE — TirangaPlay';
     if (route.startsWith('activity')) return 'Rewards — TirangaPlay';
     if (route === 'promotion') return 'Promotion — TirangaPlay';
     if (route.startsWith('account')) return 'Account — TirangaPlay';
@@ -999,6 +1000,7 @@ TP.App = (function () {
     }
     const route = parseHash();
     const isAuth = route === 'login' || route === 'register' || route === 'reset';
+    const isDouble = route === 'double';
     stripObserver?.disconnect();
     clearAuthTimer();
     TP.UI.closeSheet(true);
@@ -1013,9 +1015,10 @@ TP.App = (function () {
     if (TP.MinesUI) TP.MinesUI.unmount();
     if (TP.PlinkoUI) TP.PlinkoUI.unmount();
     if (TP.LimboUI) TP.LimboUI.unmount();
+    if (TP.DoubleUI) TP.DoubleUI.unmount();
     if (TP.Engines) TP.Engines.unmount();
 
-    nav.hidden = isAuth;
+    nav.hidden = isAuth || isDouble;
     const isCrashWide = route === 'aviator' || route === 'luckyjet' || route === 'rocketqueen';
     const isArcade = route === 'mines' || route === 'plinko' || route === 'limbo' || route === 'dice' || route === 'trade' || route === 'chickenroad2' || route === 'rolldogroll' || route.startsWith('play/');
     const isWinGo = route === 'wingo' || route.startsWith('wingo/');
@@ -1026,6 +1029,7 @@ TP.App = (function () {
       shell.classList.toggle('narrow-wingo', isWinGo);
     }
     document.body.classList.toggle('route-auth', isAuth);
+    document.body.classList.toggle('route-double', isDouble);
     document.body.classList.toggle('route-aviator', isCrashWide);
     document.body.classList.toggle('route-wingo', isWinGo);
 
@@ -1078,6 +1082,9 @@ TP.App = (function () {
       TP.PlinkoUI.render(outlet);
     } else if (route === 'limbo') {
       TP.LimboUI.render(outlet);
+    } else if (route === 'double') {
+      if (TP.DoubleUI) TP.DoubleUI.render(outlet);
+      else renderHome(outlet);
     } else if (route === 'activity' || route.startsWith('activity/')) {
       TP.ActivityUI.render(outlet, route.split('/')[1] || '');
     } else if (route === 'promotion') {

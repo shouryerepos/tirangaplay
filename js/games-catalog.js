@@ -28,7 +28,8 @@ TP.GAMES = [
   // ---------- FAMILY C: LADDER (1) ----------
   { slug: 'chickenroad2', name: 'Chicken Road 2', family: 'ladder', badge: 'Ladder', accent: '#12b76a', art: 'assets/chickenroad2-art.jpg?v=20261231g', dedicated: 'chickenroad2', href: '#chickenroad2', twist: '4 risk levels, cross lanes & cash out', rtp: '96.00%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'road2' },
 
-  // ---------- FAMILY D: WHEEL & DICE (3) ----------
+  // ---------- FAMILY D: WHEEL & DICE (4) ----------
+  { slug: 'double', name: 'Double', family: 'wheel', badge: 'Wheel', accent: '#168bff', art: 'assets/double-art.jpg?v=20270102a', dedicated: 'double', href: '#double', twist: 'Horizontal colour roulette · Red x2 · Blue x14 · Green x2', rtp: '92.86%', roundMs: 12700, minStake: 0.1, maxStake: 10000, icon: 'wheel' },
   { slug: 'plinko', name: 'Plinko', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: 'assets/plinko-art.jpg?v=20261231e', dedicated: 'plinko', href: '#plinko', twist: '16-row pyramid, Extreme 10K edge', rtp: '99.00%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'plinko' },
   { slug: 'dice', name: 'Dice', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: 'assets/dice-art.jpg?v=20261231i', dedicated: 'dice', href: '#dice', twist: 'Over/Under slider, synced chance & mult', rtp: '97.00%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'dice' },
   { slug: 'limbo', name: 'Limbo', family: 'wheel', badge: 'Wheel', accent: '#22d3ee', art: 'assets/limbo-art.jpg?v=20261231e', dedicated: 'limbo', href: '#limbo', twist: 'Pick target, win chance 97/target', rtp: '97.33%', roundMs: 0, minStake: 10, maxStake: 10000, icon: 'arrow' },
