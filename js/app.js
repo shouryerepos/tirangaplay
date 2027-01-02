@@ -352,11 +352,37 @@ TP.App = (function () {
     });
   }
 
-  function openPrivacyDialog() {
-    TP.UI.openDialog({
-      title: 'Privacy Agreement',
-      body: `<p class="text-sm text-muted">Email sign-in, OTP verification, and password reset use Clerk when <code>CLERK_PUBLISHABLE_KEY</code> is configured, with an httpOnly session cookie from <code>tirangaplay-api</code>.</p>`
+  const TERMS_VERSION = '1.0';
+  function consentField(id) {
+    return `<label class="auth-agree">
+      <input type="checkbox" id="${id}" required autocomplete="off">
+      <span>I am 18+ and accept the <a style="color:inherit;text-decoration:underline" href="./terms/" target="_blank" rel="noopener">Terms</a> and the <a style="color:inherit;text-decoration:underline" href="./privacy/" target="_blank" rel="noopener">Privacy Policy</a></span>
+    </label>`;
+  }
+
+  function bindConsent(root, id, button) {
+    const box = root.querySelector(id);
+    const submit = root.querySelector(button);
+    box.checked = false;
+    const sync = () => { submit.disabled = !box.checked || box.disabled; };
+    box.addEventListener('change', sync);
+    sync();
+    return box;
+  }
+
+  async function recordConsent(box, jwt) {
+    if (!box.checked) throw new Error('Consent required.');
+    const base = window.TP_CONFIG.CF_API_BASE;
+    if (!hasClerk() && !base) return;
+    if (!base || !jwt) throw new Error('Could not verify your sign-in.');
+    const response = await fetch(base + '/consent', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accepted: box.checked, terms_version: TERMS_VERSION })
     });
+    if (response.status === 409) throw new Error('Terms changed. Reload and review them.');
+    if (!response.ok || (await response.json()).terms_version !== TERMS_VERSION)
+      throw new Error('Consent could not be saved. Please try again.');
   }
 
   function renderLogin(root) {
@@ -388,7 +414,8 @@ TP.App = (function () {
             <button type="button" class="auth-link-btn" data-go="reset">Forgot password?</button>
           </div>
 
-          <button type="submit" class="auth-primary-btn" id="lgSubmitBtn">Log in</button>
+          ${consentField('lgAgree')}
+          <button type="submit" class="auth-primary-btn" disabled id="lgSubmitBtn">Log in</button>
           <button type="button" class="auth-outline-btn" data-go="register">Don't have an account? <strong>Register</strong></button>
         </form>
 
@@ -406,8 +433,10 @@ TP.App = (function () {
       TP.UI.showToast('Log in with your email to open TirangaPlay.', 'info');
     });
 
+    const box = bindConsent(root, '#lgAgree', '#lgSubmitBtn');
     root.querySelector('#loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!box.checked || box.disabled) return;
       const email = (root.querySelector('#lgEmail').value || '').trim().toLowerCase();
       const password = root.querySelector('#lgPass').value || '';
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -419,7 +448,7 @@ TP.App = (function () {
         return;
       }
       const btn = root.querySelector('#lgSubmitBtn');
-      btn.disabled = true;
+      box.disabled = btn.disabled = true;
       try {
         let clerkJwt = null;
         if (hasClerk()) {
@@ -446,8 +475,10 @@ TP.App = (function () {
           await clerk.setActive({ session: res.createdSessionId });
           clerkJwt = clerk.session ? await clerk.session.getToken().catch(() => null) : null;
           const savedPhone = (clerk.user && clerk.user.unsafeMetadata && clerk.user.unsafeMetadata.phone) || '';
+          await recordConsent(box, clerkJwt);
           await TP.API.loginEmail(email, { ...(clerkJwt ? { clerkJwt } : {}), ...(savedPhone ? { phone: savedPhone } : {}) });
         } else {
+          await recordConsent(box, clerkJwt);
           await TP.API.loginEmail(email);
         }
         TP.Sound.balance();
@@ -456,7 +487,8 @@ TP.App = (function () {
       } catch (err) {
         TP.UI.showToast(clerkErrorMsg(err, 'Invalid email or password.'), 'error');
       } finally {
-        btn.disabled = false;
+        box.disabled = false;
+        btn.disabled = !box.checked;
       }
     });
   }
@@ -513,12 +545,9 @@ TP.App = (function () {
             <input type="text" id="rgInvite" placeholder="Optional">
           </div>
 
-          <label class="auth-agree">
-            <input type="checkbox" id="rgAgree" checked>
-            <span>I have read and agree <em id="rgPrivacyLink" role="button" tabindex="0">【Privacy Agreement】</em></span>
-          </label>
+          ${consentField('rgAgree')}
 
-          <button type="submit" class="auth-primary-btn" id="rgSubmit">Register</button>
+          <button type="submit" class="auth-primary-btn" disabled id="rgSubmit">Register</button>
           <button type="button" class="auth-outline-btn" data-go="login">I have an account <strong>Log in</strong></button>
         </form>
 
@@ -532,10 +561,7 @@ TP.App = (function () {
 
     TP.UI.bindTopBar(root);
     bindEyeToggles(root);
-    root.querySelector('#rgPrivacyLink').addEventListener('click', (e) => {
-      e.preventDefault();
-      openPrivacyDialog();
-    });
+    const box = bindConsent(root, '#rgAgree', '#rgSubmit');
 
     const pendingRef = (() => {
       try {
@@ -648,6 +674,7 @@ TP.App = (function () {
 
     root.querySelector('#regForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!box.checked || box.disabled) return;
       const email = (emailEl.value || '').trim().toLowerCase();
       const code = (otpEl.value || '').replace(/\D/g, '').slice(0, 6);
       const pass = root.querySelector('#rgPass').value || '';
@@ -664,10 +691,10 @@ TP.App = (function () {
       if (hasClerk() && pass.length < 8) return TP.UI.showToast('Password must be at least 8 characters.', 'error');
       if (!hasClerk() && pass.length < 6) return TP.UI.showToast('Password must be at least 6 characters.', 'error');
       if (pass !== conf) return TP.UI.showToast('Passwords do not match.', 'error');
-      if (!agreed) return TP.UI.showToast('Please accept the Privacy Agreement.', 'error');
+      if (!agreed) return TP.UI.showToast('Please confirm your age and accept the Terms and Privacy Policy.', 'error');
 
       const btn = root.querySelector('#rgSubmit');
-      btn.disabled = true;
+      box.disabled = btn.disabled = true;
       try {
         let clerkJwt = null;
         if (hasClerk()) {
@@ -726,6 +753,7 @@ TP.App = (function () {
           throw new Error('Preview OTP code is 123456.');
         }
         clearAuthTimer();
+        await recordConsent(box, clerkJwt);
         await TP.API.registerEmail({ email, phone: phoneCheck.value, inviteCode, clerkJwt });
         try { localStorage.removeItem('tp_pending_ref'); } catch { /* ignore */ }
         TP.Sound.win();
@@ -736,7 +764,8 @@ TP.App = (function () {
         setOtpMsg(emailVerified ? `✓ Email verified — ${msg}` : msg, 'err');
         TP.UI.showToast(msg, 'error');
       } finally {
-        btn.disabled = false;
+        box.disabled = false;
+        btn.disabled = !box.checked;
       }
     });
   }
@@ -931,14 +960,7 @@ TP.App = (function () {
               await clerk.setActive({ session: si.createdSessionId });
             }
           }
-          const clerkJwt = clerk && clerk.session ? await clerk.session.getToken().catch(() => null) : null;
-          const savedPhone = (clerk && clerk.user && clerk.user.unsafeMetadata && clerk.user.unsafeMetadata.phone) || '';
-          await TP.API.loginEmail(email, { ...(clerkJwt ? { clerkJwt } : {}), ...(savedPhone ? { phone: savedPhone } : {}) });
-          clearAuthTimer();
-          TP.Sound.win();
-          TP.UI.showToast('Password updated! Welcome back.', 'success');
-          go('home');
-          return;
+          if (clerk && clerk.session) await clerk.signOut();
         } else if (code !== '123456') {
           throw new Error('Preview reset OTP is 123456.');
         }
