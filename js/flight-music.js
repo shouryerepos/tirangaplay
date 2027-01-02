@@ -16,7 +16,8 @@ TP.FlightMusic = (() => {
 
   function preload(game) {
     if (game === 'aviator') load('flyby', 'assets/audio/aviator-flyby.mp3?v=1');
-    const version = game === 'rocketqueen' || game === 'aviator' ? 2 : 1;
+    if (game === 'luckyjet') load('jet-pass', 'assets/audio/luckyjet-flyby.mp3?v=1');
+    const version = 2;
     load(game, 'assets/audio/' + game + '-flight.mp3?v=' + version);
   }
 
@@ -57,15 +58,15 @@ TP.FlightMusic = (() => {
 
   // One pass per observed crash, including instant crashes. Never replay a
   // stale effect after switching tabs, opening a game or turning sound on.
-  function playFlyby() {
-    const buffer = tracks.get('flyby');
+  function playFlyby(game) {
+    const buffer = tracks.get(game === 'luckyjet' ? 'jet-pass' : 'flyby');
     if (!buffer || context.state !== 'running') return;
     try {
       if (flyby) flyby.stop();
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = buffer;
-      gain.gain.value = 0.74;
+      gain.gain.value = game === 'luckyjet' ? 0.46 : 0.74;
       source.connect(gain);
       gain.connect(context.destination);
       source.onended = () => {
@@ -80,19 +81,19 @@ TP.FlightMusic = (() => {
 
   function sync(game, phase, start, now) {
     if (game !== active) return;
-    const aviator = game === 'aviator';
+    const continuous = game === 'aviator' || game === 'luckyjet';
     const changed = previousPhase !== phase;
-    const passed = aviator && previousPhase && changed && phase === 'crashed';
+    const passed = continuous && previousPhase && changed && phase === 'crashed';
     previousPhase = phase;
-    if ((!aviator && phase !== 'flying') || document.hidden || !TP.API.getSound()) {
+    if ((!continuous && phase !== 'flying') || document.hidden || !TP.API.getSound()) {
       silence();
       return;
     }
-    if (passed) playFlyby();
-    // Keep Aviator's music moving through the intermission under the engine.
-    const volume = aviator && phase === 'crashed' ? 0.17 : 0.38;
-    if (playing && (aviator || playing.start === start)) {
-      if (aviator && changed) playing.gain.gain.setTargetAtTime(volume, context.currentTime, 0.08);
+    if (passed) playFlyby(game);
+    // Keep flight music moving through the intermission under the engine.
+    const volume = continuous && phase === 'crashed' ? 0.17 : 0.38;
+    if (playing && (continuous || playing.start === start)) {
+      if (continuous && changed) playing.gain.gain.setTargetAtTime(volume, context.currentTime, 0.08);
       return;
     }
     if (playing) silence();

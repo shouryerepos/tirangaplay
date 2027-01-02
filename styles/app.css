@@ -1467,7 +1467,7 @@ body.route-auth .app-shell { max-width: 440px; }
   opacity: 0;
   pointer-events: none;
   transition: 0.2s;
-  z-index: 970;
+  z-index: 1100;
 }
 .scrim:not(.open) {
   display: none;
@@ -1489,7 +1489,8 @@ body.route-auth .app-shell { max-width: 440px; }
   padding: 16px 16px calc(22px + env(safe-area-inset-bottom));
   transform: translate(-50%, 100%);
   transition: transform 0.22s ease;
-  z-index: 980;
+  z-index: 1110;
+  overscroll-behavior: contain;
   max-height: 82dvh;
   overflow-y: auto;
 }

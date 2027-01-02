@@ -646,7 +646,7 @@ TP.LuckyJetUI = (function () {
     TP.API.setLuckyJetHistory(historyCache);
 
     if (prevPhase === 'waiting' && phase === 'flying') {
-      TP.Sound.takeoff();
+
       panels.forEach(refreshPanelUI);
     }
 
@@ -669,17 +669,14 @@ TP.LuckyJetUI = (function () {
 
     if (phase === 'crashed' && lastCrashRoundId !== roundId) {
       lastCrashRoundId = roundId;
-      let lostAny = false;
       for (const p of panels) {
         if (p.state === 'active' && p.betId && p.betRoundId === roundId) {
           TP.API.settleLuckyJetBet(p.betId, 0, crashPoint, 0);
           p.betId = null; p.betRoundId = 0; p.activeStake = 0; p.state = 'idle';
-          lostAny = true;
         }
         refreshPanelUI(p);
       }
-      if (lostAny) TP.Sound.loss();
-      else TP.Sound.flewAway();
+      // FlightMusic handles the recorded flyby once per crash.
       renderHistoryStrip();
       renderFeed();
     }
