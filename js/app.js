@@ -789,7 +789,20 @@ TP.App = (function () {
     <circle cx="13" cy="8.5" r="0.55" fill="#000080"/>
   </svg>`;
 
-  const HOME_GAMES = TP.GAMES || [];
+  const arcadeGames = [
+    ['penalty', 'Stadium Strike', '#5be5a8'],
+    ['climb', 'Jewel Ascent', '#50e8da'],
+    ['flip', 'Sun & Moon', '#ffbe52'],
+    ['race', 'Neon Rush', '#5fbdff'],
+    ['drop', 'Prism Drop', '#b599ff'],
+    ['orbit', 'Star Pilot', '#ff94cb'],
+    ['spin', 'Colour Circuit', '#ff956c']
+  ].map(([slug, name, accent]) => ({
+    slug, name, accent, family: 'arcade', badge: 'Free play',
+    art: 'assets/arcade/' + slug + '.webp',
+    href: 'https://tirangaplay-arcade.thakur8888475.workers.dev/#' + slug
+  }));
+  const HOME_GAMES = [...(TP.GAMES || []), ...arcadeGames];
   let currentRouteKey = '';
   const scrollPosByRoute = {};
   const rowOffsets = new Map();
@@ -800,7 +813,7 @@ TP.App = (function () {
   function renderHome(root) {
     const esc = TP.Fmt.esc;
     const families = ['all', ...new Set(HOME_GAMES.map(g => g.family))];
-    const label = key => key === 'all' ? 'All games' : TP.FAMILIES[key]?.label || key;
+    const label = key => key === 'all' ? 'All games' : key === 'arcade' ? 'Arcade' : TP.FAMILIES[key]?.label || key;
     root.innerHTML = `
       <div class="screen lobby">
         <header class="topbar">
