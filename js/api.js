@@ -298,8 +298,10 @@ TP.API = (function () {
     if (isLive && opts && opts.clerkJwt) {
       return exchangeClerkSession(opts.clerkJwt);
     }
+    const cleanPhone = opts && opts.phone ? String(opts.phone).trim().slice(0, 20) : '';
     local.session = { loggedIn: true, token: '', mode: 'preview' };
     local.user.email = cleanEmail;
+    if (cleanPhone) local.user.phone = cleanPhone;
     if (!local.user.name || local.user.name === 'PLAYER01') {
       local.user.name = cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 14).toUpperCase() || 'PLAYER01';
     }
@@ -310,7 +312,7 @@ TP.API = (function () {
     return local.user;
   }
 
-  async function registerEmail({ email, name, inviteCode, clerkJwt }) {
+  async function registerEmail({ email, name, phone, inviteCode, clerkJwt }) {
     const cleanEmail = String(email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       throw new Error('Please enter a valid email address.');
@@ -319,6 +321,7 @@ TP.API = (function () {
       return exchangeClerkSession(clerkJwt);
     }
     const cleanName = String(name || '').trim() || cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9]/g, '').slice(0, 14).toUpperCase() || 'PLAYER01';
+    const cleanPhone = String(phone || '').trim().slice(0, 20);
     const newUid = String(Math.floor(1000000 + Math.random() * 8999999));
     const myCode = `TP${newUid.slice(-6)}`;
     const cleanRef = String(inviteCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
@@ -327,6 +330,7 @@ TP.API = (function () {
       ...local.user,
       email: cleanEmail,
       name: cleanName,
+      phone: cleanPhone || local.user.phone || '',
       uid: newUid,
       inviteCode: myCode,
       balance: Number(TP_CONFIG.START_BALANCE) || 0,

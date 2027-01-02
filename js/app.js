@@ -231,6 +231,34 @@ TP.App = (function () {
   const SHIELD_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5.5v5.6c0 5.1 3.4 9.7 8 10.9 4.6-1.2 8-5.8 8-10.9V5.5L12 2Zm-1 14.2-3.3-3.3 1.4-1.4 1.9 1.9 4.6-4.6 1.4 1.4-6 6Z"/></svg>`;
   const LOCK_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4V7Zm2 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></svg>`;
   const INVITE_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4ZM8 12a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm8 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4ZM8 14c-2.33 0-6 1.17-6 3.5V20h4v-2c0-1.5.75-2.75 2-3.7Z"/></svg>`;
+  const PHONE_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24 11.36 11.36 0 0 0 3.58.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"/></svg>`;
+
+  function isAlreadyVerifiedErr(err) {
+    const errs = err && Array.isArray(err.errors) ? err.errors : [];
+    if (errs.some((e) => e && (e.code === 'verification_already_verified' || /already verified/i.test(`${e.message || ''} ${e.longMessage || ''}`)))) {
+      return true;
+    }
+    return /already verified/i.test(String((err && err.message) || ''));
+  }
+
+  function normalizePhoneOptional(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return { ok: true, value: '' };
+    const digits = s.replace(/\D/g, '');
+    if (digits.length === 10) return { ok: true, value: `+91${digits}` };
+    if (digits.length === 12 && digits.startsWith('91')) return { ok: true, value: `+${digits}` };
+    if (digits.length === 11 && digits.startsWith('0')) return { ok: true, value: `+91${digits.slice(1)}` };
+    if (digits.length >= 10 && digits.length <= 15) return { ok: true, value: `+${digits}` };
+    return { ok: false, value: '' };
+  }
+
+  function clerkErrorMsg(err, fallback) {
+    const first = err && Array.isArray(err.errors) ? err.errors[0] : null;
+    if (first && first.code === 'form_identifier_exists') {
+      return 'This email is already registered. Please log in or tap Forgot password.';
+    }
+    return (first && (first.longMessage || first.message)) || (err && err.message) || fallback;
+  }
   const EYE_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
   const BACK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" width="22" height="22"><path d="m15 18-6-6 6-6"/></svg>`;
 
@@ -416,14 +444,17 @@ TP.App = (function () {
           }
           if (res.status !== 'complete') throw new Error('Additional verification required in Clerk.');
           await clerk.setActive({ session: res.createdSessionId });
-          clerkJwt = await clerk.session.getToken();
+          clerkJwt = clerk.session ? await clerk.session.getToken().catch(() => null) : null;
+          const savedPhone = (clerk.user && clerk.user.unsafeMetadata && clerk.user.unsafeMetadata.phone) || '';
+          await TP.API.loginEmail(email, { ...(clerkJwt ? { clerkJwt } : {}), ...(savedPhone ? { phone: savedPhone } : {}) });
+        } else {
+          await TP.API.loginEmail(email);
         }
-        await TP.API.loginEmail(email, clerkJwt ? { clerkJwt } : undefined);
         TP.Sound.balance();
         TP.UI.showToast('Welcome to TirangaPlay!', 'success');
         go('home');
       } catch (err) {
-        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Invalid email or password.', 'error');
+        TP.UI.showToast(clerkErrorMsg(err, 'Invalid email or password.'), 'error');
       } finally {
         btn.disabled = false;
       }
@@ -434,6 +465,8 @@ TP.App = (function () {
     clearAuthTimer();
     let clerkSignUpAttempt = null;
     let otpSent = false;
+    let otpEmail = '';
+    let emailVerified = false;
 
     root.innerHTML = `
       <div class="auth-screen">
@@ -450,6 +483,11 @@ TP.App = (function () {
           <label class="auth-label" for="rgEmail">${MAIL_ICO}<span>Email</span></label>
           <div class="auth-input-wrap">
             <input type="email" id="rgEmail" placeholder="Enter your email" autocomplete="email" required>
+          </div>
+
+          <label class="auth-label" for="rgPhone">${PHONE_ICO}<span>Phone number <small style="font-weight:500;color:#8e94a0">(optional · no OTP)</small></span></label>
+          <div class="auth-input-wrap">
+            <input type="tel" id="rgPhone" inputmode="numeric" maxlength="15" placeholder="+91 10-digit number (no OTP)" autocomplete="tel">
           </div>
 
           <label class="auth-label" for="rgOtp">${SHIELD_ICO}<span>Verification Code</span></label>
@@ -486,7 +524,7 @@ TP.App = (function () {
 
         <div class="auth-info-strip">
           ${hasClerk()
-            ? 'Email verification powered by Clerk OTP.'
+            ? 'Email OTP verification via Clerk. Phone number is stored only — no SMS OTP.'
             : 'Preview mode: tap Send, then enter OTP <strong>123456</strong>.<br>Add <code>CLERK_PUBLISHABLE_KEY</code> in <code>js/config.js</code> for live emails.'}
         </div>
       </div>
@@ -519,7 +557,10 @@ TP.App = (function () {
       return `${base}${rand}`;
     };
 
-    const otpInputWrap = root.querySelector('#rgOtp').closest('.auth-input-wrap');
+    const emailEl = root.querySelector('#rgEmail');
+    const otpEl = root.querySelector('#rgOtp');
+    const sendBtn = root.querySelector('#rgSendBtn');
+    const otpInputWrap = otpEl.closest('.auth-input-wrap');
     const otpStatus = document.createElement('div');
     otpStatus.id = 'rgOtpStatus';
     otpStatus.style.cssText = 'font-size:11.5px;margin:4px 2px 8px;min-height:16px;color:#a9b3c1;';
@@ -529,12 +570,45 @@ TP.App = (function () {
       otpStatus.style.color = kind === 'err' ? '#ff9b93' : kind === 'ok' ? '#7ee2a8' : '#a9b3c1';
     };
 
-    const sendBtn = root.querySelector('#rgSendBtn');
+    const markEmailVerified = () => {
+      emailVerified = true;
+      clearAuthTimer();
+      otpEl.disabled = true;
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Verified';
+      setOtpMsg('✓ Email verified! Now set your password and tap Register.', 'ok');
+    };
+
+    emailEl.addEventListener('input', () => {
+      const cur = (emailEl.value || '').trim().toLowerCase();
+      if (otpEmail && cur !== otpEmail) {
+        clerkSignUpAttempt = null;
+        otpSent = false;
+        otpEmail = '';
+        emailVerified = false;
+        clearAuthTimer();
+        otpEl.disabled = false;
+        sendBtn.disabled = false;
+        sendBtn.textContent = sendBtn.dataset.origLabel || 'Send';
+        setOtpMsg('');
+      }
+    });
+
     sendBtn.addEventListener('click', async () => {
-      const email = (root.querySelector('#rgEmail').value || '').trim().toLowerCase();
+      const email = (emailEl.value || '').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         setOtpMsg('Enter a valid email address first.', 'err');
         TP.UI.showToast('Enter a valid email first.', 'error');
+        return;
+      }
+      if (emailVerified && otpEmail === email) {
+        setOtpMsg('✓ Email already verified! Set your password and tap Register.', 'ok');
+        return;
+      }
+      const phoneCheck = normalizePhoneOptional(root.querySelector('#rgPhone').value);
+      if (!phoneCheck.ok) {
+        setOtpMsg('Enter a valid 10-digit phone number or leave it blank.', 'err');
+        TP.UI.showToast('Enter a valid 10-digit phone number.', 'error');
         return;
       }
       sendBtn.disabled = true;
@@ -545,23 +619,28 @@ TP.App = (function () {
           if (!clerk || !clerk.client) {
             throw new Error('Could not load Clerk OTP service. Please check your connection.');
           }
-          const password = root.querySelector('#rgPass').value || '';
+          if (clerk.session) {
+            try { await clerk.signOut(); } catch { /* ignore */ }
+          }
           const username = makeUsername(email);
           const payload = { emailAddress: email, username };
-          if (password.length >= 8) payload.password = password;
+          if (phoneCheck.value) payload.unsafeMetadata = { phone: phoneCheck.value };
           const su = await clerk.client.signUp.create(payload);
           await su.prepareEmailAddressVerification({ strategy: 'email_code' });
           clerkSignUpAttempt = su;
           clerkSignUpAttempt._tpUsername = username;
         }
         otpSent = true;
+        otpEmail = email;
+        emailVerified = false;
+        otpEl.disabled = false;
         startResendCountdown(sendBtn, 60);
         const msg = hasClerk() ? `OTP sent to ${email}. Check Inbox & Spam.` : 'Preview OTP ready: enter 123456';
         setOtpMsg(msg, 'ok');
         TP.UI.showToast(msg, 'info');
       } catch (err) {
         sendBtn.disabled = false;
-        const msg = (err.errors && err.errors[0] && (err.errors[0].longMessage || err.errors[0].message)) || err.message || 'Could not send OTP.';
+        const msg = clerkErrorMsg(err, 'Could not send OTP.');
         setOtpMsg(msg, 'err');
         TP.UI.showToast(msg, 'error');
       }
@@ -569,16 +648,19 @@ TP.App = (function () {
 
     root.querySelector('#regForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = (root.querySelector('#rgEmail').value || '').trim().toLowerCase();
-      const code = (root.querySelector('#rgOtp').value || '').trim();
+      const email = (emailEl.value || '').trim().toLowerCase();
+      const code = (otpEl.value || '').replace(/\D/g, '').slice(0, 6);
       const pass = root.querySelector('#rgPass').value || '';
       const conf = root.querySelector('#rgConfirm').value || '';
       const inviteCode = (root.querySelector('#rgInvite').value || '').trim().toUpperCase();
       const agreed = root.querySelector('#rgAgree').checked;
+      const phoneCheck = normalizePhoneOptional(root.querySelector('#rgPhone').value);
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.showToast('Please enter a valid email.', 'error');
+      if (!phoneCheck.ok) return TP.UI.showToast('Enter a valid 10-digit phone number (or leave blank).', 'error');
       if (!otpSent && hasClerk()) return TP.UI.showToast('Tap Send to receive your email OTP first.', 'error');
-      if (code.length !== 6) return TP.UI.showToast('Enter the 6-digit verification code.', 'error');
+      if (hasClerk() && otpEmail && otpEmail !== email) return TP.UI.showToast('Email changed — tap Send OTP for the new email.', 'error');
+      if (!emailVerified && code.length !== 6) return TP.UI.showToast('Enter the 6-digit verification code.', 'error');
       if (hasClerk() && pass.length < 8) return TP.UI.showToast('Password must be at least 8 characters.', 'error');
       if (!hasClerk() && pass.length < 6) return TP.UI.showToast('Password must be at least 6 characters.', 'error');
       if (pass !== conf) return TP.UI.showToast('Passwords do not match.', 'error');
@@ -591,34 +673,67 @@ TP.App = (function () {
         if (hasClerk()) {
           if (!clerkSignUpAttempt) throw new Error('Tap Send to get your email verification OTP first.');
           const username = clerkSignUpAttempt._tpUsername || makeUsername(email);
-          let res = await clerkSignUpAttempt.attemptEmailAddressVerification({ code });
-          if (res.status === 'missing_requirements') {
-            const patch = {};
-            if (Array.isArray(res.missingFields) && res.missingFields.includes('password')) patch.password = pass;
-            if (Array.isArray(res.missingFields) && res.missingFields.includes('username')) patch.username = username;
-            if (Object.keys(patch).length) {
-              res = await clerkSignUpAttempt.update(patch);
+          let res = clerkSignUpAttempt;
+
+          const clerkEmailVerified = res.verifications && res.verifications.emailAddress && res.verifications.emailAddress.status === 'verified';
+          if (!emailVerified && !clerkEmailVerified) {
+            try {
+              res = await clerkSignUpAttempt.attemptEmailAddressVerification({ code });
+              clerkSignUpAttempt = res;
+            } catch (verErr) {
+              if (isAlreadyVerifiedErr(verErr)) {
+                markEmailVerified();
+                res = clerkSignUpAttempt;
+              } else {
+                throw verErr;
+              }
             }
           }
+
+          if (emailVerified || (res.verifications && res.verifications.emailAddress && res.verifications.emailAddress.status === 'verified')) {
+            markEmailVerified();
+          }
+
+          if (res.status !== 'complete') {
+            const missing = Array.isArray(res.missingFields) ? res.missingFields : [];
+            const patch = {};
+            if (missing.includes('password') || !res.passwordEnabled) patch.password = pass;
+            if (missing.includes('username')) patch.username = username;
+            if (phoneCheck.value) patch.unsafeMetadata = { ...(res.unsafeMetadata || {}), phone: phoneCheck.value };
+            if (Object.keys(patch).length) {
+              res = await clerkSignUpAttempt.update(patch);
+              clerkSignUpAttempt = res;
+            }
+          }
+
           if (res.status !== 'complete') {
             const missing = Array.isArray(res.missingFields) && res.missingFields.length ? ` (Missing: ${res.missingFields.join(', ')})` : '';
-            throw new Error(`Email verification incomplete${missing}.`);
+            throw new Error(`Registration incomplete${missing}.`);
           }
+
           const clerk = await loadClerk();
-          await clerk.setActive({ session: res.createdSessionId });
-          clerkJwt = await clerk.session.getToken();
+          const sessionId = res.createdSessionId || (clerk && clerk.client && clerk.client.lastActiveSessionId) || null;
+          if (sessionId && clerk) {
+            await clerk.setActive({ session: sessionId });
+          } else if (clerk && clerk.client && !clerk.session) {
+            const si = await clerk.client.signIn.create({ identifier: email, password: pass });
+            if (si && si.status === 'complete' && si.createdSessionId) {
+              await clerk.setActive({ session: si.createdSessionId });
+            }
+          }
+          clerkJwt = clerk && clerk.session ? await clerk.session.getToken().catch(() => null) : null;
         } else if (code !== '123456') {
           throw new Error('Preview OTP code is 123456.');
         }
         clearAuthTimer();
-        await TP.API.registerEmail({ email, inviteCode, clerkJwt });
+        await TP.API.registerEmail({ email, phone: phoneCheck.value, inviteCode, clerkJwt });
         try { localStorage.removeItem('tp_pending_ref'); } catch { /* ignore */ }
         TP.Sound.win();
         TP.UI.showToast('Account created! Welcome to TirangaPlay.', 'success');
         go('home');
       } catch (err) {
-        const msg = (err.errors && err.errors[0] && (err.errors[0].longMessage || err.errors[0].message)) || err.message || 'Registration failed.';
-        setOtpMsg(msg, 'err');
+        const msg = clerkErrorMsg(err, 'Registration failed.');
+        setOtpMsg(emailVerified ? `✓ Email verified — ${msg}` : msg, 'err');
         TP.UI.showToast(msg, 'error');
       } finally {
         btn.disabled = false;
@@ -630,6 +745,8 @@ TP.App = (function () {
     clearAuthTimer();
     let clerkResetAttempt = null;
     let otpSent = false;
+    let resetEmail = '';
+    let resetCodeVerified = false;
 
     root.innerHTML = `
       <div class="auth-screen">
@@ -681,7 +798,10 @@ TP.App = (function () {
     TP.UI.bindTopBar(root);
     bindEyeToggles(root);
 
-    const rsOtpWrap = root.querySelector('#rsOtp').closest('.auth-input-wrap');
+    const rsEmailEl = root.querySelector('#rsEmail');
+    const rsOtpEl = root.querySelector('#rsOtp');
+    const sendBtn = root.querySelector('#rsSendBtn');
+    const rsOtpWrap = rsOtpEl.closest('.auth-input-wrap');
     const rsOtpStatus = document.createElement('div');
     rsOtpStatus.id = 'rsOtpStatus';
     rsOtpStatus.style.cssText = 'font-size:11.5px;margin:4px 2px 8px;min-height:16px;color:#a9b3c1;';
@@ -691,12 +811,39 @@ TP.App = (function () {
       rsOtpStatus.style.color = kind === 'err' ? '#ff9b93' : kind === 'ok' ? '#7ee2a8' : '#a9b3c1';
     };
 
-    const sendBtn = root.querySelector('#rsSendBtn');
+    const markResetVerified = () => {
+      resetCodeVerified = true;
+      clearAuthTimer();
+      rsOtpEl.disabled = true;
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Verified';
+      setRsMsg('✓ OTP verified! Enter your new password and tap Reset Password.', 'ok');
+    };
+
+    rsEmailEl.addEventListener('input', () => {
+      const cur = (rsEmailEl.value || '').trim().toLowerCase();
+      if (resetEmail && cur !== resetEmail) {
+        clerkResetAttempt = null;
+        otpSent = false;
+        resetEmail = '';
+        resetCodeVerified = false;
+        clearAuthTimer();
+        rsOtpEl.disabled = false;
+        sendBtn.disabled = false;
+        sendBtn.textContent = sendBtn.dataset.origLabel || 'Send OTP';
+        setRsMsg('');
+      }
+    });
+
     sendBtn.addEventListener('click', async () => {
-      const email = (root.querySelector('#rsEmail').value || '').trim().toLowerCase();
+      const email = (rsEmailEl.value || '').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         setRsMsg('Enter a valid email address first.', 'err');
         TP.UI.showToast('Enter a valid email first.', 'error');
+        return;
+      }
+      if (resetCodeVerified && resetEmail === email) {
+        setRsMsg('✓ OTP already verified! Enter your new password and tap Reset Password.', 'ok');
         return;
       }
       sendBtn.disabled = true;
@@ -716,13 +863,16 @@ TP.App = (function () {
           });
         }
         otpSent = true;
+        resetEmail = email;
+        resetCodeVerified = false;
+        rsOtpEl.disabled = false;
         startResendCountdown(sendBtn, 60);
         const msg = hasClerk() ? `Reset OTP sent to ${email}. Check Inbox & Spam.` : 'Preview reset OTP ready: 123456';
         setRsMsg(msg, 'ok');
         TP.UI.showToast(msg, 'info');
       } catch (err) {
         sendBtn.disabled = false;
-        const msg = (err.errors && err.errors[0] && (err.errors[0].longMessage || err.errors[0].message)) || err.message || 'Could not send reset OTP.';
+        const msg = clerkErrorMsg(err, 'Could not send reset OTP.');
         setRsMsg(msg, 'err');
         TP.UI.showToast(msg, 'error');
       }
@@ -730,14 +880,15 @@ TP.App = (function () {
 
     root.querySelector('#resetForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = (root.querySelector('#rsEmail').value || '').trim().toLowerCase();
-      const code = (root.querySelector('#rsOtp').value || '').trim();
+      const email = (rsEmailEl.value || '').trim().toLowerCase();
+      const code = (rsOtpEl.value || '').replace(/\D/g, '').slice(0, 6);
       const pass = root.querySelector('#rsPass').value || '';
       const conf = root.querySelector('#rsConfirm').value || '';
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return TP.UI.showToast('Please enter a valid email.', 'error');
       if (!otpSent && hasClerk()) return TP.UI.showToast('Tap Send OTP first.', 'error');
-      if (code.length !== 6) return TP.UI.showToast('Enter the 6-digit OTP code.', 'error');
+      if (hasClerk() && resetEmail && resetEmail !== email) return TP.UI.showToast('Email changed — tap Send OTP for the new email.', 'error');
+      if (!resetCodeVerified && code.length !== 6) return TP.UI.showToast('Enter the 6-digit OTP code.', 'error');
       if (hasClerk() && pass.length < 8) return TP.UI.showToast('New password must be at least 8 characters.', 'error');
       if (!hasClerk() && pass.length < 6) return TP.UI.showToast('New password must be at least 6 characters.', 'error');
       if (pass !== conf) return TP.UI.showToast('Passwords do not match.', 'error');
@@ -747,26 +898,47 @@ TP.App = (function () {
       try {
         if (hasClerk()) {
           if (!clerkResetAttempt) throw new Error('Tap Send OTP first.');
-          let res = await clerkResetAttempt.attemptFirstFactor({
-            strategy: 'reset_password_email_code',
-            code,
-            password: pass
-          });
-          if (res.status === 'needs_new_password') {
+          let res = clerkResetAttempt;
+          if (!resetCodeVerified && res.status !== 'needs_new_password') {
+            try {
+              res = await clerkResetAttempt.attemptFirstFactor({
+                strategy: 'reset_password_email_code',
+                code
+              });
+              clerkResetAttempt = res;
+            } catch (verErr) {
+              if (isAlreadyVerifiedErr(verErr)) {
+                markResetVerified();
+                res = clerkResetAttempt;
+              } else {
+                throw verErr;
+              }
+            }
+          }
+          if (res.status === 'needs_new_password' || resetCodeVerified) {
+            markResetVerified();
             res = await clerkResetAttempt.resetPassword({ password: pass });
+            clerkResetAttempt = res;
           }
           if (res.status !== 'complete') throw new Error('Could not complete password reset.');
           const clerk = await loadClerk();
-          if (res.createdSessionId && clerk) {
-            await clerk.setActive({ session: res.createdSessionId });
-            const clerkJwt = await clerk.session.getToken();
-            await TP.API.loginEmail(email, { clerkJwt });
-            clearAuthTimer();
-            TP.Sound.win();
-            TP.UI.showToast('Password updated! Welcome back.', 'success');
-            go('home');
-            return;
+          const sessionId = res.createdSessionId || (clerk && clerk.client && clerk.client.lastActiveSessionId) || null;
+          if (sessionId && clerk) {
+            await clerk.setActive({ session: sessionId });
+          } else if (clerk && clerk.client && !clerk.session) {
+            const si = await clerk.client.signIn.create({ identifier: email, password: pass });
+            if (si && si.status === 'complete' && si.createdSessionId) {
+              await clerk.setActive({ session: si.createdSessionId });
+            }
           }
+          const clerkJwt = clerk && clerk.session ? await clerk.session.getToken().catch(() => null) : null;
+          const savedPhone = (clerk && clerk.user && clerk.user.unsafeMetadata && clerk.user.unsafeMetadata.phone) || '';
+          await TP.API.loginEmail(email, { ...(clerkJwt ? { clerkJwt } : {}), ...(savedPhone ? { phone: savedPhone } : {}) });
+          clearAuthTimer();
+          TP.Sound.win();
+          TP.UI.showToast('Password updated! Welcome back.', 'success');
+          go('home');
+          return;
         } else if (code !== '123456') {
           throw new Error('Preview reset OTP is 123456.');
         }
@@ -774,7 +946,9 @@ TP.App = (function () {
         TP.UI.showToast('Password reset complete! Please log in.', 'success');
         go('login');
       } catch (err) {
-        TP.UI.showToast((err.errors && err.errors[0] && err.errors[0].message) || err.message || 'Password reset failed.', 'error');
+        const msg = clerkErrorMsg(err, 'Password reset failed.');
+        setRsMsg(resetCodeVerified ? `✓ OTP verified — ${msg}` : msg, 'err');
+        TP.UI.showToast(msg, 'error');
       } finally {
         btn.disabled = false;
       }
