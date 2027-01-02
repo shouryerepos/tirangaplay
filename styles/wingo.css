@@ -230,6 +230,7 @@
 .wg-color-btn.violet { background: linear-gradient(135deg, #9d6fff, #6a32e8); }
 .wg-color-btn.red { background: linear-gradient(135deg, #f65d52, #c92d22); border-bottom-right-radius: 16px; }
 .wg-color-btn small { font-size: 10px; font-weight: 600; opacity: 0.92; line-height: 1.1; }
+.wg-color-btn .wg-green-note { color: rgba(255, 255, 255, 0.72); font-size: 9px; }
 
 .wg-timer-bar {
   grid-column: 1 / -1;
@@ -320,8 +321,14 @@
   font-size: 15px;
   font-weight: 800;
   color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   transition: filter 0.14s;
 }
+.wg-bs-btn small { font-size: 10px; font-weight: 700; opacity: 0.9; }
 .wg-bs-btn:active:not(:disabled) { filter: brightness(1.1); }
 .wg-bs-btn.big { background: linear-gradient(90deg, #ffae3a, #e87209); }
 .wg-bs-btn.small { background: linear-gradient(90deg, #3c98ff, #2564e8); }

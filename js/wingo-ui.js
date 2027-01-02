@@ -8,7 +8,7 @@ TP.WinGoUI = (function () {
   let activeMode = 30;
   let activeTab = 'history'; // 'history' | 'chart' | 'my'
   let pageByTab = { history: 1, chart: 1, my: 1 };
-  let quickMult = 1;
+  let quickMult = 10;
   let expandedBetId = null;
   let lastSeenPeriodByMode = {};
   let lastResultBanner = null; // { mode, round, mySummary }
@@ -161,8 +161,8 @@ TP.WinGoUI = (function () {
         <div class="ledger-row"><span><strong class="text-green">Green</strong> (1, 3, 7, 9)</span><strong class="text-gold">1.96× · 5 pays 1.45×</strong></div>
         <div class="ledger-row"><span><strong class="text-red">Red</strong> (2, 4, 6, 8 · 0)</span><strong class="text-gold">1.96×</strong></div>
         <div class="ledger-row"><span><strong class="text-violet">Violet</strong> (0, 5)</span><strong class="text-gold">4.5×</strong></div>
-        <div class="ledger-row"><span><strong>Big</strong> (5–9) / <strong>Small</strong> (0–4)</span><strong class="text-gold">1.90×</strong></div>
-        <div class="ledger-row"><span><strong>Exact Number</strong> (0–9)</span><strong class="text-gold">9×</strong></div>
+        <div class="ledger-row"><span><strong>Big</strong> (5–9) / <strong>Small</strong> (0–4)</span><strong class="text-gold">1.95×</strong></div>
+        <div class="ledger-row"><span><strong>Exact Number</strong> (0–9)</span><strong class="text-gold">8.3×</strong></div>
         <p class="text-xs text-muted mt-2">After wagering unlock, the RTP target is 108% for 10 settled rounds, then 96% permanently.</p>
         <p class="text-xs text-muted mt-2">Real money gaming · 18+ only. Minimum ₹1, maximum ₹1,00,000 per entry.</p>
       `
@@ -452,7 +452,7 @@ TP.WinGoUI = (function () {
 
         <section class="wg-board" id="wgBoard">
           <div class="wg-colors">
-            <button type="button" class="wg-color-btn green" data-wg-bet="color:green">Green<small>1.96× · 5: 1.45×</small></button>
+            <button type="button" class="wg-color-btn green" data-wg-bet="color:green">Green<small>1.96×</small><small class="wg-green-note">5 pays 1.45×</small></button>
             <button type="button" class="wg-color-btn violet" data-wg-bet="color:violet">Violet<small>4.5×</small></button>
             <button type="button" class="wg-color-btn red" data-wg-bet="color:red">Red<small>1.96×</small></button>
           </div>
@@ -467,12 +467,12 @@ TP.WinGoUI = (function () {
 
           <div class="wg-quick-row">
             <button type="button" class="wg-rand-btn" id="wgRandBtn">Random</button>
-            ${[1, 5, 10, 20, 50, 100].map((m) => `<button type="button" class="wg-qmult ${quickMult === m ? 'active' : ''}" data-qmult="${m}">X${m}</button>`).join('')}
+            ${[10, 50, 100, 500, 1000].map((m) => `<button type="button" class="wg-qmult ${quickMult === m ? 'active' : ''}" data-qmult="${m}">${m}</button>`).join('')}
           </div>
 
           <div class="wg-bigsmall">
-            <button type="button" class="wg-bs-btn big" data-wg-bet="size:big">Big · 1.90×</button>
-            <button type="button" class="wg-bs-btn small" data-wg-bet="size:small">Small · 1.90×</button>
+            <button type="button" class="wg-bs-btn big" data-wg-bet="size:big"><span>Big</span><small>1.95×</small></button>
+            <button type="button" class="wg-bs-btn small" data-wg-bet="size:small"><span>Small</span><small>1.95×</small></button>
           </div>
 
           <div class="wg-lock-overlay" id="wgLockOverlay" hidden>

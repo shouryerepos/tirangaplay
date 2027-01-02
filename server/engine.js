@@ -18,7 +18,7 @@ const MODES = [
 const MODE_MAP = Object.fromEntries(MODES.map((m) => [m.id, m]));
 const LOCK_SECONDS = 5;
 const COMMIT_SECONDS = 3;
-const PAYOUTS = { color: 1.96, greenFive: 1.45, violet: 4.5, number: 9, size: 1.90 };
+const PAYOUTS = { color: 1.96, greenFive: 1.45, violet: 4.5, number: 8.3, size: 1.95 };
 const HISTORY_SEED = 500;
 
 function round2(n) {

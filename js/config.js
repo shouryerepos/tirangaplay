@@ -25,8 +25,8 @@ window.TP_CONFIG = {
     color: 1.96,
     greenFive: 1.45,
     violet: 4.5,
-    number: 9,
-    size: 1.90
+    number: 8.3,
+    size: 1.95
   },
   MIN_BET: 1,
   MAX_BET: 100000

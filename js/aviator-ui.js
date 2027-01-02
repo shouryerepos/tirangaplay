@@ -95,6 +95,7 @@ TP.AviatorUI = (function () {
   let sunAngle = 0;
   let lastFrameMs = 0;
   let simBets = [];
+  let secondPanelOpen = false;
 
   // Two independent panels matching dual-bet Aviator UX
   const panels = [
@@ -492,7 +493,7 @@ TP.AviatorUI = (function () {
     if (roundId !== prevRound) {
       secretSeed = '';
       for (const p of panels) {
-        if (p.state === 'queued' && p.betRoundId === roundId) {
+        if (p.state === 'queued' && p.betRoundId === roundId && phase === 'flying') {
           p.state = 'active';
           p.activeStake = p.queuedStake;
           p.queuedStake = 0;
@@ -504,6 +505,15 @@ TP.AviatorUI = (function () {
       }
       syncRemoteMyBets();
     } else if (phase !== prevPhase) {
+      if (prevPhase === 'waiting' && phase === 'flying') {
+        for (const p of panels) {
+          if (p.state === 'queued' && p.betRoundId === roundId) {
+            p.state = 'active';
+            p.activeStake = p.queuedStake;
+            p.queuedStake = 0;
+          }
+        }
+      }
       if (phase === 'crashed') {
         TP.API.refreshUser().catch(() => {});
         syncRemoteMyBets();
@@ -539,7 +549,7 @@ TP.AviatorUI = (function () {
         TP.Sound.tap();
         p.betId = res.bet.id;
         p.betRoundId = Number(res.bet.roundId);
-        if (res.bet.queued || Number(res.bet.roundId) > roundId) {
+        if (res.bet.queued || Number(res.bet.roundId) > roundId || (forCurrentRound && phase === 'waiting')) {
           p.state = 'queued';
           p.queuedStake = stake;
           p.activeStake = 0;
@@ -572,7 +582,7 @@ TP.AviatorUI = (function () {
     TP.Sound.tap();
     p.betId = bet.bet.id;
     p.betRoundId = targetRid;
-    if (forCurrentRound) {
+    if (forCurrentRound && phase !== 'waiting') {
       p.state = 'active';
       p.activeStake = stake;
       p.queuedStake = 0;
@@ -837,6 +847,13 @@ TP.AviatorUI = (function () {
 
     if (prevPhase === 'waiting' && phase === 'flying') {
       TP.Sound.takeoff();
+      for (const p of panels) {
+        if (p.state === 'queued' && p.betRoundId === roundId) {
+          p.state = 'active';
+          p.activeStake = p.queuedStake;
+          p.queuedStake = 0;
+        }
+      }
       panels.forEach(refreshPanelUI);
     }
 
@@ -844,7 +861,7 @@ TP.AviatorUI = (function () {
       lastHandledRoundId = roundId;
       buildSimBets(roundId);
       for (const p of panels) {
-        if (p.state === 'queued' && p.betRoundId <= roundId) {
+        if (p.state === 'queued' && p.betRoundId <= roundId && phase === 'flying') {
           p.state = 'active';
           p.activeStake = p.queuedStake;
           p.queuedStake = 0;
@@ -955,7 +972,7 @@ TP.AviatorUI = (function () {
 
   function panelHTML(p) {
     return `
-      <div class="av-panel" data-av-panel="${p.idx}">
+      <div class="av-panel" data-av-panel="${p.idx}" ${p.idx === 1 && !secondPanelOpen ? 'hidden' : ''}>
         <div class="av-auto-row">
           <label class="av-chk-label">
             <input type="checkbox" class="av-switch av-autobet-chk" aria-label="Toggle Autobet" ${p.autoPlay ? 'checked' : ''}>
@@ -977,7 +994,9 @@ TP.AviatorUI = (function () {
               <button type="button" class="av-step-btn" data-step="1" aria-label="Increase stake">+</button>
             </div>
             <div class="av-chips">
-              ${[100, 500, 2500, 10000].map((v) => `<button type="button" class="av-chip" data-chip="${v}">${v >= 1000 ? `${v / 1000}K` : v}</button>`).join('')}
+              ${['Random', 10, 50, 100, 500, 1000].map((v) =>
+                `<button type="button" class="av-chip" data-chip="${v === 'Random' ? 'random' : v}">${v}</button>`
+              ).join('')}
             </div>
           </div>
           <div class="av-action-col">
@@ -1078,7 +1097,6 @@ TP.AviatorUI = (function () {
             <button type="button" data-go="account">Account</button>
           </div>
           <div class="av-meta-right">
-            <span class="tabular font-bold text-green" data-bal>${TP.Fmt.money(TP.API.getUser().balance)}</span>
             <button type="button" class="av-sound-btn" id="avSoundBtn" aria-label="Toggle sound">${soundOn ? '🔊' : '🔇'}</button>
           </div>
         </div>
@@ -1110,6 +1128,9 @@ TP.AviatorUI = (function () {
               </div>
             </section>
 
+            <button type="button" class="av-panel-toggle" id="avPanelToggle" aria-expanded="${secondPanelOpen}">
+              ${secondPanelOpen ? 'Hide second bet' : 'Second bet'}
+            </button>
             <div class="av-panels-grid">
               ${panels.map(panelHTML).join('')}
             </div>
@@ -1151,6 +1172,14 @@ TP.AviatorUI = (function () {
       drawerOpen = false;
       renderHistoryStrip();
     });
+    root.querySelector('#avPanelToggle').addEventListener('click', (e) => {
+      secondPanelOpen = !secondPanelOpen;
+      const button = e.currentTarget;
+      button.setAttribute('aria-expanded', String(secondPanelOpen));
+      button.textContent = secondPanelOpen ? 'Hide second bet' : 'Second bet';
+      const secondPanel = root.querySelector('[data-av-panel="1"]');
+      if (secondPanel) secondPanel.hidden = !secondPanelOpen;
+    });
 
     panels.forEach((p) => {
       const card = root.querySelector(`[data-av-panel="${p.idx}"]`);
@@ -1161,7 +1190,10 @@ TP.AviatorUI = (function () {
         refreshPanelUI(p);
       }));
       card.querySelectorAll('[data-chip]').forEach((btn) => btn.addEventListener('click', () => {
-        p.stake = Number(btn.dataset.chip);
+        const chip = btn.dataset.chip;
+        p.stake = chip === 'random'
+          ? [10, 50, 100, 500, 1000][Math.floor(Math.random() * 5)]
+          : Number(chip);
         TP.Sound.tap();
         refreshPanelUI(p);
       }));
@@ -1177,7 +1209,7 @@ TP.AviatorUI = (function () {
         p.autoPlay = e.target.checked;
         TP.Sound.tap();
         if (p.autoPlay && p.state === 'idle') {
-          tryPlaceBet(p, phase === 'waiting');
+          tryPlaceBet(p, true);
         }
         refreshPanelUI(p);
       });
