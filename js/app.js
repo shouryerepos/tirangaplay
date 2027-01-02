@@ -204,7 +204,6 @@ TP.UI = (function () {
 TP.App = (function () {
   const outlet = document.getElementById('screenOutlet');
   const nav = document.getElementById('bottomNav');
-  let homeMounted = false;
 
   function parseHash() {
     const raw = (location.hash || '').replace(/^#/, '').trim();
@@ -771,25 +770,6 @@ TP.App = (function () {
     });
   }
 
-  const PAGE_LOAD_SALT = Math.floor(Math.random() * 1000000);
-  function seededPlayingCount(id) {
-    let h = 2166136261 ^ PAGE_LOAD_SALT;
-    const s = String(id || '');
-    for (let i = 0; i < s.length; i++) {
-      h ^= s.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return 200 + ((h >>> 0) % 791); // 200..990
-  }
-
-  const HOME_GAMES = (TP.GAMES || []).map((g) => ({
-    ...g,
-    id: g.slug,
-    title: g.name.toUpperCase(),
-    alt: g.name,
-    playing: seededPlayingCount(g.slug)
-  }));
-
   const FLAG_SVG = `<svg viewBox="0 0 26 17" width="26" height="17" aria-hidden="true">
     <rect width="26" height="5.67" y="0" fill="#ff9933"/>
     <rect width="26" height="5.67" y="5.66" fill="#ffffff"/>
@@ -798,225 +778,96 @@ TP.App = (function () {
     <circle cx="13" cy="8.5" r="0.55" fill="#000080"/>
   </svg>`;
 
-  let activeHomeTab = 'popular';
-  let homeSkeletonTimer = null;
+  const HOME_GAMES = TP.GAMES || [];
   let currentRouteKey = '';
   const scrollPosByRoute = {};
+  let family = 'all';
+  let query = '';
 
-  const CHEV_R_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  const CHEV_L_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
-
-  function skeletonCardsHTML() {
-    return Array.from({ length: 4 }).map(() => `
-      <div class="gcard-wrap" aria-hidden="true">
-        <div class="skeleton"></div>
-        <div class="skeleton-row" style="width:65%"></div>
-      </div>
-    `).join('');
-  }
-
-  function filteredGames(cat) {
-    if (cat === 'popular') return HOME_GAMES;
-    if (cat === 'lottery') return HOME_GAMES.filter((g) => g.family === 'lottery');
-    if (cat === 'casino') return HOME_GAMES.filter((g) => g.family === 'table' || g.family === 'crash' || g.family === 'mines' || g.family === 'ladder');
-    if (cat === 'slots') return HOME_GAMES.filter((g) => g.family === 'slots' || g.family === 'wheel');
-    if (TP.FAMILIES && TP.FAMILIES[cat]) return HOME_GAMES.filter((g) => g.family === cat);
-    return HOME_GAMES;
-  }
-
-  function gameCardsHTML(list) {
-    if (!list.length) {
-      return `
-        <div class="home-empty">
-          <strong>No games yet</strong>
-          <span>Check Popular to view all available postered games.</span>
-          <button type="button" class="btn btn-primary btn-sm mt-3" id="homeBackPopular">View Popular</button>
-        </div>
-      `;
-    }
-    return list.map((g) => {
-      const artInner = g.art
-        ? `<img src="${g.art}" alt="${TP.Fmt.esc(g.alt)}" loading="lazy">`
-        : `<div class="gcard-emblem"><div class="gcard-emblem-ring">${TP.getGameIconSVG(g.icon)}</div></div>`;
-      return `
-        <div class="gcard-wrap" style="--fam:${g.accent || '#3d7bff'}">
-          <a class="gcard card-1w" href="${g.href}" data-home-game="${g.slug}">
-            ${artInner}
-            <span class="prov">${TP.Fmt.esc(g.badge)}</span>
-            <span class="name">${TP.Fmt.esc(g.title)}</span>
-          </a>
-          <span class="meta"><i></i><b>${g.playing}</b> playing</span>
-        </div>
-      `;
-    }).join('');
-  }
-
-  function homeSectionHTML({ key, title, accent, list, allTarget, horizontal }) {
-    const showArrows = horizontal && list.length > 3;
-    const containerCls = horizontal ? 'row' : 'grid';
-    return `
-      <div class="home-sec-wrap" data-sec="${key}" style="--fam:${accent || '#3d7bff'}">
-        <section class="sec">
-          <button type="button" class="sec-title-btn" data-jump-tab="${allTarget || key}">
-            <span>${TP.Fmt.esc(title)}</span>${CHEV_R_SVG}
-          </button>
-          ${showArrows ? `
-            <div class="sec-actions">
-              <button type="button" class="sec-arr" data-slide-prev="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} left">${CHEV_L_SVG}</button>
-              <button type="button" class="sec-arr" data-slide-next="${key}" aria-label="Scroll ${TP.Fmt.esc(title)} right">${CHEV_R_SVG}</button>
-            </div>
-          ` : (!horizontal ? `<button type="button" class="sec-back-pill" data-jump-tab="popular">All ${HOME_GAMES.length}</button>` : '')}
-        </section>
-        <div class="${containerCls}" id="secRow_${key}">${gameCardsHTML(list)}</div>
-      </div>
-    `;
-  }
-
-  function renderHomeSections(root, cat) {
-    const host = root.querySelector('#homeSectionsHost');
-    if (!host) return;
-
-    if (homeSkeletonTimer) { clearTimeout(homeSkeletonTimer); homeSkeletonTimer = null; }
-    host.innerHTML = `
-      <section class="sec">
-        <span class="sec-title-btn" style="opacity:.6">Loading games…</span>
-      </section>
-      <div class="row">${skeletonCardsHTML()}</div>
-    `;
-
-    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    homeSkeletonTimer = setTimeout(() => {
-      if (!homeMounted || !root.contains(host)) return;
-      if (cat === 'popular') {
-        const fams = ['crash', 'ladder', 'slots', 'mines', 'wheel', 'lottery', 'table'];
-        host.innerHTML = fams.map((fk) => {
-          const fm = TP.FAMILIES[fk];
-          if (!fm) return '';
-          const list = HOME_GAMES.filter((g) => g.family === fk);
-          if (!list.length) return '';
-          return homeSectionHTML({ key: fk, title: fm.title, accent: fm.accent, list, allTarget: fk, horizontal: true });
-        }).join('');
-      } else if (TP.FAMILIES && TP.FAMILIES[cat]) {
-        const fm = TP.FAMILIES[cat];
-        host.innerHTML = homeSectionHTML({ key: cat, title: fm.title, accent: fm.accent, list: filteredGames(cat), allTarget: 'popular', horizontal: false });
-      } else {
-        const labels = { lottery: 'Lottery', casino: 'Crash · Ladder · Mines', slots: 'Slots & Wheel' };
-        host.innerHTML = homeSectionHTML({
-          key: cat,
-          title: labels[cat] || `All ${HOME_GAMES.length} Games`,
-          accent: cat === 'slots' ? '#f59e0b' : cat === 'casino' ? '#ff8a1f' : '#3d7bff',
-          list: filteredGames(cat),
-          allTarget: 'popular',
-          horizontal: false
-        });
-      }
-
-      host.querySelectorAll('[data-home-game]').forEach((a) => {
-        a.addEventListener('click', () => { TP.UI.haptic(); TP.Sound.tap(); });
-      });
-      host.querySelectorAll('[data-jump-tab]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          TP.UI.haptic();
-          TP.Sound.tap();
-          activeHomeTab = btn.dataset.jumpTab;
-          root.querySelectorAll('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.hcat === activeHomeTab));
-          renderHomeSections(root, activeHomeTab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-      });
-      const slideBy = (key, dir) => {
-        const row = host.querySelector(`#secRow_${key}`);
-        if (!row) return;
-        row.scrollBy({ left: dir * 240, behavior: reduced ? 'auto' : 'smooth' });
-      };
-      host.querySelectorAll('[data-slide-prev]').forEach((btn) => {
-        btn.addEventListener('click', () => { TP.UI.haptic(); slideBy(btn.dataset.slidePrev, -1); });
-      });
-      host.querySelectorAll('[data-slide-next]').forEach((btn) => {
-        btn.addEventListener('click', () => { TP.UI.haptic(); slideBy(btn.dataset.slideNext, 1); });
-      });
-      const backPop = host.querySelector('#homeBackPopular');
-      if (backPop) {
-        backPop.addEventListener('click', () => {
-          activeHomeTab = 'popular';
-          root.querySelectorAll('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.hcat === 'popular'));
-          renderHomeSections(root, 'popular');
-        });
-      }
-    }, reduced ? 0 : 280);
-  }
-
-  function openHomeMenuSheet() {
-    const famEntries = [['popular', `All Games`, HOME_GAMES.length]];
-    ['crash', 'ladder', 'slots', 'mines', 'wheel', 'lottery', 'table'].forEach((fk) => {
-      const cnt = HOME_GAMES.filter((g) => g.family === fk).length;
-      if (cnt > 0 && TP.FAMILIES[fk]) famEntries.push([fk, TP.FAMILIES[fk].title, cnt]);
-    });
-    TP.UI.openSheet({
-      title: `TirangaPlay — ${HOME_GAMES.length} Games`,
-      body: famEntries.map(([k, lbl, cnt]) => `
-        <button type="button" class="sheet-item" data-fcat="${k}"><span>${lbl}</span><span class="badge badge-blue">${cnt}</span></button>
-      `).join(''),
-      onMount(el, close) {
-        el.querySelectorAll('[data-fcat]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            TP.UI.haptic();
-            activeHomeTab = btn.dataset.fcat;
-            close();
-            if (parseHash() !== 'home') go('home');
-            else renderHomeSections(outlet, activeHomeTab);
-          });
-        });
-      }
-    });
-  }
-
-  async function renderHome(root) {
-    homeMounted = true;
-    const user = TP.API.getUser();
+  function renderHome(root) {
+    const esc = TP.Fmt.esc;
+    const families = ['all', ...new Set(HOME_GAMES.map(g => g.family))];
+    const label = key => key === 'all' ? 'All games' : TP.FAMILIES[key].label;
     root.innerHTML = `
-      <div class="screen">
+      <div class="screen lobby">
         <header class="topbar">
           <div class="brand">Tiranga<i>Play</i></div>
-          <div class="flag" aria-label="India">${FLAG_SVG}</div>
-          ${TP.UI.balPillHTML(user.balance, true)}
-          <button type="button" class="collapse" id="homeCollapseBtn" aria-label="Menu">≡</button>
+          <span class="flag" aria-label="India">${FLAG_SVG}</span>
+          ${TP.UI.balPillHTML(TP.API.getUser().balance, true)}
+          <button type="button" class="info-trigger" aria-label="Game information">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+          </button>
         </header>
-
-        <nav class="tabs" role="tablist" aria-label="Game categories">
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'popular' ? 'active' : ''}" data-hcat="popular"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg><span>Popular</span></button>
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'lottery' ? 'active' : ''}" data-hcat="lottery"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M7 10v4M17 10v4"/></svg><span>Lottery</span></button>
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'casino' ? 'active' : ''}" data-hcat="casino"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/></svg><span>Casino</span></button>
-          <button type="button" role="tab" class="tab ${activeHomeTab === 'slots' ? 'active' : ''}" data-hcat="slots"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h2v3H9zM13 9h2v3h-2zM9 15h6"/></svg><span>Slots</span></button>
-        </nav>
-
-        <div class="ticker">
-          <span class="spk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg></span>
-          <div class="run">
-            <p>Chicken Road 2 · Roll Dog Roll · Rocket Queen</p>
-            <p>Aviator · Lucky Jet · Mines · Plinko · Limbo · Win Go</p>
+        <div class="catalog-tools">
+          <label class="catalog-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" maxlength="60" autocomplete="off" placeholder="Search games" aria-label="Search games">
+          </label>
+          <div class="catalog-filters" role="group" aria-label="Game categories">
+            ${families.map(key => `<button type="button" data-filter="${key}">${esc(label(key))}</button>`).join('')}
           </div>
-          <button type="button" class="detail" id="homeDetailBtn">Detail</button>
         </div>
-
-        <div id="homeSectionsHost"></div>
-      </div>
-    `;
-
+        <div class="catalog-title"><h1></h1><span role="status"></span></div>
+        <div class="catalog-grid"></div>
+        <div class="catalog-empty" hidden>
+          <strong>No games found</strong>
+          <button type="button">Clear search and filters</button>
+        </div>
+      </div>`;
     TP.UI.bindTopBar(root);
-    root.querySelector('#homeCollapseBtn').addEventListener('click', () => { TP.UI.haptic(); openHomeMenuSheet(); });
-    root.querySelector('#homeDetailBtn').addEventListener('click', () => { TP.UI.haptic(); TP.UI.openInfoDialog(); });
-    root.querySelectorAll('.tabs .tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        TP.UI.haptic();
-        TP.Sound.tap();
-        activeHomeTab = btn.dataset.hcat;
-        root.querySelectorAll('.tabs .tab').forEach((b) => b.classList.toggle('active', b.dataset.hcat === activeHomeTab));
-        renderHomeSections(root, activeHomeTab);
+    const page = root.querySelector('.lobby');
+    const search = page.querySelector('input');
+    const filters = page.querySelector('.catalog-filters');
+    const grid = page.querySelector('.catalog-grid');
+    const empty = page.querySelector('.catalog-empty');
+    const normalize = value => value.toLowerCase().replace(/\s+/g, '');
+    function update() {
+      const q = normalize(query);
+      const games = HOME_GAMES.filter(g => (family === 'all' || family === g.family)
+        && (!q || [g.name, g.slug, g.badge].some(s => normalize(s).includes(q))));
+      filters.querySelectorAll('button').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.filter === family));
       });
+      page.querySelector('h1').textContent = q ? 'Search results' : label(family);
+      page.querySelector('[role=status]').textContent = games.length + (games.length === 1 ? ' game' : ' games');
+      empty.hidden = games.length > 0;
+      grid.innerHTML = games.map((g,i) => `
+        <a class="poster" href="${g.href}" data-home-game="${g.slug}" style="--accent:${g.accent}">
+          ${g.art ? `<img alt="" src="${g.art}" loading="${i < 6 ? 'eager' : 'lazy'}">` : ''}
+          <small>${esc(g.badge)}</small>
+          <strong>${esc(g.name)}</strong>
+        </a>`).join('');
+    }
+    function alignFilter() {
+      const active = filters.querySelector('[aria-pressed=true]');
+      filters.scrollLeft = active.offsetLeft - (filters.clientWidth - active.offsetWidth) / 2;
+    }
+    page.querySelector('.info-trigger').addEventListener('click', () => TP.UI.openInfoDialog());
+    grid.addEventListener('click', e => {
+      if (e.target.closest('a')) { TP.UI.haptic(); TP.Sound.tap(); }
     });
-
-    renderHomeSections(root, activeHomeTab);
+    search.value = query;
+    search.addEventListener('input', () => {
+      query = search.value;
+      update();
+    });
+    filters.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      family = button.dataset.filter;
+      update();
+      alignFilter();
+      window.scrollTo(0, 0);
+    });
+    empty.querySelector('button').addEventListener('click', () => {
+      family = 'all';
+      search.value = query = '';
+      update();
+      alignFilter();
+      search.focus();
+    });
+    update();
+    alignFilter();
   }
 
   function renderPromotion(root) {
@@ -1077,8 +928,6 @@ TP.App = (function () {
     }
     const route = parseHash();
     const isAuth = route === 'login' || route === 'register' || route === 'reset';
-    homeMounted = false;
-    if (homeSkeletonTimer) { clearTimeout(homeSkeletonTimer); homeSkeletonTimer = null; }
     clearAuthTimer();
     TP.UI.closeSheet(true);
     TP.WinGoUI.unmount();
@@ -1108,7 +957,7 @@ TP.App = (function () {
     document.body.classList.toggle('route-aviator', isCrashWide);
     document.body.classList.toggle('route-wingo', isWinGo);
 
-    const navKey = isWinGo || isCrashWide || isArcade
+    const navKey = isCrashWide || isArcade ? "home" : isWinGo
       ? 'wingo'
       : route.startsWith('activity')
         ? 'activity'
