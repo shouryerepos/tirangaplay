@@ -283,7 +283,10 @@ body.route-double .screen-outlet {
   color: #fff;
 }
 
-.lobby .poster[data-home-game="double"]::before { background:none }
+/* Cover the printed title only. Keep the original card visible from 40% down. */
+.lobby .poster[data-home-game="double"]::before {
+  background:linear-gradient(180deg,#061428 0%,#103567 24%,#397bd6 36%,#4484df 37%,transparent 40%);
+}
 .lobby .poster[data-home-game="double"] img { object-fit:fill }
 
 /* Balance + Sound + Settings */
