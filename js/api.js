@@ -39,6 +39,8 @@ TP.API = (function () {
         phone: '',
         name: 'PLAYER01',
         balance: Number(TP_CONFIG.START_BALANCE) || 0,
+        postUnlockRoundsRemaining: 0,
+        postUnlockStageInitialized: false,
         inviteCode: '',
         referredBy: '',
         referrals: [],
@@ -81,6 +83,30 @@ TP.API = (function () {
   }
 
   // ---------- Continuous Wall-Clock Local Engine ----------
+  function localRoundNumber(mode, slotIndex) {
+    const seed = `wingo_local_v2:${mode}:${slotIndex}`;
+    const randomDigit = () => TP.RNG.pickDigitFromSeed(seed);
+    if (!local.user.postUnlockStageInitialized) return randomDigit();
+
+    const period = TP.Fmt.periodForIndex(mode, slotIndex);
+    const bets = local.bets.filter((bet) =>
+      bet.status === 'pending'
+      && Number(bet.mode) === Number(mode)
+      && bet.period === period
+    );
+    const totalStake = bets.reduce((sum, bet) => sum + Number(bet.stake), 0);
+    if (totalStake <= 0) return randomDigit();
+
+    const liabilities = Array.from({ length: 10 }, (_, result) =>
+      bets.reduce((sum, bet) => sum + TP.Fmt.settleBet(bet, result), 0) / totalStake
+    );
+    return TP.Fmt.selectDigitForRtp(
+      seed,
+      liabilities,
+      TP.Fmt.postUnlockRtp(local.user.postUnlockRoundsRemaining)
+    );
+  }
+
   function ensureLocalHistory(mode) {
     const curSlot = Math.floor(nowMs() / 1000 / mode);
     const arr = local.history[mode] || [];
@@ -116,7 +142,7 @@ TP.API = (function () {
       for (let s = start; s <= lastSettledSlot; s++) {
         const key = `${mode}:${s}`;
         const com = committedHidden[key];
-        const number = com ? com.number : TP.RNG.pickDigitFromSeed(`wingo_local_v2:${mode}:${s}`);
+        const number = com ? com.number : localRoundNumber(mode, s);
         const hash = com ? com.hash : TP.RNG.fakeHash(`h:${mode}:${s}:${number}`);
         delete committedHidden[key];
         const period = TP.Fmt.periodForIndex(mode, s);
@@ -137,6 +163,7 @@ TP.API = (function () {
     let lost = 0;
     let totalPayout = 0;
     let touched = false;
+    let userRoundSettled = false;
     for (const b of local.bets) {
       if (b.status === 'pending' && Number(b.mode) === Number(mode) && b.period === roundRec.period) {
         const payout = TP.Fmt.settleBet(b, roundRec.number);
@@ -147,6 +174,7 @@ TP.API = (function () {
         b.resultBall = roundRec.ball;
         b.status = payout > 0 ? 'win' : 'loss';
         touched = true;
+        userRoundSettled = true;
         if (payout > 0) {
           won++;
           totalPayout = Math.round((totalPayout + payout) * 100) / 100;
@@ -163,6 +191,9 @@ TP.API = (function () {
           lost++;
         }
       }
+    }
+    if (userRoundSettled && Number(local.user.postUnlockRoundsRemaining) > 0) {
+      local.user.postUnlockRoundsRemaining = TP.Fmt.decrementPostUnlockRounds(local.user.postUnlockRoundsRemaining);
     }
     if (touched) {
       if (local.transactions.length > 300) local.transactions.length = 300;
@@ -184,7 +215,7 @@ TP.API = (function () {
 
     // Commit hidden result internally at <= 3s left (UTC clock-synced in offline preview; real secret crypto RNG lives on backend server!)
     if (secondsLeft <= TP_CONFIG.COMMIT_SECONDS && !committedHidden[key]) {
-      const n = TP.RNG.pickDigitFromSeed(`wingo_local_v2:${mode}:${slotIndex}`);
+      const n = localRoundNumber(mode, slotIndex);
       committedHidden[key] = { number: n, hash: TP.RNG.fakeHash(`c:${mode}:${slotIndex}:${n}`) };
     }
 
@@ -492,6 +523,7 @@ TP.API = (function () {
       createdAt: Date.now()
     };
     local.bets.unshift(bet);
+    getWageringInfo();
     if (local.bets.length > 500) local.bets.length = 500;
     local.transactions.unshift({
       id: TP.Fmt.uid('tx'),
@@ -771,6 +803,11 @@ TP.API = (function () {
     const turnover = getTurnoverStats().total;
     const unlocked = required === 0 ? true : turnover >= required;
     const pct = required === 0 ? 100 : Math.min(100, Math.round((turnover / required) * 100));
+    if (required > 0 && unlocked && !local.user.postUnlockStageInitialized) {
+      local.user.postUnlockRoundsRemaining = 10;
+      local.user.postUnlockStageInitialized = true;
+      saveLocal();
+    }
 
     // Auto-release locked bonus to main balance once 5x wagering is completed
     if (unlocked && required > 0 && a.bonusLocked > 0) {
@@ -790,7 +827,17 @@ TP.API = (function () {
       emit('wallet', local.user.balance);
     }
 
-    return { mult, totalDeposits, turnover, required, pct, unlocked };
+    const roundsRemaining = Math.max(0, Number(local.user.postUnlockRoundsRemaining) || 0);
+    return {
+      mult,
+      totalDeposits,
+      turnover,
+      required,
+      pct,
+      unlocked,
+      postUnlockRoundsRemaining: roundsRemaining,
+      targetRtp: TP.Fmt.postUnlockRtp(roundsRemaining)
+    };
   }
 
   function getRewardsOverview() {

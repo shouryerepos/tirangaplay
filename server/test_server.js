@@ -15,10 +15,11 @@ assert.deepStrictEqual(eng.wingoMeta(7).colors, ['green']);
 assert.deepStrictEqual(eng.wingoMeta(8).colors, ['red']);
 
 // Payout settlement
-assert.strictEqual(eng.settleBet({ bet_type: 'color', selection: 'green', stake: 100 }, 5), 200);
+assert.strictEqual(eng.settleBet({ bet_type: 'color', selection: 'green', stake: 100 }, 5), 145);
+assert.strictEqual(eng.settleBet({ bet_type: 'color', selection: 'green', stake: 100 }, 1), 196);
 assert.strictEqual(eng.settleBet({ bet_type: 'color', selection: 'violet', stake: 50 }, 5), 225);
 assert.strictEqual(eng.settleBet({ bet_type: 'number', selection: '5', stake: 20 }, 5), 180);
-assert.strictEqual(eng.settleBet({ bet_type: 'size', selection: 'big', stake: 10 }, 5), 20);
+assert.strictEqual(eng.settleBet({ bet_type: 'size', selection: 'big', stake: 10 }, 5), 19);
 assert.strictEqual(eng.settleBet({ bet_type: 'size', selection: 'small', stake: 10 }, 5), 0);
 
 // Commit hash determinism (SHA-256)

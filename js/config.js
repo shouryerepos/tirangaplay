@@ -22,10 +22,11 @@ window.TP_CONFIG = {
     { id: 300, code: '10003', short: '5Min', label: 'WinGo 5Min' }
   ],
   PAYOUTS: {
-    color: 2,
+    color: 1.96,
+    greenFive: 1.45,
     violet: 4.5,
     number: 9,
-    size: 2
+    size: 1.90
   },
   MIN_BET: 1,
   MAX_BET: 100000

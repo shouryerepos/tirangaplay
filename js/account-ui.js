@@ -221,7 +221,7 @@ TP.AccountUI = (function () {
       body: `
         <div class="card mb-2" style="padding:10px;background:#0e1116">
           <strong class="text-sm text-gold">Win Go (30s · 1m · 3m · 5m)</strong>
-          <p class="text-xs text-muted" style="margin:4px 0 0">Pick Green (1,3,7,9 = 2×), Red (2,4,6,8 = 2×), Violet (0,5 = 4.5×), Big (5–9 = 2×), Small (0–4 = 2×), or exact Number 0–9 (9×). Betting locks at 5s before draw.</p>
+          <p class="text-xs text-muted" style="margin:4px 0 0">Pick Green (1,3,7,9 = 1.96×; 5 = 1.45×), Red (2,4,6,8 = 1.96×), Violet (0,5 = 4.5×), Big (5–9 = 1.90×), Small (0–4 = 1.90×), or exact Number 0–9 (9×). After wagering unlock, Win Go targets 108% RTP for 10 settled rounds, then 96%. Betting locks at 5s before draw.</p>
         </div>
         <div class="card mb-2" style="padding:10px;background:#0e1116">
           <strong class="text-sm" style="color:#ff9b93">Crash &amp; Arcade Games</strong>

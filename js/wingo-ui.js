@@ -158,11 +158,12 @@ TP.WinGoUI = (function () {
       title: 'How to Play Win Go',
       body: `
         <p class="text-sm text-muted mb-2">Continuous auto-synced rounds: <strong>30s, 1m, 3m, 5m</strong>. Last <strong>5 seconds</strong> lock betting; the server/engine commits the random result privately at <strong>3 seconds</strong> left and reveals it at <strong>00:00</strong>.</p>
-        <div class="ledger-row"><span><strong class="text-green">Green</strong> (1, 3, 7, 9 · 5)</span><strong class="text-gold">2×</strong></div>
-        <div class="ledger-row"><span><strong class="text-red">Red</strong> (2, 4, 6, 8 · 0)</span><strong class="text-gold">2×</strong></div>
+        <div class="ledger-row"><span><strong class="text-green">Green</strong> (1, 3, 7, 9)</span><strong class="text-gold">1.96× · 5 pays 1.45×</strong></div>
+        <div class="ledger-row"><span><strong class="text-red">Red</strong> (2, 4, 6, 8 · 0)</span><strong class="text-gold">1.96×</strong></div>
         <div class="ledger-row"><span><strong class="text-violet">Violet</strong> (0, 5)</span><strong class="text-gold">4.5×</strong></div>
-        <div class="ledger-row"><span><strong>Big</strong> (5–9) / <strong>Small</strong> (0–4)</span><strong class="text-gold">2×</strong></div>
+        <div class="ledger-row"><span><strong>Big</strong> (5–9) / <strong>Small</strong> (0–4)</span><strong class="text-gold">1.90×</strong></div>
         <div class="ledger-row"><span><strong>Exact Number</strong> (0–9)</span><strong class="text-gold">9×</strong></div>
+        <p class="text-xs text-muted mt-2">After wagering unlock, the RTP target is 108% for 10 settled rounds, then 96% permanently.</p>
         <p class="text-xs text-muted mt-2">Real money gaming · 18+ only. Minimum ₹1, maximum ₹1,00,000 per entry.</p>
       `
     });
@@ -451,9 +452,9 @@ TP.WinGoUI = (function () {
 
         <section class="wg-board" id="wgBoard">
           <div class="wg-colors">
-            <button type="button" class="wg-color-btn green" data-wg-bet="color:green">Green<small>2×</small></button>
+            <button type="button" class="wg-color-btn green" data-wg-bet="color:green">Green<small>1.96× · 5: 1.45×</small></button>
             <button type="button" class="wg-color-btn violet" data-wg-bet="color:violet">Violet<small>4.5×</small></button>
-            <button type="button" class="wg-color-btn red" data-wg-bet="color:red">Red<small>2×</small></button>
+            <button type="button" class="wg-color-btn red" data-wg-bet="color:red">Red<small>1.96×</small></button>
           </div>
 
           <div class="wg-num-grid" id="wgNumGrid">
@@ -470,8 +471,8 @@ TP.WinGoUI = (function () {
           </div>
 
           <div class="wg-bigsmall">
-            <button type="button" class="wg-bs-btn big" data-wg-bet="size:big">Big · 2×</button>
-            <button type="button" class="wg-bs-btn small" data-wg-bet="size:small">Small · 2×</button>
+            <button type="button" class="wg-bs-btn big" data-wg-bet="size:big">Big · 1.90×</button>
+            <button type="button" class="wg-bs-btn small" data-wg-bet="size:small">Small · 1.90×</button>
           </div>
 
           <div class="wg-lock-overlay" id="wgLockOverlay" hidden>

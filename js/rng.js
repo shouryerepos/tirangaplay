@@ -44,11 +44,41 @@ TP.Fmt = {
     const p = TP_CONFIG.PAYOUTS;
     if (bet.type === 'color') {
       if (bet.selection === 'violet') return meta.colors.includes('violet') ? round2(bet.stake * p.violet) : 0;
+      if (bet.selection === 'green' && resultNum === 5) return round2(bet.stake * p.greenFive);
       return meta.colors.includes(bet.selection) ? round2(bet.stake * p.color) : 0;
     }
     if (bet.type === 'number') return Number(bet.selection) === meta.number ? round2(bet.stake * p.number) : 0;
     if (bet.type === 'size') return String(bet.selection).toLowerCase() === meta.size.toLowerCase() ? round2(bet.stake * p.size) : 0;
     return 0;
+  },
+  postUnlockRtp(roundsRemaining) {
+    return Number(roundsRemaining) > 0 ? 1.08 : 0.96;
+  },
+  decrementPostUnlockRounds(roundsRemaining) {
+    return Math.max(0, Math.floor(Number(roundsRemaining) || 0) - 1);
+  },
+  selectDigitForRtp(seed, payoutRatios, targetRtp) {
+    if (!Array.isArray(payoutRatios) || payoutRatios.length !== 10
+      || !payoutRatios.every((ratio) => Number.isFinite(ratio) && ratio >= 0)
+      || !Number.isFinite(targetRtp) || targetRtp <= 0) {
+      throw new RangeError('Ten non-negative payout ratios and a positive target RTP are required.');
+    }
+    const lower = Math.max(...payoutRatios.filter((ratio) => ratio <= targetRtp));
+    const upper = Math.min(...payoutRatios.filter((ratio) => ratio >= targetRtp));
+    const salt = `${seed}:target:${targetRtp.toFixed(4)}`;
+    const pickFrom = (ratio, suffix) => {
+      const choices = payoutRatios.reduce((out, value, index) => {
+        if (value === ratio) out.push(index);
+        return out;
+      }, []);
+      return choices[TP.RNG.hash32(`${salt}:${suffix}`) % choices.length];
+    };
+    if (lower === upper) return pickFrom(lower, 'exact');
+    if (!Number.isFinite(lower)) return pickFrom(upper, 'upper');
+    if (!Number.isFinite(upper)) return pickFrom(lower, 'lower');
+    const highChance = (targetRtp - lower) / (upper - lower);
+    const side = TP.RNG.hash32(`${salt}:side`) / 4294967296 < highChance ? upper : lower;
+    return pickFrom(side, 'result');
   },
   modeInfo(modeSec) {
     return TP_CONFIG.MODES.find((m) => m.id === Number(modeSec)) || TP_CONFIG.MODES[0];

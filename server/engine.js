@@ -18,7 +18,7 @@ const MODES = [
 const MODE_MAP = Object.fromEntries(MODES.map((m) => [m.id, m]));
 const LOCK_SECONDS = 5;
 const COMMIT_SECONDS = 3;
-const PAYOUTS = { color: 2, violet: 4.5, number: 9, size: 2 };
+const PAYOUTS = { color: 1.96, greenFive: 1.45, violet: 4.5, number: 9, size: 1.90 };
 const HISTORY_SEED = 500;
 
 function round2(n) {
@@ -54,6 +54,7 @@ function settleBet(bet, resultNum) {
   const sel = String(bet.selection).toLowerCase();
   if (betType === 'color') {
     if (sel === 'violet') return meta.colors.includes('violet') ? round2(stake * PAYOUTS.violet) : 0;
+    if (sel === 'green' && meta.number === 5) return round2(stake * PAYOUTS.greenFive);
     return meta.colors.includes(sel) ? round2(stake * PAYOUTS.color) : 0;
   }
   if (betType === 'number') return Number(sel) === meta.number ? round2(stake * PAYOUTS.number) : 0;

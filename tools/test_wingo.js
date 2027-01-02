@@ -74,11 +74,28 @@ const CFG = sandbox.TP_CONFIG;
   assert.strictEqual(TP.API.getUser().balance, 550);
 
   // Verify bet math & payout formula
-  assert.strictEqual(TP.Fmt.settleBet({ type: 'color', selection: 'green', stake: 10 }, 5), 20);
+  assert.strictEqual(TP.Fmt.settleBet({ type: 'color', selection: 'green', stake: 10 }, 5), 14.5);
+  assert.strictEqual(TP.Fmt.settleBet({ type: 'color', selection: 'green', stake: 10 }, 1), 19.6);
   assert.strictEqual(TP.Fmt.settleBet({ type: 'color', selection: 'violet', stake: 10 }, 5), 45);
   assert.strictEqual(TP.Fmt.settleBet({ type: 'number', selection: '7', stake: 10 }, 7), 90);
-  assert.strictEqual(TP.Fmt.settleBet({ type: 'size', selection: 'big', stake: 10 }, 8), 20);
+  assert.strictEqual(TP.Fmt.settleBet({ type: 'size', selection: 'big', stake: 10 }, 8), 19);
   assert.strictEqual(TP.Fmt.settleBet({ type: 'size', selection: 'small', stake: 10 }, 8), 0);
+  let stageRounds = 10;
+  assert.strictEqual(TP.Fmt.postUnlockRtp(stageRounds), 1.08);
+  for (let i = 0; i < 10; i++) stageRounds = TP.Fmt.decrementPostUnlockRounds(stageRounds);
+  assert.strictEqual(stageRounds, 0);
+  assert.strictEqual(TP.Fmt.postUnlockRtp(stageRounds), 0.96);
+  for (const targetRtp of [1.08, 0.96]) {
+    let payoutRatio = 0;
+    const ratios = [0, 1.96, 0, 1.96, 0, 1.45, 0, 1.96, 0, 1.96];
+    for (let i = 0; i < 10000; i++) {
+      const digit = TP.Fmt.selectDigitForRtp(`local-stage-${i}`, ratios, targetRtp);
+      payoutRatio += ratios[digit];
+    }
+    assert.ok(Math.abs(payoutRatio / 10000 - targetRtp) < 0.015);
+  }
+  stageRounds = TP.Fmt.decrementPostUnlockRounds(stageRounds);
+  assert.strictEqual(TP.Fmt.postUnlockRtp(stageRounds), 0.96);
 
   // Verify 7-day attendance, gift code history, first gift, rebate, missions & wheel
   const attAmt = TP.API.claimDailyCheckIn();
@@ -94,6 +111,10 @@ const CFG = sandbox.TP_CONFIG;
 
   // Real-time rebate after placing ₹500 bet (0.06% = ₹0.30) + daily mission ₹500 -> ₹2
   await TP.API.placeBet({ mode: 30, type: 'color', selection: 'green', unit: 100, qty: 5, mult: 1 });
+  const unlockedWager = TP.API.getWageringInfo();
+  assert.strictEqual(unlockedWager.unlocked, true);
+  assert.strictEqual(unlockedWager.postUnlockRoundsRemaining, 10);
+  assert.strictEqual(unlockedWager.targetRtp, 1.08);
   assert.strictEqual(TP.API.getRebateInfo().claimable, 0.3);
   assert.strictEqual(TP.API.claimRebate(), 0.3);
   assert.strictEqual(TP.API.getRebateInfo().history.length, 1);
