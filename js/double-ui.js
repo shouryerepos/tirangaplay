@@ -49,11 +49,7 @@
     const limit = Math.floor(0x100000000 / max) * max;
     let val = 0;
     do {
-      if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-        crypto.getRandomValues(arr);
-      } else {
-        arr[0] = Math.floor(Math.random() * 0x100000000);
-      }
+      crypto.getRandomValues(arr);
       val = arr[0];
     } while (val >= limit);
     return val % max;
@@ -71,6 +67,7 @@
     }
     const cost = round2((additions.red || 0) + (additions.blue || 0) + (additions.green || 0));
     if (cost <= 0) return { ok: false, reason: 'empty', message: 'Select a valid chip amount' };
+    if (round2(nextRed + nextGreen + (currentBets.blue || 0) + (additions.blue || 0)) > 10000) return {ok:false,message:'Maximum 10,000 coins'};
     if (cost > round2(balance) + 1e-9) {
       return { ok: false, reason: 'balance', message: 'Insufficient virtual balance' };
     }
@@ -221,22 +218,14 @@
   })();
 
   /* ---------- Persistence ---------- */
-  const STORE_KEY = 'tp_double_preview_v2';
+  const STORE_KEY = 'tp_double_draw_v3';
   const wallet = win.TP.API;
   const preview = () => !wallet.isLive && win.TP_CONFIG.GATEWAY_LIVE === false;
   const walletBalance = () => preview() ? round2(wallet.getUser().balance) : 0;
   const LOOP_COPIES = 6;
   const REST_COPY = 1; // Resting cards live in indices [28..55]
 
-  function seedHistory() {
-    const out = [];
-    for (let i = 0; i < 14; i++) {
-      const idx = cryptoRandomIndex(BASE_STRIP.length);
-      const color = BASE_STRIP[idx];
-      out.push({ id: `seed-${i}`, color, mult: MULTIPLIERS[color] });
-    }
-    return out;
-  }
+  function seedHistory() { return []; }
 
   function loadStore() {
     try {
@@ -329,7 +318,7 @@
   let committedBets = { red: 0, blue: 0, green: 0 };
   let lastRoundBets = null;
   let betStack = []; // Array of arrays: [ [ {color, amount}, ... ], ... ]
-  let participantJitter = [0, 0, 0]; // visual crowd count per colour during countdown
+  let drawController = null;
 
   // Cached DOM nodes
   let els = {};
@@ -356,7 +345,7 @@
     vpW = rect.width || 390;
     const sampleCard = els.track.children[0];
     if (sampleCard) {
-      cardW = sampleCard.getBoundingClientRect().width || 110;
+      cardW = sampleCard.offsetWidth || 110;
     }
     const cs = win.getComputedStyle(els.track);
     cardGap = parseFloat(cs.columnGap || cs.gap || '4') || 4;
@@ -379,8 +368,8 @@
         const slot = copy * BASE_STRIP.length + i;
         out.push(
           `<div class="dbl-card ${col}" data-slot="${slot}" data-color="${col}">` +
-            `<div class="dbl-card-players">${IC.users}<span data-cnt="${col}">0</span></div>` +
-            `<div class="dbl-card-coin"><span class="dbl-card-emblem">TP</span></div>` +
+            `<div class="dbl-card-players">×${MULTIPLIERS[col]}</div>` +
+            `<div class="dbl-card-coin"><span class="dbl-card-emblem">T</span></div>` +
             `<span aria-hidden="true" style="height:4px"></span>` +
           `</div>`
         );
@@ -389,12 +378,7 @@
     return out.join('');
   }
 
-  function updateCardCounts() {
-    if (!els.track) return;
-    els.track.querySelectorAll('[data-cnt="red"]').forEach((n) => { n.textContent = String(participantJitter[0]); });
-    els.track.querySelectorAll('[data-cnt="blue"]').forEach((n) => { n.textContent = String(participantJitter[1]); });
-    els.track.querySelectorAll('[data-cnt="green"]').forEach((n) => { n.textContent = String(participantJitter[2]); });
-  }
+
 
   function clearWinnerClasses() {
     if (!els.reelWrap) return;
@@ -580,6 +564,7 @@
   /* ---------- State Machine ---------- */
   function startCountdownRound() {
     roundId++;
+    if (els.caption) els.caption.textContent = 'Place your bets!';
     state = 'COUNTDOWN';
     store.balance = walletBalance();
     renderBalance();
@@ -588,11 +573,7 @@
     roundBets = { red: 0, blue: 0, green: 0 };
     committedBets = { red: 0, blue: 0, green: 0 };
     betStack = [];
-    participantJitter = [
-      Math.floor(Math.random() * 2),
-      0,
-      Math.floor(Math.random() * 2)
-    ];
+
 
     clearWinnerClasses();
     if (els.reelWrap) els.reelWrap.classList.remove('is-lit');
@@ -605,19 +586,42 @@
     const baseIdx = ((currentSlot % BASE_STRIP.length) + BASE_STRIP.length) % BASE_STRIP.length;
     currentSlot = REST_COPY * BASE_STRIP.length + baseIdx;
     applyTrackX(offsetForIndex(currentSlot));
-    updateCardCounts();
+
     renderBets();
   }
 
-  function enterLockPhase() {
-    state = 'LOCKED';
-    phaseStartMs = performance.now();
+  async function enterLockPhase() {
+    if (state !== 'COUNTDOWN') return;
+    state = 'DRAWING';
     closeDenomPopover();
     committedBets = { ...roundBets };
+    renderBets();
     const total = getTotalBet(committedBets);
-    // Reserve locally until lock. Record both sides before the animation
-    // so navigating away during a spin cannot strand a pending stake.
-    spinWinnerBaseIdx = cryptoRandomIndex(BASE_STRIP.length);
+    const request = drawController = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 6000);
+    if (els.cdNum) els.cdNum.textContent = '…';
+    if (els.caption) els.caption.textContent = 'Drawing…';
+    try {
+      const res = await win.fetch('https://tirangaplay-double-preview.thakur8888475.workers.dev/draw', {
+        method: 'POST', credentials: 'omit', cache: 'no-store',
+        referrerPolicy: 'no-referrer', signal: request.signal
+      });
+      if (!res.ok) throw new Error('Draw unavailable');
+      const {slot} = await res.json();
+      if (drawController !== request) return;
+      if (!Number.isInteger(slot) || slot < 0 || slot >= BASE_STRIP.length) throw new Error('Invalid slot');
+      spinWinnerBaseIdx = slot;
+    } catch {
+      if (drawController !== request) return;
+      startCountdownRound();
+      showWarning('Draw unavailable · No coins deducted');
+      return;
+    } finally {
+      clearTimeout(timeout);
+      if (drawController === request) drawController = null;
+    }
+    state = 'LOCKED';
+    phaseStartMs = performance.now();
     spinWinnerColor = BASE_STRIP[spinWinnerBaseIdx];
     if (total > 0) {
       const summary = ['red', 'blue', 'green']
@@ -645,13 +649,7 @@
       renderBalance();
     }
 
-    // Update ambient crowd counts for visual authenticity
-    participantJitter = [
-      1 + cryptoRandomIndex(4) + (committedBets.red > 0 ? 1 : 0),
-      cryptoRandomIndex(3) + (committedBets.blue > 0 ? 1 : 0),
-      1 + cryptoRandomIndex(4) + (committedBets.green > 0 ? 1 : 0)
-    ];
-    updateCardCounts();
+
 
 
 
@@ -752,10 +750,6 @@
         }
         if (digit > 0 && digit <= 8) {
           SFX.countdownTick(digit);
-          // Slight natural visual participant activity during countdown
-          participantJitter[0] += Math.random() < 0.35 ? 1 : 0;
-          participantJitter[2] += Math.random() < 0.35 ? 1 : 0;
-          if (Math.random() < 0.14) participantJitter[1] += 1;
         }
       }
       if (remMs <= 0) enterLockPhase();
@@ -807,7 +801,7 @@
         <button type="button" class="dbl-dlg-btn" id="dblDlgSound">${SFX.isEnabled() ? 'Mute' : 'Unmute'}</button>
       </div>
       <div class="dbl-dlg-row">
-        <span>Demo balance (${fmtCoins(store.balance)})</span>
+        <span>Virtual balance (${fmtCoins(store.balance)})</span>
 
       </div>
       <div class="dbl-dlg-row">
@@ -815,10 +809,10 @@
         <button type="button" class="dbl-dlg-btn danger" id="dblDlgClearHist">Clear</button>
       </div>
       <div class="dbl-fair-box">
-        <strong>Balanced 28-Outcome Fair Distribution</strong><br>
+        <strong>Server draw · 28 slots</strong><br>
         • 13 Red (x2) &nbsp;·&nbsp; 13 Green (x2) &nbsp;·&nbsp; 2 Blue (x14)<br>
         • Virtual, non-redeemable demo coins only.<br>
-        • Generated with cryptographic RNG independently of player selections, history, or balance.
+        • Each draw is independent. Only the result comes from the server. Demo coins are stored on this device.
       </div>
       <div>
         <div style="font-size:12px;font-weight:700;color:#cfd4dc;margin-bottom:6px;">Recent Demo Transactions</div>
@@ -936,7 +930,7 @@
             </div>
           </div>
 
-          <div class="dbl-stage-spacer" aria-hidden="true"></div>
+          <div class="dbl-stage-spacer"><span>Red 46.43%</span><span>Blue 7.14%</span><span>Green 46.43%</span></div>
         </main>
 
         <!-- Warning Toast -->
@@ -1012,6 +1006,7 @@
       reelWrap: host.querySelector('#dblReelWrap'),
       track: host.querySelector('#dblReelTrack'),
       countdownOv: host.querySelector('#dblCountdownOv'),
+      caption: host.querySelector('.dbl-cd-sub'),
       cdNum: host.querySelector('#dblCdNum'),
       warnToast: host.querySelector('#dblWarnToast'),
       totalBet: host.querySelector('#dblTotalBet'),
@@ -1152,6 +1147,7 @@
 
   function unmount() {
     isMounted = false;
+    if (drawController) { drawController.abort(); drawController = null; }
     if (rafId) { win.cancelAnimationFrame(rafId); rafId = 0; }
     if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
     if (warnTimer) { clearTimeout(warnTimer); warnTimer = null; }

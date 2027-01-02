@@ -1406,3 +1406,43 @@ body.route-double .screen-outlet {
 
 .dbl-tx-row.win b { color: #39f084; }
 .dbl-tx-row.bet b { color: #ff8a8a; }
+
+/* Instant Double · portrait and compact screens */
+.dbl-root { --bg-main:#101114; --bg-panel:#1c1e23; isolation:isolate }
+.dbl-splash { background:radial-gradient(ellipse at 50% 42%,#367cdc,#143478 70%,#091938) }
+.dbl-splash img { box-shadow:0 18px 50px #00144366; object-fit:contain }
+.dbl-card-emblem {
+  font:italic 1000 36px/1 system-ui,sans-serif;
+  color:#ffdf82; text-shadow:0 2px 0 #855017, 0 4px 10px #17100055;
+}
+.dbl-card-players { font-size:15px; font-weight:850; color:#100b144d }
+.dbl-stage-spacer {
+  display:flex; justify-content:space-evenly; align-items:center; width:100%;
+  font:600 12px/1.3 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+.dbl-stage-spacer span:first-child {color:#ff8585}
+.dbl-stage-spacer span:nth-child(2) {color:#74baff}
+.dbl-stage-spacer span:last-child {color:#65df9b}
+.dbl-hist-strip:empty::before { content:"Round history"; color:#aaaeb9; font-size:12px }
+.dbl-color-btn, .dbl-act-btn, .dbl-icon-btn {touch-action:manipulation}
+.dbl-reel-track {will-change:transform}
+.dbl-root .dbl-reel-wrap {flex-shrink:0}
+.dbl-root .dbl-stage {min-height:0}
+.dbl-root .dbl-dock {padding-inline:6px}
+.dbl-root .dbl-countdown-ov {background:#090b10b8}
+.dbl-root .dbl-cd-num {font-size:46px;color:#3d9fff}
+.dbl-root .dbl-cd-sub {color:#e4e8ee;font-size:17px}
+@media(max-height:670px) {
+  .dbl-root {--card-h:118px;--reel-h:141px}
+  .dbl-root .dbl-card {padding:8px}
+  .dbl-root .dbl-card-coin {width:60px;height:60px}
+  .dbl-root .dbl-color-btn {height:58px}
+  .dbl-root .dbl-stage-spacer {height:30px;font-size:11px}
+  .dbl-root .dbl-win-callout {height:34px;margin-bottom:4px}
+  .dbl-root .dbl-splash img {max-height:35dvh}
+}
+@media(max-height:565px) {
+  .dbl-root {overflow-y:auto}
+  .dbl-root .dbl-stage {min-height:226px}
+  .dbl-root .dbl-header {flex-shrink:0}
+}
